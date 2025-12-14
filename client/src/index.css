@@ -4,35 +4,36 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+  --radius-2xl: 2rem;
 
-  /* Brand Palette: Professional Blue & Clean Slate */
-  --color-brand-50: 239 246 255; /* #eff6ff */
-  --color-brand-100: 219 234 254; /* #dbeafe */
-  --color-brand-200: 191 219 254; /* #bfdbfe */
-  --color-brand-300: 147 197 253; /* #93c5fd */
-  --color-brand-400: 96 165 250; /* #60a5fa */
-  --color-brand-500: 59 130 246; /* #3b82f6 */
-  --color-brand-600: 37 99 235; /* #2563eb - Primary */
-  --color-brand-700: 29 78 216; /* #1d4ed8 */
-  --color-brand-800: 30 64 175; /* #1e40af */
-  --color-brand-900: 30 58 138; /* #1e3a8a */
+  /* Brand Palette: Sleek Tech Blue & Deep Slate */
+  --color-brand-50: 240 249 255; 
+  --color-brand-100: 224 242 254; 
+  --color-brand-200: 186 230 253; 
+  --color-brand-300: 125 211 252; 
+  --color-brand-400: 56 189 248; 
+  --color-brand-500: 14 165 233; 
+  --color-brand-600: 2 132 199; /* Primary Action */
+  --color-brand-700: 3 105 161; 
+  --color-brand-800: 7 89 133; 
+  --color-brand-900: 12 74 110; 
 
-  --color-success-500: 16 185 129; /* #10b981 */
+  --color-success-500: 16 185 129; 
   
-  --color-background: hsl(210 40% 98%); /* Soft cool white/grey #F8FAFC equivalent */
-  --color-foreground: hsl(215 25% 27%); /* Slate 800 #1E293B equivalent */
+  --color-background: hsl(0 0% 100%);
+  --color-foreground: hsl(222 47% 11%); /* Deep Navy/Slate */
 
   --color-card: hsl(0 0% 100%);
-  --color-card-foreground: hsl(215 25% 27%);
+  --color-card-foreground: hsl(222 47% 11%);
 
   --color-popover: hsl(0 0% 100%);
-  --color-popover-foreground: hsl(215 25% 27%);
+  --color-popover-foreground: hsl(222 47% 11%);
 
-  --color-primary: hsl(221 83% 53%); /* Blue 600 */
+  --color-primary: hsl(217 91% 60%); /* Vibrant Blue */
   --color-primary-foreground: hsl(0 0% 100%);
 
   --color-secondary: hsl(210 40% 96.1%);
@@ -41,23 +42,17 @@
   --color-muted: hsl(210 40% 96.1%);
   --color-muted-foreground: hsl(215.4 16.3% 46.9%);
 
-  --color-accent: hsl(210 40% 96.1%);
+  --color-accent: hsl(210 40% 98%);
   --color-accent-foreground: hsl(222.2 47.4% 11.2%);
 
   --color-destructive: hsl(0 84.2% 60.2%);
   --color-destructive-foreground: hsl(210 40% 98%);
 
-  --color-border: hsl(214.3 31.8% 91.4%);
-  --color-input: hsl(214.3 31.8% 91.4%);
-  --color-ring: hsl(221 83% 53%);
+  --color-border: hsl(214 32% 91%);
+  --color-input: hsl(214 32% 91%);
+  --color-ring: hsl(217 91% 60%);
 
-  --color-chart-1: hsl(221 83% 53%);
-  --color-chart-2: hsl(173 58% 39%);
-  --color-chart-3: hsl(197 37% 24%);
-  --color-chart-4: hsl(43 74% 66%);
-  --color-chart-5: hsl(27 87% 67%);
-
-  --radius: 0.5rem;
+  --radius: 1rem;
   
   --font-sans: "Inter", system-ui, sans-serif;
   --font-heading: "Plus Jakarta Sans", system-ui, sans-serif;
@@ -68,26 +63,42 @@
     @apply border-border;
   }
   body {
-    @apply font-sans antialiased bg-background text-foreground;
+    @apply font-sans antialiased bg-slate-50 text-foreground selection:bg-brand-100 selection:text-brand-900;
   }
   h1, h2, h3, h4, h5, h6 {
     @apply font-heading font-bold tracking-tight text-slate-900;
   }
 }
 
-/* Custom Map Styles */
-.rsm-geography {
-  transition: all 0.2s ease-in-out;
-  outline: none !important;
+/* Sleek Utilities */
+.glass {
+  @apply bg-white/70 backdrop-blur-xl border border-white/40 shadow-sm supports-[backdrop-filter]:bg-white/60;
 }
 
-.rsm-geography:hover {
-  fill: var(--color-brand-600) !important;
-  cursor: pointer;
-  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.1));
-}
-
-/* Glass effect for cards */
 .glass-card {
-  @apply bg-white/90 backdrop-blur-sm border border-white/20 shadow-sm;
+  @apply bg-white/80 backdrop-blur-md border border-white/50 shadow-sm hover:shadow-md transition-all duration-300;
+}
+
+.gradient-text {
+  @apply bg-clip-text text-transparent bg-gradient-to-r from-brand-600 to-brand-400;
+}
+
+.shimmer {
+  position: relative;
+  overflow: hidden;
+}
+.shimmer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: linear-gradient(to right, transparent 0%, rgba(255,255,255,0.4) 50%, transparent 100%);
+  transform: skewX(-20deg) translateX(-150%);
+  transition: transform 0.5s;
+}
+.shimmer:hover::after {
+  transform: skewX(-20deg) translateX(150%);
+  transition: transform 1s;
 }

@@ -4,19 +4,16 @@ import { US_STATES, BUSINESS_TYPES } from "@/lib/data";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
   Check, ChevronRight, ArrowLeft, Building, Briefcase, 
-  FileText, Shield, Globe, CreditCard, Download, ExternalLink,
-  Search as SearchIcon, MapPin, Hash, Building2, Bot, Sparkles
+  FileText, Shield, Globe, CreditCard, Download, 
+  Search as SearchIcon, MapPin, Hash, Sparkles, LayoutDashboard
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
 
 interface State {
   name: string;
@@ -66,14 +63,13 @@ export function FormationWizard() {
   };
 
   const checkNameAvailability = () => {
-    // Mock simulation
     setTimeout(() => setNameAvailable(Math.random() > 0.3), 800);
   };
 
   const generateAiPlan = () => {
     setIsGeneratingPlan(true);
     setTimeout(() => {
-      setAiPlan(`Based on your selection of a ${selectedEntity?.name} in ${selectedState?.name}, here is a strategic roadmap:\n\n1. Market Positioning: Leverage local tax incentives for small businesses.\n2. Branding: Focus on trust and community presence.\n3. Compliance: Prioritize the initial filing to secure your name.`);
+      setAiPlan(`Strategic roadmap for ${selectedEntity?.name} in ${selectedState?.name}:\n\n1. Market Positioning: Leverage local tax incentives.\n2. Branding: Focus on trust and community presence.\n3. Compliance: Prioritize initial filing.`);
       setIsGeneratingPlan(false);
     }, 1500);
   };
@@ -82,48 +78,57 @@ export function FormationWizard() {
   const progress = (step / totalSteps) * 100;
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-12">
-      <div className="mb-8">
-        <div className="flex items-center justify-between mb-4">
+    <div className="max-w-6xl mx-auto px-4 py-12">
+      <div className="mb-10 max-w-3xl mx-auto">
+        <div className="flex items-center justify-between mb-6">
           <Button 
             variant="ghost" 
+            size="sm"
             onClick={() => step > 1 ? setStep(step - 1) : setLocation('/')}
-            className="text-slate-500 hover:text-slate-900 -ml-4"
+            className="text-slate-500 hover:text-slate-900 -ml-2"
           >
             <ArrowLeft className="h-4 w-4 mr-2" />
-            {step === 1 ? "Back to Home" : "Back"}
+            {step === 1 ? "Home" : "Back"}
           </Button>
-          <div className="text-sm font-medium text-slate-500">
+          <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             Step {step} of {totalSteps}
           </div>
         </div>
-        <Progress value={progress} className="h-2" />
+        <div className="h-1 w-full bg-slate-100 rounded-full overflow-hidden">
+          <motion.div 
+            initial={{ width: 0 }} 
+            animate={{ width: `${progress}%` }} 
+            className="h-full bg-brand-600 rounded-full"
+            transition={{ type: "spring", stiffness: 100, damping: 20 }}
+          />
+        </div>
       </div>
 
       <AnimatePresence mode="wait">
         {step === 1 && (
           <motion.div
             key="step1"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="max-w-4xl mx-auto text-center"
           >
-            <h1 className="text-3xl font-heading font-bold mb-2">Let's start with your location</h1>
-            <p className="text-slate-600 mb-8 text-lg">Every state has unique requirements. Where will your business be based?</p>
+            <h1 className="text-3xl md:text-4xl font-heading font-bold mb-4 text-slate-900">Select Formation State</h1>
+            <p className="text-slate-500 mb-10 text-lg">Where will your business be physically located?</p>
             
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 text-left">
               {US_STATES.map((state) => (
                 <button
                   key={state.abbr}
                   onClick={() => handleStateSelect(state)}
-                  className={`p-3 rounded-xl border text-left transition-all ${
+                  className={`group p-3 rounded-xl border transition-all duration-200 ${
                     selectedState?.abbr === state.abbr 
-                      ? "border-brand-600 bg-brand-50 ring-1 ring-brand-600" 
-                      : "border-slate-200 hover:border-brand-300 hover:bg-slate-50"
+                      ? "border-brand-500 bg-brand-50 shadow-inner" 
+                      : "border-slate-100 bg-white hover:border-brand-300 hover:shadow-md hover:-translate-y-0.5"
                   }`}
                 >
-                  <div className="font-bold text-slate-900">{state.name}</div>
-                  <div className="text-xs text-slate-500">{state.abbr}</div>
+                  <div className="font-bold text-slate-700 group-hover:text-slate-900">{state.name}</div>
+                  <div className="text-xs text-slate-400 font-mono mt-1">{state.abbr}</div>
                 </button>
               ))}
             </div>
@@ -133,49 +138,55 @@ export function FormationWizard() {
         {step === 2 && (
           <motion.div
             key="step2"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+            className="max-w-5xl mx-auto"
           >
-            <div className="flex items-center gap-2 mb-2">
-              <Badge variant="outline" className="bg-brand-50 text-brand-700 border-brand-200">
-                {selectedState?.name}
+            <div className="text-center mb-10">
+              <Badge variant="secondary" className="mb-4 px-3 py-1 bg-slate-100 text-slate-600">
+                Launching in {selectedState?.name}
               </Badge>
+              <h1 className="text-3xl md:text-4xl font-heading font-bold mb-4 text-slate-900">Select Entity Type</h1>
+              <p className="text-slate-500 text-lg max-w-2xl mx-auto">
+                Each structure has different implications for liability and taxation.
+              </p>
             </div>
-            <h1 className="text-3xl font-heading font-bold mb-2">Choose your business structure</h1>
-            <p className="text-slate-600 mb-8 text-lg">Select the entity type that best fits your goals. We'll guide you through the specifics for {selectedState?.name}.</p>
 
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
               {BUSINESS_TYPES.map((type) => (
-                <Card 
+                <div 
                   key={type.id}
-                  className={`cursor-pointer transition-all hover:shadow-md border-2 ${
-                    selectedEntity?.id === type.id ? "border-brand-600 bg-brand-50/30" : "border-transparent hover:border-brand-200"
-                  }`}
                   onClick={() => handleEntitySelect(type)}
+                  className={`cursor-pointer group relative p-6 rounded-2xl border transition-all duration-300 bg-white hover:shadow-xl ${
+                    selectedEntity?.id === type.id 
+                      ? "border-brand-500 ring-2 ring-brand-100" 
+                      : "border-slate-100 hover:border-brand-200"
+                  }`}
                 >
-                  <CardHeader>
-                    <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center text-brand-600 mb-3">
-                      {type.id === 'llc' && <Shield className="h-5 w-5" />}
-                      {type.id === 'sole-prop' && <Briefcase className="h-5 w-5" />}
-                      {type.id.includes('corp') && <Building className="h-5 w-5" />}
-                      {type.id === 'non-profit' && <Globe className="h-5 w-5" />}
-                      {type.id === 'holding' && <CreditCard className="h-5 w-5" />}
-                    </div>
-                    <CardTitle className="text-xl">{type.name}</CardTitle>
-                    <CardDescription>{type.fullName}</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <p className="text-sm text-slate-600 mb-4">{type.description}</p>
-                    <div className="flex flex-wrap gap-2">
-                      {type.recommendedFor.map(rec => (
-                        <span key={rec} className="text-xs bg-slate-100 text-slate-600 px-2 py-1 rounded-full">
-                          {rec}
-                        </span>
-                      ))}
-                    </div>
-                  </CardContent>
-                </Card>
+                  <div className="w-12 h-12 rounded-xl bg-slate-50 flex items-center justify-center text-slate-600 mb-6 group-hover:bg-brand-50 group-hover:text-brand-600 transition-colors">
+                    {type.id === 'llc' && <Shield className="h-6 w-6" />}
+                    {type.id === 'sole-prop' && <Briefcase className="h-6 w-6" />}
+                    {type.id.includes('corp') && <Building className="h-6 w-6" />}
+                    {type.id === 'non-profit' && <Globe className="h-6 w-6" />}
+                    {type.id === 'holding' && <LayoutDashboard className="h-6 w-6" />}
+                  </div>
+                  
+                  <h3 className="text-xl font-bold text-slate-900 mb-1">{type.name}</h3>
+                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-4">{type.fullName}</p>
+                  
+                  <p className="text-slate-600 text-sm mb-6 leading-relaxed">
+                    {type.description}
+                  </p>
+                  
+                  <div className="flex flex-wrap gap-2 mt-auto">
+                    {type.recommendedFor.map(rec => (
+                      <span key={rec} className="text-[10px] font-medium bg-slate-50 text-slate-500 px-2 py-1 rounded-md border border-slate-100">
+                        {rec}
+                      </span>
+                    ))}
+                  </div>
+                </div>
               ))}
             </div>
           </motion.div>
@@ -184,226 +195,150 @@ export function FormationWizard() {
         {step === 3 && (
           <motion.div
             key="step3"
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
           >
-             <div className="flex items-center gap-2 mb-6">
-              <Badge variant="outline" className="bg-brand-50 text-brand-700 border-brand-200">
-                {selectedState?.name}
-              </Badge>
-              <ChevronRight className="h-4 w-4 text-slate-400" />
-              <Badge variant="outline" className="bg-brand-50 text-brand-700 border-brand-200">
-                {selectedEntity?.name}
-              </Badge>
+            <div className="flex justify-center mb-8">
+               <div className="inline-flex items-center gap-2 px-4 py-2 bg-white rounded-full border border-slate-200 shadow-sm text-sm font-medium text-slate-600">
+                <span>{selectedState?.name}</span>
+                <ChevronRight className="h-3 w-3 text-slate-300" />
+                <span className="text-brand-600">{selectedEntity?.name}</span>
+              </div>
             </div>
 
-            <div className="grid lg:grid-cols-3 gap-8">
-              <div className="lg:col-span-2 space-y-8">
-                
+            <div className="grid lg:grid-cols-12 gap-8 items-start">
+              <div className="lg:col-span-8">
                 <Tabs defaultValue="guide" className="w-full">
-                  <TabsList className="grid w-full grid-cols-2">
-                    <TabsTrigger value="guide">Formation Guide</TabsTrigger>
-                    <TabsTrigger value="tools">Smart Tools</TabsTrigger>
+                  <TabsList className="w-full bg-slate-100/50 p-1 rounded-xl mb-8">
+                    <TabsTrigger value="guide" className="w-1/2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">Formation Guide</TabsTrigger>
+                    <TabsTrigger value="tools" className="w-1/2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">Smart Tools</TabsTrigger>
                   </TabsList>
                   
-                  <TabsContent value="guide" className="space-y-6 mt-6">
-                    <h1 className="text-3xl font-heading font-bold">Formation Checklist</h1>
-                    <div className="space-y-4">
-                      {[
-                        { title: "Name Search", desc: `Verify your business name availability in ${selectedState?.name}.`, icon: SearchIcon, action: "Search Name" },
-                        { title: "Registered Agent", desc: "Appoint a registered agent to handle legal correspondence.", icon: MapPin, action: "Find Agent" },
-                        { title: "File Articles of Organization", desc: "Submit your official formation documents to the state.", icon: FileText, action: "Draft Filing" },
-                        { title: "Get EIN", desc: "Apply for your Employer Identification Number from the IRS.", icon: Shield, action: "Apply Now" },
-                        { title: "Operating Agreement", desc: "Draft your internal operating rules (Crucial for LLCs).", icon: FileText, action: "Create" },
-                        { title: "DUNS Number", desc: "Register for a Data Universal Numbering System ID to build credit.", icon: Hash, action: "Register" },
-                      ].map((item, i) => (
-                        <div key={i} className="flex gap-4 p-4 rounded-xl border border-slate-200 bg-white hover:border-brand-200 transition-colors">
-                          <div className="flex-shrink-0 w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 font-bold text-sm">
-                            {i + 1}
-                          </div>
-                          <div className="flex-1">
-                            <h3 className="font-bold text-slate-900 flex items-center gap-2">
-                              {item.title}
-                              {i === 0 && <Badge className="bg-success-500 hover:bg-success-600">Free Search Tool</Badge>}
-                            </h3>
-                            <p className="text-slate-600 text-sm mt-1">{item.desc}</p>
-                          </div>
-                          <Button variant="outline" size="sm" className="self-center">
-                            {item.action} <ChevronRight className="h-3 w-3 ml-1" />
-                          </Button>
+                  <TabsContent value="guide" className="space-y-4">
+                    {[
+                      { title: "Name Search", desc: `Verify availability in ${selectedState?.name}.`, icon: SearchIcon, action: "Search" },
+                      { title: "Registered Agent", desc: "Required for legal correspondence.", icon: MapPin, action: "Find Agent" },
+                      { title: "File Articles", desc: "Submit official documents.", icon: FileText, action: "Draft Filing" },
+                      { title: "Get EIN", desc: "Federal Tax ID from IRS.", icon: Shield, action: "Apply" },
+                      { title: "Operating Agreement", desc: "Internal governance rules.", icon: FileText, action: "Draft" },
+                    ].map((item, i) => (
+                      <div key={i} className="group flex items-center gap-6 p-5 rounded-2xl bg-white border border-slate-100 hover:border-brand-200 hover:shadow-lg transition-all duration-300">
+                        <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-slate-400 font-bold group-hover:bg-brand-50 group-hover:text-brand-600 transition-colors">
+                          <item.icon className="h-5 w-5" />
                         </div>
-                      ))}
-                    </div>
+                        <div className="flex-1">
+                          <h3 className="font-bold text-slate-900 text-lg">{item.title}</h3>
+                          <p className="text-slate-500 text-sm">{item.desc}</p>
+                        </div>
+                        <Button variant="outline" className="rounded-xl border-slate-200 group-hover:border-brand-200 group-hover:text-brand-700">
+                          {item.action}
+                        </Button>
+                      </div>
+                    ))}
                   </TabsContent>
 
-                  <TabsContent value="tools" className="space-y-6 mt-6">
-                     <h1 className="text-3xl font-heading font-bold">Formation Tools</h1>
-                     <div className="grid gap-6">
-                        
-                        {/* Name Search Tool */}
-                        <Card>
+                  <TabsContent value="tools" className="space-y-6">
+                     <div className="grid md:grid-cols-2 gap-6">
+                        <Card className="md:col-span-2 border-slate-100 shadow-sm">
                           <CardHeader>
-                            <CardTitle className="flex items-center gap-2">
+                            <CardTitle className="flex items-center gap-2 text-lg">
                               <SearchIcon className="h-5 w-5 text-brand-600" />
-                              Entity Name Availability
+                              Name Availability
                             </CardTitle>
-                            <CardDescription>Check if your name is available in {selectedState?.name} and federal trademark databases.</CardDescription>
                           </CardHeader>
                           <CardContent>
-                            <div className="flex gap-2">
+                            <div className="flex gap-2 mb-4">
                               <Input 
-                                placeholder="Enter desired business name" 
+                                placeholder="Business Name" 
+                                className="bg-slate-50 border-slate-200"
                                 value={nameSearchQuery}
                                 onChange={(e) => {
                                   setNameSearchQuery(e.target.value);
                                   setNameAvailable(null);
                                 }}
                               />
-                              <Button onClick={checkNameAvailability} disabled={!nameSearchQuery}>Search</Button>
+                              <Button onClick={checkNameAvailability} disabled={!nameSearchQuery} className="bg-brand-600 hover:bg-brand-700 text-white">Check</Button>
                             </div>
                             {nameAvailable !== null && (
-                              <motion.div 
-                                initial={{ opacity: 0, y: 5 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                className={`mt-4 p-3 rounded-md flex items-center gap-2 ${nameAvailable ? 'bg-success-50 text-success-700' : 'bg-red-50 text-red-700'}`}
-                              >
+                              <div className={`p-3 rounded-lg flex items-center gap-2 text-sm font-medium ${nameAvailable ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
                                 {nameAvailable ? <Check className="h-4 w-4" /> : <Shield className="h-4 w-4" />}
-                                {nameAvailable ? 
-                                  `"${nameSearchQuery}" appears to be available in ${selectedState?.name}!` : 
-                                  `"${nameSearchQuery}" might be taken. Try a variation.`
-                                }
-                              </motion.div>
+                                {nameAvailable ? "Available for registration" : "Name unavailable"}
+                              </div>
                             )}
                           </CardContent>
                         </Card>
 
-                        {/* AI Planner */}
-                        <Card className="border-brand-200 bg-brand-50/50">
+                        <Card className="border-slate-100 shadow-sm">
                           <CardHeader>
-                            <CardTitle className="flex items-center gap-2">
+                            <CardTitle className="flex items-center gap-2 text-lg">
                               <Sparkles className="h-5 w-5 text-brand-600" />
-                              AI Business Planner
+                              AI Planner
                             </CardTitle>
-                            <CardDescription>Generate a quick strategic roadmap for your {selectedEntity?.name}.</CardDescription>
                           </CardHeader>
                           <CardContent>
                              {!aiPlan ? (
-                               <Button onClick={generateAiPlan} disabled={isGeneratingPlan} className="bg-brand-600 text-white">
-                                 {isGeneratingPlan ? "Generating Strategy..." : "Generate Business Plan"}
+                               <Button onClick={generateAiPlan} disabled={isGeneratingPlan} variant="outline" className="w-full border-dashed">
+                                 {isGeneratingPlan ? "Generating..." : "Generate Roadmap"}
                                </Button>
                              ) : (
-                               <div className="space-y-4">
-                                 <div className="p-4 bg-white rounded-md border text-sm text-slate-700 whitespace-pre-line">
-                                   {aiPlan}
-                                 </div>
-                                 <Button variant="outline" size="sm" onClick={() => setAiPlan("")}>Reset</Button>
+                               <div className="text-sm text-slate-600 whitespace-pre-line bg-slate-50 p-3 rounded-lg border border-slate-100">
+                                 {aiPlan}
                                </div>
                              )}
                           </CardContent>
                         </Card>
 
-                        {/* Virtual Address Tool */}
-                        <Card>
+                        <Card className="border-slate-100 shadow-sm">
                           <CardHeader>
-                            <CardTitle className="flex items-center gap-2">
-                              <Building2 className="h-5 w-5 text-brand-600" />
-                              Virtual Business Address
-                            </CardTitle>
-                            <CardDescription>Get a prestigious address in a major city to protect your privacy.</CardDescription>
-                          </CardHeader>
-                          <CardContent>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                              <div className="p-4 border rounded-lg bg-slate-50 hover:bg-white hover:border-brand-300 cursor-pointer transition-all">
-                                <div className="font-bold text-slate-900">Premium City Center</div>
-                                <div className="text-sm text-slate-500 mb-2">Downtown {selectedState?.name === "New York" ? "Manhattan" : "Business District"}</div>
-                                <div className="text-xs font-mono bg-white p-1 rounded border inline-block text-slate-400">
-                                  100 Main St, Suite 400
-                                </div>
-                                <div className="mt-3 text-brand-600 font-bold">$29/mo</div>
-                              </div>
-                              <div className="p-4 border rounded-lg bg-slate-50 hover:bg-white hover:border-brand-300 cursor-pointer transition-all">
-                                <div className="font-bold text-slate-900">Tech Park</div>
-                                <div className="text-sm text-slate-500 mb-2">Innovation District</div>
-                                <div className="text-xs font-mono bg-white p-1 rounded border inline-block text-slate-400">
-                                  450 Innovation Way
-                                </div>
-                                <div className="mt-3 text-brand-600 font-bold">$19/mo</div>
-                              </div>
-                            </div>
-                          </CardContent>
-                        </Card>
-
-                        {/* NAIC Selection Tool */}
-                         <Card>
-                          <CardHeader>
-                            <CardTitle className="flex items-center gap-2">
+                            <CardTitle className="flex items-center gap-2 text-lg">
                               <Hash className="h-5 w-5 text-brand-600" />
-                              NAIC Code Selector
+                              NAIC Code
                             </CardTitle>
-                            <CardDescription>Classify your business correctly for insurance and tax purposes.</CardDescription>
                           </CardHeader>
                           <CardContent>
                              <Select onValueChange={setNaicCode}>
-                              <SelectTrigger>
-                                <SelectValue placeholder="Select your primary industry" />
+                              <SelectTrigger className="bg-slate-50 border-slate-200">
+                                <SelectValue placeholder="Select Industry" />
                               </SelectTrigger>
                               <SelectContent>
-                                <SelectItem value="541511">Custom Computer Programming Services (541511)</SelectItem>
-                                <SelectItem value="541611">Administrative Management Consulting (541611)</SelectItem>
-                                <SelectItem value="531110">Lessors of Residential Buildings (531110)</SelectItem>
-                                <SelectItem value="454110">Electronic Shopping (454110)</SelectItem>
+                                <SelectItem value="541511">Software Dev</SelectItem>
+                                <SelectItem value="541611">Consulting</SelectItem>
+                                <SelectItem value="531110">Real Estate</SelectItem>
+                                <SelectItem value="454110">E-Commerce</SelectItem>
                               </SelectContent>
                             </Select>
-                            {naicCode && (
-                               <div className="mt-4 text-sm text-slate-600 p-3 bg-slate-50 rounded-md">
-                                 Selected Code: <span className="font-mono font-bold">{naicCode}</span>. This code will be used for your federal tax filings and insurance classification.
-                               </div>
-                            )}
                           </CardContent>
                         </Card>
-
                      </div>
                   </TabsContent>
                 </Tabs>
               </div>
 
-              <div className="space-y-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-lg">Resources</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2">
-                    <Button variant="outline" className="w-full justify-start h-auto py-3">
-                      <Download className="h-4 w-4 mr-2" />
-                      <div className="text-left">
-                        <div className="font-medium">Formation Guide</div>
-                        <div className="text-xs text-slate-500">PDF • 2.4 MB</div>
-                      </div>
-                    </Button>
-                     <Button variant="outline" className="w-full justify-start h-auto py-3">
-                      <Download className="h-4 w-4 mr-2" />
-                      <div className="text-left">
-                        <div className="font-medium">Operating Agreement</div>
-                        <div className="text-xs text-slate-500">Template • DOCX</div>
-                      </div>
-                    </Button>
-                  </CardContent>
-                </Card>
+              <div className="lg:col-span-4 space-y-6">
+                <div className="bg-slate-900 rounded-2xl p-6 text-white shadow-xl shadow-slate-900/10">
+                  <h3 className="font-bold text-lg mb-2">Banking Partner</h3>
+                  <p className="text-slate-400 text-sm mb-6">
+                    Pre-approved for {selectedState?.name} {selectedEntity?.id}s.
+                  </p>
+                  <Button className="w-full bg-brand-500 hover:bg-brand-400 text-white border-none h-11 rounded-xl font-medium">
+                    Claim Offer
+                  </Button>
+                </div>
 
-                <Card className="bg-slate-900 text-white border-slate-800">
-                  <CardHeader>
-                    <CardTitle className="text-lg text-white">Recommended Banking</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-sm text-slate-300 mb-4">
-                      Based on your {selectedEntity?.id} structure in {selectedState?.abbr}, we recommend banking partners that support online formation.
-                    </div>
-                    <Button className="w-full bg-success-500 hover:bg-success-600 text-white border-none">
-                      View Offers
-                    </Button>
-                  </CardContent>
-                </Card>
+                <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
+                  <h3 className="font-bold text-slate-900 mb-4">Downloads</h3>
+                  <div className="space-y-3">
+                    <button className="w-full flex items-center justify-between p-3 rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors text-sm text-slate-600">
+                      <span className="flex items-center gap-2"><FileText className="h-4 w-4" /> Guide.pdf</span>
+                      <Download className="h-3 w-3" />
+                    </button>
+                    <button className="w-full flex items-center justify-between p-3 rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors text-sm text-slate-600">
+                      <span className="flex items-center gap-2"><FileText className="h-4 w-4" /> Template.docx</span>
+                      <Download className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </motion.div>
