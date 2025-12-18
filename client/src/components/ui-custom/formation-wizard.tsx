@@ -1,92 +1,139 @@
-import React, { useState, useEffect } from "react";
-import { useLocation, useSearch } from "wouter";
-import { US_STATES, BUSINESS_TYPES } from "@/lib/data";
+import React, { useState } from "react";
+import { useLocation } from "wouter";
+import { US_STATES } from "@/lib/data";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
-  Check, ChevronRight, ArrowLeft, Building, Briefcase, 
-  FileText, Shield, Globe, CreditCard, Download, 
-  Search as SearchIcon, MapPin, Hash, Sparkles, LayoutDashboard
+  Check, ChevronRight, ArrowLeft, Building2, 
+  Search as SearchIcon, MapPin, Hash, Mail, Phone, Landmark,
+  Lightbulb, AlertTriangle, ExternalLink
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { StateSelector } from "./state-selector";
+import { Badge } from "@/components/ui/badge";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 
 interface State {
   name: string;
   abbr: string;
 }
 
-interface BusinessType {
-  id: string;
-  name: string;
-  fullName: string;
-  description: string;
-  recommendedFor: string[];
-}
+const STEP_INFO = [
+  { 
+    num: 1, 
+    title: "Business Name", 
+    icon: Building2,
+    desc: "Choose a low-risk business name"
+  },
+  { 
+    num: 2, 
+    title: "Name Search", 
+    icon: SearchIcon,
+    desc: "Check if name is available"
+  },
+  { 
+    num: 3, 
+    title: "Pick a State", 
+    icon: MapPin,
+    desc: "Select your jurisdiction"
+  },
+  { 
+    num: 4, 
+    title: "Business Address", 
+    icon: Building2,
+    desc: "Choose your official address"
+  },
+  { 
+    num: 5, 
+    title: "NAICS Code", 
+    icon: Hash,
+    desc: "Select your industry code"
+  },
+  { 
+    num: 6, 
+    title: "Professional Email", 
+    icon: Mail,
+    desc: "Get a business email address"
+  },
+  { 
+    num: 7, 
+    title: "411 Directory", 
+    icon: Phone,
+    desc: "List your business publicly"
+  },
+  { 
+    num: 8, 
+    title: "Bank Account", 
+    icon: Landmark,
+    desc: "Open your business bank account"
+  },
+];
+
+const NAICS_CODES = [
+  { code: "541611", name: "Administrative Management Consulting" },
+  { code: "541618", name: "Other Management Consulting" },
+  { code: "541990", name: "Professional Services" },
+  { code: "484110", name: "General Freight Trucking, Local" },
+  { code: "484121", name: "General Freight Trucking, Long-Distance" },
+  { code: "561499", name: "All Other Business Support Services" },
+  { code: "541511", name: "Custom Computer Programming Services" },
+  { code: "531110", name: "Lessors of Residential Buildings" },
+  { code: "454110", name: "Electronic Shopping (E-Commerce)" },
+  { code: "561720", name: "Janitorial Services" },
+];
 
 export function FormationWizard() {
-  const [location, setLocation] = useLocation();
-  const search = useSearch();
-  const params = new URLSearchParams(search);
-  const stateParam = params.get("state");
+  const [, setLocation] = useLocation();
   
   const [step, setStep] = useState(1);
-  const [selectedState, setSelectedState] = useState<State | null>(US_STATES.find(s => s.abbr === stateParam) || null);
-  const [selectedEntity, setSelectedEntity] = useState<BusinessType | null>(null);
-
-  // Tool States
+  const [businessName, setBusinessName] = useState("");
+  const [nameSuffix, setNameSuffix] = useState("");
   const [nameSearchQuery, setNameSearchQuery] = useState("");
   const [nameAvailable, setNameAvailable] = useState<boolean | null>(null);
-  const [naicCode, setNaicCode] = useState("");
-  const [aiPlan, setAiPlan] = useState("");
-  const [isGeneratingPlan, setIsGeneratingPlan] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
+  const [selectedState, setSelectedState] = useState<State | null>(null);
+  const [addressType, setAddressType] = useState("");
+  const [naicsCode, setNaicsCode] = useState("");
+  const [emailProvider, setEmailProvider] = useState("");
+  const [directoryListed, setDirectoryListed] = useState(false);
+  const [bankSelected, setBankSelected] = useState("");
 
-  useEffect(() => {
-    if (stateParam && !selectedState) {
-      const found = US_STATES.find(s => s.abbr === stateParam);
-      if (found) setSelectedState(found);
-    }
-  }, [stateParam, selectedState]);
-
-  const handleStateSelect = (s: State) => {
-    setSelectedState(s);
-    setStep(2);
-  };
-
-  const handleEntitySelect = (e: BusinessType) => {
-    setSelectedEntity(e);
-    setStep(3);
-  };
-
-  const checkNameAvailability = () => {
-    setTimeout(() => setNameAvailable(Math.random() > 0.3), 800);
-  };
-
-  const generateAiPlan = () => {
-    setIsGeneratingPlan(true);
-    setTimeout(() => {
-      setAiPlan(`Strategic roadmap for ${selectedEntity?.name} in ${selectedState?.name}:\n\n1. Market Positioning: Leverage local tax incentives.\n2. Branding: Focus on trust and community presence.\n3. Compliance: Prioritize initial filing.`);
-      setIsGeneratingPlan(false);
-    }, 1500);
-  };
-
-  const totalSteps = 4;
+  const totalSteps = 8;
   const progress = (step / totalSteps) * 100;
 
+  const checkNameAvailability = () => {
+    setIsSearching(true);
+    setTimeout(() => {
+      setNameAvailable(Math.random() > 0.3);
+      setIsSearching(false);
+    }, 1200);
+  };
+
+  const nextStep = () => {
+    if (step < totalSteps) setStep(step + 1);
+  };
+
+  const prevStep = () => {
+    if (step > 1) setStep(step - 1);
+    else setLocation('/');
+  };
+
+  const fullBusinessName = businessName + (nameSuffix ? ` ${nameSuffix}` : "");
+
   return (
-    <div className="max-w-6xl mx-auto px-4 py-12">
-      <div className="mb-10 max-w-3xl mx-auto">
+    <div className="max-w-4xl mx-auto px-4 py-12">
+      {/* Progress Header */}
+      <div className="mb-10">
         <div className="flex items-center justify-between mb-6">
           <Button 
             variant="ghost" 
             size="sm"
-            onClick={() => step > 1 ? setStep(step - 1) : setLocation('/')}
+            onClick={prevStep}
             className="text-slate-500 hover:text-slate-900 -ml-2"
+            data-testid="button-back"
           >
             <ArrowLeft className="h-4 w-4 mr-2" />
             {step === 1 ? "Home" : "Back"}
@@ -95,7 +142,7 @@ export function FormationWizard() {
             Step {step} of {totalSteps}
           </div>
         </div>
-        <div className="h-1 w-full bg-slate-100 rounded-full overflow-hidden">
+        <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
           <motion.div 
             initial={{ width: 0 }} 
             animate={{ width: `${progress}%` }} 
@@ -103,85 +150,235 @@ export function FormationWizard() {
             transition={{ type: "spring", stiffness: 100, damping: 20 }}
           />
         </div>
+
+        {/* Step Indicators */}
+        <div className="hidden md:flex items-center justify-between mt-6 px-2">
+          {STEP_INFO.map((s) => (
+            <div 
+              key={s.num} 
+              className={`flex flex-col items-center gap-1 ${
+                s.num === step ? 'text-brand-600' : s.num < step ? 'text-emerald-600' : 'text-slate-300'
+              }`}
+            >
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold border-2 ${
+                s.num === step 
+                  ? 'border-brand-600 bg-brand-50' 
+                  : s.num < step 
+                    ? 'border-emerald-500 bg-emerald-50' 
+                    : 'border-slate-200 bg-white'
+              }`}>
+                {s.num < step ? <Check className="h-4 w-4" /> : s.num}
+              </div>
+              <span className="text-[10px] font-medium max-w-[60px] text-center leading-tight">{s.title}</span>
+            </div>
+          ))}
+        </div>
       </div>
 
       <AnimatePresence mode="wait">
+        {/* Step 1: Business Name */}
         {step === 1 && (
           <motion.div
             key="step1"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="w-full"
           >
-           <StateSelector onStateSelect={handleStateSelect} />
+            <Card className="border-slate-100 shadow-lg">
+              <CardHeader className="text-center pb-2">
+                <div className="mx-auto w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center mb-4">
+                  <Building2 className="h-7 w-7 text-brand-600" />
+                </div>
+                <CardTitle className="text-2xl">Choose Your Business Name</CardTitle>
+                <CardDescription className="text-base">
+                  Choose a low-risk, generic name to avoid issues with banking and payment processing.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+                  <div className="flex gap-3">
+                    <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold text-amber-800 mb-1">Avoid High-Risk Names</p>
+                      <p className="text-sm text-amber-700">
+                        The more generic your business name, the better. Avoid names that suggest high-risk industries.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
+                  <div className="flex gap-3">
+                    <Lightbulb className="h-5 w-5 text-emerald-600 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold text-emerald-800 mb-2">Recommended Name Suffixes</p>
+                      <div className="flex flex-wrap gap-2">
+                        {["Management", "Consulting", "Logistics", "Enterprises", "Solutions", "Group", "Partners", "Holdings"].map((suffix) => (
+                          <Badge 
+                            key={suffix} 
+                            variant="outline" 
+                            className="bg-white border-emerald-300 text-emerald-700 cursor-pointer hover:bg-emerald-100"
+                            onClick={() => setNameSuffix(suffix)}
+                            data-testid={`badge-suffix-${suffix.toLowerCase()}`}
+                          >
+                            {suffix}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <Label htmlFor="businessName" className="text-sm font-medium text-slate-700">Business Name</Label>
+                    <div className="flex gap-2 mt-2">
+                      <Input 
+                        id="businessName"
+                        placeholder="Enter your business name"
+                        value={businessName}
+                        onChange={(e) => setBusinessName(e.target.value)}
+                        className="flex-1"
+                        data-testid="input-business-name"
+                      />
+                      <Select value={nameSuffix} onValueChange={setNameSuffix}>
+                        <SelectTrigger className="w-40" data-testid="select-suffix">
+                          <SelectValue placeholder="Suffix" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Management">Management</SelectItem>
+                          <SelectItem value="Consulting">Consulting</SelectItem>
+                          <SelectItem value="Logistics">Logistics</SelectItem>
+                          <SelectItem value="Enterprises">Enterprises</SelectItem>
+                          <SelectItem value="Solutions">Solutions</SelectItem>
+                          <SelectItem value="Group">Group</SelectItem>
+                          <SelectItem value="Partners">Partners</SelectItem>
+                          <SelectItem value="Holdings">Holdings</SelectItem>
+                          <SelectItem value="LLC">LLC</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  {fullBusinessName.trim() && (
+                    <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                      <p className="text-xs text-slate-500 mb-1">Preview</p>
+                      <p className="text-xl font-bold text-slate-900" data-testid="text-name-preview">{fullBusinessName}</p>
+                    </div>
+                  )}
+                </div>
+
+                <Button 
+                  onClick={nextStep} 
+                  disabled={!businessName.trim()}
+                  className="w-full h-12 bg-brand-600 hover:bg-brand-700"
+                  data-testid="button-next-step-1"
+                >
+                  Continue to Name Search
+                  <ChevronRight className="h-4 w-4 ml-2" />
+                </Button>
+              </CardContent>
+            </Card>
           </motion.div>
         )}
 
+        {/* Step 2: Name Search */}
         {step === 2 && (
           <motion.div
             key="step2"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
-            className="max-w-5xl mx-auto"
           >
-            <div className="text-center mb-10">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-50 text-brand-600 text-xs font-bold uppercase tracking-wide mb-6 border border-brand-100">
-                <span className="flex h-2 w-2 rounded-full bg-brand-500"></span>
-                Step 2
-              </div>
-              <div className="mb-4">
-                 <Badge variant="secondary" className="px-3 py-1 bg-slate-100 text-slate-600">
-                  Launching in {selectedState?.name}
-                </Badge>
-              </div>
-             
-              <h1 className="text-3xl md:text-4xl font-heading font-bold mb-4 text-slate-900">Select Entity Type</h1>
-              <p className="text-slate-500 text-lg max-w-2xl mx-auto">
-                Each structure has different implications for liability and taxation.
-              </p>
-            </div>
+            <Card className="border-slate-100 shadow-lg">
+              <CardHeader className="text-center pb-2">
+                <div className="mx-auto w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center mb-4">
+                  <SearchIcon className="h-7 w-7 text-brand-600" />
+                </div>
+                <CardTitle className="text-2xl">Search for Name Availability</CardTitle>
+                <CardDescription className="text-base">
+                  Check if your business name is already taken or trademarked.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                  <p className="text-xs text-slate-500 mb-1">Your Business Name</p>
+                  <p className="text-xl font-bold text-slate-900">{fullBusinessName || "Not set"}</p>
+                </div>
 
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {BUSINESS_TYPES.map((type) => (
-                <div 
-                  key={type.id}
-                  onClick={() => handleEntitySelect(type)}
-                  className={`cursor-pointer group relative p-6 rounded-2xl border transition-all duration-300 bg-white hover:shadow-xl ${
-                    selectedEntity?.id === type.id 
-                      ? "border-brand-500 ring-2 ring-brand-100" 
-                      : "border-slate-100 hover:border-brand-200"
-                  }`}
-                >
-                  <div className="w-12 h-12 rounded-xl bg-slate-50 flex items-center justify-center text-slate-600 mb-6 group-hover:bg-brand-50 group-hover:text-brand-600 transition-colors">
-                    {type.id === 'llc' && <Shield className="h-6 w-6" />}
-                    {type.id === 'sole-prop' && <Briefcase className="h-6 w-6" />}
-                    {type.id.includes('corp') && <Building className="h-6 w-6" />}
-                    {type.id === 'non-profit' && <Globe className="h-6 w-6" />}
-                    {type.id === 'holding' && <LayoutDashboard className="h-6 w-6" />}
-                  </div>
-                  
-                  <h3 className="text-xl font-bold text-slate-900 mb-1">{type.name}</h3>
-                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-4">{type.fullName}</p>
-                  
-                  <p className="text-slate-600 text-sm mb-6 leading-relaxed">
-                    {type.description}
-                  </p>
-                  
-                  <div className="flex flex-wrap gap-2 mt-auto">
-                    {type.recommendedFor.map(rec => (
-                      <span key={rec} className="text-[10px] font-medium bg-slate-50 text-slate-500 px-2 py-1 rounded-md border border-slate-100">
-                        {rec}
-                      </span>
-                    ))}
+                <div className="space-y-3">
+                  <Label className="text-sm font-medium text-slate-700">Search Name</Label>
+                  <div className="flex gap-2">
+                    <Input 
+                      placeholder="Enter name to search"
+                      value={nameSearchQuery || fullBusinessName}
+                      onChange={(e) => setNameSearchQuery(e.target.value)}
+                      className="flex-1"
+                      data-testid="input-name-search"
+                    />
+                    <Button 
+                      onClick={checkNameAvailability} 
+                      disabled={(!nameSearchQuery && !fullBusinessName) || isSearching}
+                      className="bg-brand-600 hover:bg-brand-700"
+                      data-testid="button-search-name"
+                    >
+                      {isSearching ? "Searching..." : "Search"}
+                    </Button>
                   </div>
                 </div>
-              ))}
-            </div>
+
+                {nameAvailable !== null && (
+                  <div className={`p-4 rounded-xl flex items-center gap-3 ${
+                    nameAvailable ? 'bg-emerald-50 border border-emerald-200' : 'bg-rose-50 border border-rose-200'
+                  }`}>
+                    {nameAvailable ? (
+                      <>
+                        <Check className="h-5 w-5 text-emerald-600" />
+                        <div>
+                          <p className="font-semibold text-emerald-800">Name is Available!</p>
+                          <p className="text-sm text-emerald-700">This name can be registered in most states.</p>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <AlertTriangle className="h-5 w-5 text-rose-600" />
+                        <div>
+                          <p className="font-semibold text-rose-800">Name May Be Taken</p>
+                          <p className="text-sm text-rose-700">Try a different name variation.</p>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+                  <p className="font-semibold text-blue-800 mb-2">Also check these resources:</p>
+                  <div className="space-y-2">
+                    <a href="https://www.uspto.gov/trademarks" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-blue-700 hover:text-blue-900">
+                      <ExternalLink className="h-4 w-4" />
+                      USPTO Trademark Search
+                    </a>
+                    <a href="https://www.sos.state.tx.us/corp/sosda/index.shtml" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-blue-700 hover:text-blue-900">
+                      <ExternalLink className="h-4 w-4" />
+                      State Secretary of State Database
+                    </a>
+                  </div>
+                </div>
+
+                <Button 
+                  onClick={nextStep}
+                  className="w-full h-12 bg-brand-600 hover:bg-brand-700"
+                  data-testid="button-next-step-2"
+                >
+                  Continue to State Selection
+                  <ChevronRight className="h-4 w-4 ml-2" />
+                </Button>
+              </CardContent>
+            </Card>
           </motion.div>
         )}
 
+        {/* Step 3: Pick a State */}
         {step === 3 && (
           <motion.div
             key="step3"
@@ -189,152 +386,490 @@ export function FormationWizard() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
           >
-            <div className="flex flex-col items-center mb-10">
-               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-50 text-brand-600 text-xs font-bold uppercase tracking-wide mb-6 border border-brand-100">
-                <span className="flex h-2 w-2 rounded-full bg-brand-500"></span>
-                Step 3
-              </div>
-               <div className="inline-flex items-center gap-2 px-4 py-2 bg-white rounded-full border border-slate-200 shadow-sm text-sm font-medium text-slate-600">
-                <span>{selectedState?.name}</span>
-                <ChevronRight className="h-3 w-3 text-slate-300" />
-                <span className="text-brand-600">{selectedEntity?.name}</span>
-              </div>
-            </div>
-
-            <div className="grid lg:grid-cols-12 gap-8 items-start">
-              <div className="lg:col-span-8">
-                <Tabs defaultValue="guide" className="w-full">
-                  <TabsList className="w-full bg-slate-100/50 p-1 rounded-xl mb-8">
-                    <TabsTrigger value="guide" className="w-1/2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">Formation Guide</TabsTrigger>
-                    <TabsTrigger value="tools" className="w-1/2 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">Smart Tools</TabsTrigger>
-                  </TabsList>
-                  
-                  <TabsContent value="guide" className="space-y-4">
-                    {[
-                      { title: "Name Search", desc: `Verify availability in ${selectedState?.name}.`, icon: SearchIcon, action: "Search" },
-                      { title: "Registered Agent", desc: "Required for legal correspondence.", icon: MapPin, action: "Find Agent" },
-                      { title: "File Articles", desc: "Submit official documents.", icon: FileText, action: "Draft Filing" },
-                      { title: "Get EIN", desc: "Federal Tax ID from IRS.", icon: Shield, action: "Apply" },
-                      { title: "Operating Agreement", desc: "Internal governance rules.", icon: FileText, action: "Draft" },
-                    ].map((item, i) => (
-                      <div key={i} className="group flex items-center gap-6 p-5 rounded-2xl bg-white border border-slate-100 hover:border-brand-200 hover:shadow-lg transition-all duration-300">
-                        <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-slate-400 font-bold group-hover:bg-brand-50 group-hover:text-brand-600 transition-colors">
-                          <item.icon className="h-5 w-5" />
-                        </div>
-                        <div className="flex-1">
-                          <h3 className="font-bold text-slate-900 text-lg">{item.title}</h3>
-                          <p className="text-slate-500 text-sm">{item.desc}</p>
-                        </div>
-                        <Button variant="outline" className="rounded-xl border-slate-200 group-hover:border-brand-200 group-hover:text-brand-700">
-                          {item.action}
-                        </Button>
-                      </div>
-                    ))}
-                  </TabsContent>
-
-                  <TabsContent value="tools" className="space-y-6">
-                     <div className="grid md:grid-cols-2 gap-6">
-                        <Card className="md:col-span-2 border-slate-100 shadow-sm">
-                          <CardHeader>
-                            <CardTitle className="flex items-center gap-2 text-lg">
-                              <SearchIcon className="h-5 w-5 text-brand-600" />
-                              Name Availability
-                            </CardTitle>
-                          </CardHeader>
-                          <CardContent>
-                            <div className="flex gap-2 mb-4">
-                              <Input 
-                                placeholder="Business Name" 
-                                className="bg-slate-50 border-slate-200"
-                                value={nameSearchQuery}
-                                onChange={(e) => {
-                                  setNameSearchQuery(e.target.value);
-                                  setNameAvailable(null);
-                                }}
-                              />
-                              <Button onClick={checkNameAvailability} disabled={!nameSearchQuery} className="bg-brand-600 hover:bg-brand-700 text-white">Check</Button>
-                            </div>
-                            {nameAvailable !== null && (
-                              <div className={`p-3 rounded-lg flex items-center gap-2 text-sm font-medium ${nameAvailable ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
-                                {nameAvailable ? <Check className="h-4 w-4" /> : <Shield className="h-4 w-4" />}
-                                {nameAvailable ? "Available for registration" : "Name unavailable"}
-                              </div>
-                            )}
-                          </CardContent>
-                        </Card>
-
-                        <Card className="border-slate-100 shadow-sm">
-                          <CardHeader>
-                            <CardTitle className="flex items-center gap-2 text-lg">
-                              <Sparkles className="h-5 w-5 text-brand-600" />
-                              AI Planner
-                            </CardTitle>
-                          </CardHeader>
-                          <CardContent>
-                             {!aiPlan ? (
-                               <Button onClick={generateAiPlan} disabled={isGeneratingPlan} variant="outline" className="w-full border-dashed">
-                                 {isGeneratingPlan ? "Generating..." : "Generate Roadmap"}
-                               </Button>
-                             ) : (
-                               <div className="text-sm text-slate-600 whitespace-pre-line bg-slate-50 p-3 rounded-lg border border-slate-100">
-                                 {aiPlan}
-                               </div>
-                             )}
-                          </CardContent>
-                        </Card>
-
-                        <Card className="border-slate-100 shadow-sm">
-                          <CardHeader>
-                            <CardTitle className="flex items-center gap-2 text-lg">
-                              <Hash className="h-5 w-5 text-brand-600" />
-                              NAIC Code
-                            </CardTitle>
-                          </CardHeader>
-                          <CardContent>
-                             <Select onValueChange={setNaicCode}>
-                              <SelectTrigger className="bg-slate-50 border-slate-200">
-                                <SelectValue placeholder="Select Industry" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="541511">Software Dev</SelectItem>
-                                <SelectItem value="541611">Consulting</SelectItem>
-                                <SelectItem value="531110">Real Estate</SelectItem>
-                                <SelectItem value="454110">E-Commerce</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </CardContent>
-                        </Card>
-                     </div>
-                  </TabsContent>
-                </Tabs>
-              </div>
-
-              <div className="lg:col-span-4 space-y-6">
-                <div className="bg-slate-900 rounded-2xl p-6 text-white shadow-xl shadow-slate-900/10">
-                  <h3 className="font-bold text-lg mb-2">Banking Partner</h3>
-                  <p className="text-slate-400 text-sm mb-6">
-                    Pre-approved for {selectedState?.name} {selectedEntity?.id}s.
-                  </p>
-                  <Button className="w-full bg-brand-500 hover:bg-brand-400 text-white border-none h-11 rounded-xl font-medium">
-                    Claim Offer
-                  </Button>
+            <Card className="border-slate-100 shadow-lg">
+              <CardHeader className="text-center pb-2">
+                <div className="mx-auto w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center mb-4">
+                  <MapPin className="h-7 w-7 text-brand-600" />
                 </div>
-
-                <div className="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-                  <h3 className="font-bold text-slate-900 mb-4">Downloads</h3>
-                  <div className="space-y-3">
-                    <button className="w-full flex items-center justify-between p-3 rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors text-sm text-slate-600">
-                      <span className="flex items-center gap-2"><FileText className="h-4 w-4" /> Guide.pdf</span>
-                      <Download className="h-3 w-3" />
-                    </button>
-                    <button className="w-full flex items-center justify-between p-3 rounded-lg bg-slate-50 hover:bg-slate-100 transition-colors text-sm text-slate-600">
-                      <span className="flex items-center gap-2"><FileText className="h-4 w-4" /> Template.docx</span>
-                      <Download className="h-3 w-3" />
-                    </button>
+                <CardTitle className="text-2xl">Pick Your State</CardTitle>
+                <CardDescription className="text-base">
+                  When first starting your business, the easiest option is to choose the state you live in.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+                  <div className="flex gap-3">
+                    <Lightbulb className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold text-blue-800 mb-1">Pro Tip</p>
+                      <p className="text-sm text-blue-700">
+                        Starting with your home state simplifies taxes and compliance. You can always expand to other states later.
+                      </p>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </div>
+
+                <div>
+                  <Label className="text-sm font-medium text-slate-700 mb-2 block">Select State</Label>
+                  <Select value={selectedState?.abbr || ""} onValueChange={(abbr) => {
+                    const state = US_STATES.find(s => s.abbr === abbr);
+                    if (state) setSelectedState(state);
+                  }}>
+                    <SelectTrigger className="w-full h-12" data-testid="select-state">
+                      <SelectValue placeholder="Choose your state" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-64">
+                      {US_STATES.map((state) => (
+                        <SelectItem key={state.abbr} value={state.abbr}>
+                          {state.name} ({state.abbr})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {selectedState && (
+                  <div className="p-4 bg-emerald-50 rounded-xl border border-emerald-200">
+                    <p className="text-xs text-emerald-600 mb-1">Selected State</p>
+                    <p className="text-xl font-bold text-emerald-800">{selectedState.name}</p>
+                  </div>
+                )}
+
+                <Button 
+                  onClick={nextStep}
+                  disabled={!selectedState}
+                  className="w-full h-12 bg-brand-600 hover:bg-brand-700"
+                  data-testid="button-next-step-3"
+                >
+                  Continue to Business Address
+                  <ChevronRight className="h-4 w-4 ml-2" />
+                </Button>
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
+
+        {/* Step 4: Business Address */}
+        {step === 4 && (
+          <motion.div
+            key="step4"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+          >
+            <Card className="border-slate-100 shadow-lg">
+              <CardHeader className="text-center pb-2">
+                <div className="mx-auto w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center mb-4">
+                  <Building2 className="h-7 w-7 text-brand-600" />
+                </div>
+                <CardTitle className="text-2xl">Choose Your Business Address</CardTitle>
+                <CardDescription className="text-base">
+                  Your registered business address is public record and used for official correspondence.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="bg-rose-50 border border-rose-200 rounded-xl p-4">
+                  <div className="flex gap-3">
+                    <AlertTriangle className="h-5 w-5 text-rose-600 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold text-rose-800 mb-1">Important Restrictions</p>
+                      <ul className="text-sm text-rose-700 space-y-1">
+                        <li>• No PO Boxes allowed</li>
+                        <li>• Avoid using residential addresses (becomes public record)</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
+                  <div className="flex gap-3">
+                    <Check className="h-5 w-5 text-emerald-600 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold text-emerald-800 mb-1">Best Options</p>
+                      <ul className="text-sm text-emerald-700 space-y-1">
+                        <li>• Virtual office spaces (recommended)</li>
+                        <li>• Registered agent's address</li>
+                        <li>• Commercial office space</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+
+                <RadioGroup value={addressType} onValueChange={setAddressType} className="space-y-3">
+                  <label htmlFor="virtual" className={`flex items-center space-x-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                    addressType === "virtual" ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:border-slate-300"
+                  }`}>
+                    <RadioGroupItem value="virtual" id="virtual" data-testid="radio-virtual" />
+                    <div className="flex-1">
+                      <span className="font-semibold text-slate-900">Virtual Office Space</span>
+                      <p className="text-sm text-slate-500">Professional address without physical presence</p>
+                    </div>
+                    <Badge variant="secondary" className="bg-emerald-100 text-emerald-700">Recommended</Badge>
+                  </label>
+                  <label htmlFor="agent" className={`flex items-center space-x-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                    addressType === "agent" ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:border-slate-300"
+                  }`}>
+                    <RadioGroupItem value="agent" id="agent" data-testid="radio-agent" />
+                    <div className="flex-1">
+                      <span className="font-semibold text-slate-900">Registered Agent Address</span>
+                      <p className="text-sm text-slate-500">Use your registered agent's address</p>
+                    </div>
+                  </label>
+                  <label htmlFor="commercial" className={`flex items-center space-x-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                    addressType === "commercial" ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:border-slate-300"
+                  }`}>
+                    <RadioGroupItem value="commercial" id="commercial" data-testid="radio-commercial" />
+                    <div className="flex-1">
+                      <span className="font-semibold text-slate-900">Commercial Office</span>
+                      <p className="text-sm text-slate-500">Physical office or coworking space</p>
+                    </div>
+                  </label>
+                </RadioGroup>
+
+                <Button 
+                  onClick={nextStep}
+                  disabled={!addressType}
+                  className="w-full h-12 bg-brand-600 hover:bg-brand-700"
+                  data-testid="button-next-step-4"
+                >
+                  Continue to NAICS Code
+                  <ChevronRight className="h-4 w-4 ml-2" />
+                </Button>
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
+
+        {/* Step 5: NAICS Code */}
+        {step === 5 && (
+          <motion.div
+            key="step5"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+          >
+            <Card className="border-slate-100 shadow-lg">
+              <CardHeader className="text-center pb-2">
+                <div className="mx-auto w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center mb-4">
+                  <Hash className="h-7 w-7 text-brand-600" />
+                </div>
+                <CardTitle className="text-2xl">Choose Your NAICS Code</CardTitle>
+                <CardDescription className="text-base">
+                  The NAICS code identifies your industry for government reporting and tax purposes.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+                  <div className="flex gap-3">
+                    <Lightbulb className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold text-blue-800 mb-1">What is a NAICS Code?</p>
+                      <p className="text-sm text-blue-700">
+                        North American Industry Classification System (NAICS) is used by the federal government to classify businesses. Select the code that best describes your primary business activity.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <Label className="text-sm font-medium text-slate-700 mb-2 block">Select Your Industry</Label>
+                  <Select value={naicsCode} onValueChange={setNaicsCode}>
+                    <SelectTrigger className="w-full h-12" data-testid="select-naics">
+                      <SelectValue placeholder="Choose your industry code" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-64">
+                      {NAICS_CODES.map((code) => (
+                        <SelectItem key={code.code} value={code.code}>
+                          {code.code} - {code.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {naicsCode && (
+                  <div className="p-4 bg-emerald-50 rounded-xl border border-emerald-200">
+                    <p className="text-xs text-emerald-600 mb-1">Selected NAICS Code</p>
+                    <p className="text-xl font-bold text-emerald-800">
+                      {naicsCode} - {NAICS_CODES.find(c => c.code === naicsCode)?.name}
+                    </p>
+                  </div>
+                )}
+
+                <Button 
+                  onClick={nextStep}
+                  disabled={!naicsCode}
+                  className="w-full h-12 bg-brand-600 hover:bg-brand-700"
+                  data-testid="button-next-step-5"
+                >
+                  Continue to Professional Email
+                  <ChevronRight className="h-4 w-4 ml-2" />
+                </Button>
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
+
+        {/* Step 6: Professional Email */}
+        {step === 6 && (
+          <motion.div
+            key="step6"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+          >
+            <Card className="border-slate-100 shadow-lg">
+              <CardHeader className="text-center pb-2">
+                <div className="mx-auto w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center mb-4">
+                  <Mail className="h-7 w-7 text-brand-600" />
+                </div>
+                <CardTitle className="text-2xl">Get a Professional Email Address</CardTitle>
+                <CardDescription className="text-base">
+                  A professional email builds credibility with customers and partners.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                  <p className="text-xs text-slate-500 mb-1">Your email should look like:</p>
+                  <p className="text-xl font-bold text-slate-900 font-mono">
+                    info@{businessName.toLowerCase().replace(/\s+/g, '') || 'mybusiness'}.com
+                  </p>
+                </div>
+
+                <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+                  <p className="font-semibold text-blue-800 mb-2">Recommended Email Providers</p>
+                  <p className="text-sm text-blue-700">These providers offer professional business email with your custom domain.</p>
+                </div>
+
+                <RadioGroup value={emailProvider} onValueChange={setEmailProvider} className="space-y-3">
+                  <label htmlFor="google" className={`flex items-center space-x-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                    emailProvider === "google" ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:border-slate-300"
+                  }`}>
+                    <RadioGroupItem value="google" id="google" data-testid="radio-google" />
+                    <div className="flex-1">
+                      <span className="font-semibold text-slate-900">Google Workspace</span>
+                      <p className="text-sm text-slate-500">workspace.google.com - Professional Gmail with your domain</p>
+                    </div>
+                  </label>
+                  <label htmlFor="godaddy" className={`flex items-center space-x-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                    emailProvider === "godaddy" ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:border-slate-300"
+                  }`}>
+                    <RadioGroupItem value="godaddy" id="godaddy" data-testid="radio-godaddy" />
+                    <div className="flex-1">
+                      <span className="font-semibold text-slate-900">GoDaddy</span>
+                      <p className="text-sm text-slate-500">godaddy.com - Domain + email bundle available</p>
+                    </div>
+                  </label>
+                  <label htmlFor="microsoft" className={`flex items-center space-x-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                    emailProvider === "microsoft" ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:border-slate-300"
+                  }`}>
+                    <RadioGroupItem value="microsoft" id="microsoft" data-testid="radio-microsoft" />
+                    <div className="flex-1">
+                      <span className="font-semibold text-slate-900">Microsoft 365</span>
+                      <p className="text-sm text-slate-500">microsoft.com - Outlook email with Office apps</p>
+                    </div>
+                  </label>
+                </RadioGroup>
+
+                <Button 
+                  onClick={nextStep}
+                  disabled={!emailProvider}
+                  className="w-full h-12 bg-brand-600 hover:bg-brand-700"
+                  data-testid="button-next-step-6"
+                >
+                  Continue to 411 Directory
+                  <ChevronRight className="h-4 w-4 ml-2" />
+                </Button>
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
+
+        {/* Step 7: 411 Directory */}
+        {step === 7 && (
+          <motion.div
+            key="step7"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+          >
+            <Card className="border-slate-100 shadow-lg">
+              <CardHeader className="text-center pb-2">
+                <div className="mx-auto w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center mb-4">
+                  <Phone className="h-7 w-7 text-brand-600" />
+                </div>
+                <CardTitle className="text-2xl">List Your Business in the 411 Directory</CardTitle>
+                <CardDescription className="text-base">
+                  Getting listed in directory assistance builds business legitimacy.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+                  <div className="flex gap-3">
+                    <Lightbulb className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold text-blue-800 mb-1">Why List in 411?</p>
+                      <p className="text-sm text-blue-700">
+                        Being listed in the 411 directory helps establish your business as legitimate. Banks and vendors often check this when verifying your business.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                  <p className="font-semibold text-slate-900 mb-3">Your Business Details</p>
+                  <div className="space-y-2 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Business Name:</span>
+                      <span className="font-medium text-slate-900">{fullBusinessName || "Not set"}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">State:</span>
+                      <span className="font-medium text-slate-900">{selectedState?.name || "Not set"}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className={`flex items-start space-x-3 p-4 rounded-xl border-2 transition-all ${
+                  directoryListed ? "border-emerald-500 bg-emerald-50" : "border-slate-200"
+                }`}>
+                  <Checkbox 
+                    id="directory-listed"
+                    checked={directoryListed}
+                    onCheckedChange={(checked) => setDirectoryListed(checked === true)}
+                    data-testid="checkbox-directory"
+                    className="mt-1"
+                  />
+                  <Label htmlFor="directory-listed" className="flex-1 cursor-pointer">
+                    <span className="font-semibold text-slate-900">I will list my business in the 411 directory</span>
+                    <p className="text-sm text-slate-500">You can do this through your phone carrier or online services</p>
+                  </Label>
+                </div>
+
+                <div className="bg-slate-100 rounded-xl p-4">
+                  <p className="text-sm font-medium text-slate-700 mb-2">How to get listed:</p>
+                  <ol className="text-sm text-slate-600 space-y-1 list-decimal list-inside">
+                    <li>Contact your business phone provider</li>
+                    <li>Request a 411 directory listing</li>
+                    <li>Provide your business name and address</li>
+                    <li>Verification typically takes 1-2 weeks</li>
+                  </ol>
+                </div>
+
+                <Button 
+                  onClick={nextStep}
+                  className="w-full h-12 bg-brand-600 hover:bg-brand-700"
+                  data-testid="button-next-step-7"
+                >
+                  Continue to Bank Account
+                  <ChevronRight className="h-4 w-4 ml-2" />
+                </Button>
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
+
+        {/* Step 8: Bank Account */}
+        {step === 8 && (
+          <motion.div
+            key="step8"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+          >
+            <Card className="border-slate-100 shadow-lg">
+              <CardHeader className="text-center pb-2">
+                <div className="mx-auto w-14 h-14 rounded-2xl bg-emerald-50 flex items-center justify-center mb-4">
+                  <Landmark className="h-7 w-7 text-emerald-600" />
+                </div>
+                <CardTitle className="text-2xl">Open Your Business Bank Account</CardTitle>
+                <CardDescription className="text-base">
+                  The final step! A dedicated business account separates personal and business finances.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
+                  <div className="flex gap-3">
+                    <Check className="h-5 w-5 text-emerald-600 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold text-emerald-800 mb-1">You're Almost Done!</p>
+                      <p className="text-sm text-emerald-700">
+                        Opening a business bank account protects your personal assets and makes accounting much easier.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                  <p className="font-semibold text-slate-900 mb-3">Summary of Your Business</p>
+                  <div className="space-y-2 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Business Name:</span>
+                      <span className="font-medium text-slate-900">{fullBusinessName || "Not set"}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">State:</span>
+                      <span className="font-medium text-slate-900">{selectedState?.name || "Not set"}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Address Type:</span>
+                      <span className="font-medium text-slate-900 capitalize">{addressType || "Not set"}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">NAICS Code:</span>
+                      <span className="font-medium text-slate-900">{naicsCode || "Not set"}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <Label className="text-sm font-medium text-slate-700 mb-3 block">Select a Bank</Label>
+                  <RadioGroup value={bankSelected} onValueChange={setBankSelected} className="space-y-3">
+                    {[
+                      { id: "chase", name: "Chase Business", desc: "Chase.com - Nationwide with many branches" },
+                      { id: "bofa", name: "Bank of America", desc: "BankOfAmerica.com - Full business banking suite" },
+                      { id: "wells", name: "Wells Fargo", desc: "WellsFargo.com - Small business focused" },
+                      { id: "bluevine", name: "Bluevine", desc: "Bluevine.com - Online business checking, no fees" },
+                      { id: "mercury", name: "Mercury", desc: "Mercury.com - Built for startups and online businesses" },
+                    ].map((bank) => (
+                      <label 
+                        key={bank.id}
+                        htmlFor={bank.id}
+                        className={`flex items-center space-x-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                          bankSelected === bank.id ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:border-slate-300"
+                        }`}
+                      >
+                        <RadioGroupItem value={bank.id} id={bank.id} data-testid={`radio-bank-${bank.id}`} />
+                        <div className="flex-1">
+                          <span className="font-semibold text-slate-900">{bank.name}</span>
+                          <p className="text-sm text-slate-500">{bank.desc}</p>
+                        </div>
+                      </label>
+                    ))}
+                  </RadioGroup>
+                </div>
+
+                <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+                  <p className="font-semibold text-blue-800 mb-2">Documents You'll Need:</p>
+                  <ul className="text-sm text-blue-700 space-y-1">
+                    <li>• EIN (Employer Identification Number)</li>
+                    <li>• Articles of Organization/Incorporation</li>
+                    <li>• Operating Agreement (if LLC)</li>
+                    <li>• Government-issued ID</li>
+                  </ul>
+                </div>
+
+                <Button 
+                  onClick={() => setLocation('/')}
+                  disabled={!bankSelected}
+                  className="w-full h-12 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300"
+                  data-testid="button-complete"
+                >
+                  <Check className="h-4 w-4 mr-2" />
+                  Complete Business Formation Guide
+                </Button>
+              </CardContent>
+            </Card>
           </motion.div>
         )}
       </AnimatePresence>
