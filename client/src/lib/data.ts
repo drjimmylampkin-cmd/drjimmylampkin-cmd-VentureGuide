@@ -51,6 +51,68 @@ export const US_STATES = [
   { name: "Wyoming", abbr: "WY" },
 ];
 
+export const COMPETITORS = [
+  {
+    id: "legalzoom",
+    name: "LegalZoom",
+    logo: "LZ",
+    founded: "2001",
+    companiesFormed: "2M+",
+    basicPrice: "$0",
+    proPrice: "$249",
+    premiumPrice: "$299",
+    registeredAgent: "$249/yr",
+    processingTime: "7-10 days",
+    rating: "4.6/5",
+    pros: ["Longest track record", "Attorney consultations", "150+ legal forms"],
+    cons: ["Most expensive registered agent", "Higher rush fees", "Longer processing"],
+    bestFor: "Businesses needing ongoing legal guidance"
+  },
+  {
+    id: "zenbusiness",
+    name: "ZenBusiness",
+    logo: "ZB",
+    founded: "2015",
+    companiesFormed: "850K+",
+    basicPrice: "$0",
+    proPrice: "$199",
+    premiumPrice: "$299",
+    registeredAgent: "$199/yr",
+    processingTime: "7-10 days",
+    rating: "4.8/5",
+    pros: ["Highest rated", "Fast processing", "AI assistant", "All-in-one platform"],
+    cons: ["Compliance renews at $199/yr", "Registered agent not free"],
+    bestFor: "Small businesses wanting value and support"
+  },
+  {
+    id: "bizee",
+    name: "Bizee (Incfile)",
+    logo: "BZ",
+    founded: "2004",
+    companiesFormed: "1M+",
+    basicPrice: "$0",
+    proPrice: "$199",
+    premiumPrice: "$299",
+    registeredAgent: "$119/yr",
+    processingTime: "3-4 weeks",
+    rating: "4.7/5",
+    pros: ["Free registered agent year 1", "Cheapest ongoing agent", "No subscriptions"],
+    cons: ["Slower processing", "Lots of upsells", "Weekday support only"],
+    bestFor: "Budget-conscious entrepreneurs"
+  }
+];
+
+export const VENTUREGUIDE_FEATURES = [
+  { feature: "Step-by-step guidance", ventureguide: true, competitors: "Limited" },
+  { feature: "Low-risk name guidance", ventureguide: true, competitors: "No" },
+  { feature: "411 Directory setup", ventureguide: true, competitors: "No" },
+  { feature: "Business email guidance", ventureguide: true, competitors: "Add-on" },
+  { feature: "Bank account guidance", ventureguide: true, competitors: "No" },
+  { feature: "NAICS code selection", ventureguide: true, competitors: "Limited" },
+  { feature: "Address best practices", ventureguide: true, competitors: "No" },
+  { feature: "Free to use", ventureguide: true, competitors: "$0-299" },
+];
+
 export const BUSINESS_TYPES = [
   {
     id: "llc",
