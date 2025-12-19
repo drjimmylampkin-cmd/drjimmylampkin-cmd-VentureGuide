@@ -2,6 +2,7 @@ import React from "react";
 import { Layout } from "@/components/layout";
 import { Hero } from "@/components/ui-custom/hero";
 import { StateSelector } from "@/components/ui-custom/state-selector";
+import { GrowthRecommendations } from "@/components/ui-custom/growth-recommendations";
 import { motion } from "framer-motion";
 import { Shield, Lock, FileCheck, Zap, ArrowRight, Check, X, Star, Clock, DollarSign, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -67,6 +68,9 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* Personalized Growth Recommendations */}
+      <GrowthRecommendations />
 
       {/* Competitor Comparison Section */}
       <section className="py-24 bg-slate-50" id="compare">

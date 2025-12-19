@@ -131,6 +131,66 @@ export interface GrowthRecommendation {
 
 export const GROWTH_RECOMMENDATIONS: GrowthRecommendation[] = [
   {
+    id: "validate-idea",
+    title: "Validate Your Business Idea",
+    description: "Before investing time and money, test if there's real demand for your product or service.",
+    category: "marketing",
+    priority: "high",
+    timeframe: "1-2 weeks",
+    stages: ["idea"],
+    goals: ["revenue"],
+    actionItems: [
+      "Talk to 10-20 potential customers about their problems",
+      "Research competitors and market size",
+      "Create a simple landing page to gauge interest",
+      "Test pricing with surveys or pre-orders"
+    ],
+    resources: [
+      { name: "Google Trends", url: "https://trends.google.com" },
+      { name: "Carrd (Landing Pages)", url: "https://carrd.co" }
+    ]
+  },
+  {
+    id: "business-plan",
+    title: "Create a Simple Business Plan",
+    description: "Outline your value proposition, target market, and basic financial projections.",
+    category: "operations",
+    priority: "high",
+    timeframe: "1-2 weeks",
+    stages: ["idea"],
+    goals: ["revenue", "funding"],
+    actionItems: [
+      "Define your unique value proposition",
+      "Identify your target customer persona",
+      "Estimate startup costs and pricing",
+      "Project first-year revenue and expenses"
+    ],
+    resources: [
+      { name: "SCORE Business Plan Templates", url: "https://score.org/resource/business-plan-template" },
+      { name: "LivePlan", url: "https://liveplan.com" }
+    ]
+  },
+  {
+    id: "choose-structure",
+    title: "Choose Your Business Structure",
+    description: "Decide between LLC, Corporation, or Sole Proprietorship based on your needs.",
+    category: "legal",
+    priority: "high",
+    timeframe: "1 week",
+    stages: ["idea"],
+    goals: ["revenue", "funding", "expansion"],
+    actionItems: [
+      "Research LLC vs S-Corp vs C-Corp differences",
+      "Consider liability protection needs",
+      "Think about future funding and tax implications",
+      "Consult with an accountant if needed"
+    ],
+    resources: [
+      { name: "IRS Business Structures", url: "https://irs.gov/businesses/small-businesses-self-employed/business-structures" },
+      { name: "VentureGuide Formation Wizard", url: "/guide" }
+    ]
+  },
+  {
     id: "build-online-presence",
     title: "Build Your Online Presence",
     description: "Create a professional website and social media profiles to establish credibility and reach customers.",
@@ -334,7 +394,10 @@ export function getPersonalizedRecommendations(
   goals: BusinessGoal[],
   limit: number = 5
 ): GrowthRecommendation[] {
-  return GROWTH_RECOMMENDATIONS
+  const stageOrder: BusinessStage[] = ["idea", "formation", "launched", "growing", "scaling"];
+  const currentIndex = stageOrder.indexOf(stage);
+  
+  let results = GROWTH_RECOMMENDATIONS
     .filter(rec => 
       rec.stages.includes(stage) && 
       rec.goals.some(g => goals.includes(g))
@@ -342,8 +405,42 @@ export function getPersonalizedRecommendations(
     .sort((a, b) => {
       const priorityOrder = { high: 0, medium: 1, low: 2 };
       return priorityOrder[a.priority] - priorityOrder[b.priority];
-    })
-    .slice(0, limit);
+    });
+
+  if (results.length < limit) {
+    const nearbyStages = stageOrder.filter((s, i) => 
+      Math.abs(i - currentIndex) === 1
+    );
+    
+    const nearbyRecs = GROWTH_RECOMMENDATIONS
+      .filter(rec => 
+        nearbyStages.some(s => rec.stages.includes(s)) &&
+        rec.goals.some(g => goals.includes(g)) &&
+        !results.find(r => r.id === rec.id)
+      )
+      .sort((a, b) => {
+        const priorityOrder = { high: 0, medium: 1, low: 2 };
+        return priorityOrder[a.priority] - priorityOrder[b.priority];
+      });
+    
+    results = [...results, ...nearbyRecs];
+  }
+
+  if (results.length < limit) {
+    const stageOnlyRecs = GROWTH_RECOMMENDATIONS
+      .filter(rec => 
+        rec.stages.includes(stage) &&
+        !results.find(r => r.id === rec.id)
+      )
+      .sort((a, b) => {
+        const priorityOrder = { high: 0, medium: 1, low: 2 };
+        return priorityOrder[a.priority] - priorityOrder[b.priority];
+      });
+    
+    results = [...results, ...stageOnlyRecs];
+  }
+
+  return results.slice(0, limit);
 }
 
 export const BUSINESS_TYPES = [
