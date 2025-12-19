@@ -113,6 +113,239 @@ export const VENTUREGUIDE_FEATURES = [
   { feature: "Free to use", ventureguide: true, competitors: "$0-299" },
 ];
 
+export type BusinessStage = "idea" | "formation" | "launched" | "growing" | "scaling";
+export type BusinessGoal = "revenue" | "funding" | "team" | "automation" | "expansion";
+
+export interface GrowthRecommendation {
+  id: string;
+  title: string;
+  description: string;
+  category: "marketing" | "operations" | "finance" | "legal" | "team" | "technology";
+  priority: "high" | "medium" | "low";
+  timeframe: string;
+  stages: BusinessStage[];
+  goals: BusinessGoal[];
+  actionItems: string[];
+  resources: { name: string; url: string }[];
+}
+
+export const GROWTH_RECOMMENDATIONS: GrowthRecommendation[] = [
+  {
+    id: "build-online-presence",
+    title: "Build Your Online Presence",
+    description: "Create a professional website and social media profiles to establish credibility and reach customers.",
+    category: "marketing",
+    priority: "high",
+    timeframe: "1-2 weeks",
+    stages: ["formation", "launched"],
+    goals: ["revenue"],
+    actionItems: [
+      "Register a domain name matching your business",
+      "Create a simple website with your services and contact info",
+      "Set up Google Business Profile for local visibility",
+      "Create LinkedIn company page"
+    ],
+    resources: [
+      { name: "Squarespace", url: "https://squarespace.com" },
+      { name: "Google Business Profile", url: "https://business.google.com" }
+    ]
+  },
+  {
+    id: "bookkeeping-system",
+    title: "Set Up Bookkeeping System",
+    description: "Track income, expenses, and invoices from day one to stay organized and tax-ready.",
+    category: "finance",
+    priority: "high",
+    timeframe: "1 week",
+    stages: ["formation", "launched"],
+    goals: ["revenue", "automation"],
+    actionItems: [
+      "Choose accounting software (QuickBooks, Wave, or FreshBooks)",
+      "Connect your business bank account",
+      "Set up invoice templates",
+      "Create expense categories for tax deductions"
+    ],
+    resources: [
+      { name: "QuickBooks", url: "https://quickbooks.intuit.com" },
+      { name: "Wave (Free)", url: "https://waveapps.com" }
+    ]
+  },
+  {
+    id: "legal-protection",
+    title: "Protect Your Business Legally",
+    description: "Get essential contracts and insurance to protect your business and personal assets.",
+    category: "legal",
+    priority: "high",
+    timeframe: "2-4 weeks",
+    stages: ["formation", "launched", "growing"],
+    goals: ["revenue", "team"],
+    actionItems: [
+      "Draft client service agreements",
+      "Get general liability insurance",
+      "Create terms of service and privacy policy",
+      "Consider professional liability (E&O) insurance"
+    ],
+    resources: [
+      { name: "Next Insurance", url: "https://nextinsurance.com" },
+      { name: "Rocket Lawyer", url: "https://rocketlawyer.com" }
+    ]
+  },
+  {
+    id: "first-customers",
+    title: "Get Your First 10 Customers",
+    description: "Focus on personal outreach and referrals to land your first paying customers quickly.",
+    category: "marketing",
+    priority: "high",
+    timeframe: "2-4 weeks",
+    stages: ["launched"],
+    goals: ["revenue"],
+    actionItems: [
+      "Make a list of 50 people in your network",
+      "Reach out personally to announce your business",
+      "Offer an introductory discount or bonus",
+      "Ask satisfied customers for referrals"
+    ],
+    resources: [
+      { name: "HubSpot CRM (Free)", url: "https://hubspot.com/crm" }
+    ]
+  },
+  {
+    id: "build-credit",
+    title: "Build Business Credit",
+    description: "Establish business credit separate from personal credit for better financing options.",
+    category: "finance",
+    priority: "medium",
+    timeframe: "3-6 months",
+    stages: ["launched", "growing"],
+    goals: ["funding"],
+    actionItems: [
+      "Get a DUNS number from Dun & Bradstreet",
+      "Open net-30 accounts with vendors",
+      "Get a secured business credit card",
+      "Pay all bills on time to build credit history"
+    ],
+    resources: [
+      { name: "Dun & Bradstreet", url: "https://dnb.com" },
+      { name: "Nav", url: "https://nav.com" }
+    ]
+  },
+  {
+    id: "automate-operations",
+    title: "Automate Repetitive Tasks",
+    description: "Use tools to automate scheduling, email, invoicing, and other time-consuming tasks.",
+    category: "technology",
+    priority: "medium",
+    timeframe: "2-4 weeks",
+    stages: ["growing", "scaling"],
+    goals: ["automation", "revenue"],
+    actionItems: [
+      "Set up automated email responses",
+      "Use scheduling tools like Calendly",
+      "Automate invoice reminders",
+      "Create email templates for common responses"
+    ],
+    resources: [
+      { name: "Zapier", url: "https://zapier.com" },
+      { name: "Calendly", url: "https://calendly.com" }
+    ]
+  },
+  {
+    id: "hire-first-employee",
+    title: "Hire Your First Team Member",
+    description: "Bring on help to scale beyond what you can do alone, starting with contractors or part-time help.",
+    category: "team",
+    priority: "medium",
+    timeframe: "1-2 months",
+    stages: ["growing", "scaling"],
+    goals: ["team", "expansion"],
+    actionItems: [
+      "Identify your biggest time drains",
+      "Write a clear job description",
+      "Start with contractors or part-time",
+      "Set up payroll (Gusto, ADP)"
+    ],
+    resources: [
+      { name: "Upwork", url: "https://upwork.com" },
+      { name: "Gusto Payroll", url: "https://gusto.com" }
+    ]
+  },
+  {
+    id: "expand-offerings",
+    title: "Expand Your Product/Service Line",
+    description: "Add complementary offerings to increase revenue per customer and attract new segments.",
+    category: "operations",
+    priority: "medium",
+    timeframe: "1-3 months",
+    stages: ["growing", "scaling"],
+    goals: ["revenue", "expansion"],
+    actionItems: [
+      "Survey existing customers for needs",
+      "Identify complementary services",
+      "Test new offerings with a pilot group",
+      "Create packages or bundles"
+    ],
+    resources: [
+      { name: "Typeform", url: "https://typeform.com" }
+    ]
+  },
+  {
+    id: "seek-funding",
+    title: "Explore Funding Options",
+    description: "Research and apply for business loans, grants, or investor funding to accelerate growth.",
+    category: "finance",
+    priority: "medium",
+    timeframe: "1-3 months",
+    stages: ["growing", "scaling"],
+    goals: ["funding", "expansion"],
+    actionItems: [
+      "Calculate how much capital you need",
+      "Research SBA loans and microloans",
+      "Look for industry-specific grants",
+      "Prepare financial projections"
+    ],
+    resources: [
+      { name: "SBA Loans", url: "https://sba.gov/funding-programs/loans" },
+      { name: "Grants.gov", url: "https://grants.gov" }
+    ]
+  },
+  {
+    id: "multi-state-expansion",
+    title: "Expand to Other States",
+    description: "Register your business as a foreign entity in new states to serve customers nationwide.",
+    category: "legal",
+    priority: "low",
+    timeframe: "2-4 weeks per state",
+    stages: ["scaling"],
+    goals: ["expansion"],
+    actionItems: [
+      "Identify target states for expansion",
+      "File for foreign qualification in each state",
+      "Get registered agent in new states",
+      "Understand nexus and tax obligations"
+    ],
+    resources: [
+      { name: "Northwest Registered Agent", url: "https://northwestregisteredagent.com" }
+    ]
+  }
+];
+
+export function getPersonalizedRecommendations(
+  stage: BusinessStage,
+  goals: BusinessGoal[],
+  limit: number = 5
+): GrowthRecommendation[] {
+  return GROWTH_RECOMMENDATIONS
+    .filter(rec => 
+      rec.stages.includes(stage) && 
+      rec.goals.some(g => goals.includes(g))
+    )
+    .sort((a, b) => {
+      const priorityOrder = { high: 0, medium: 1, low: 2 };
+      return priorityOrder[a.priority] - priorityOrder[b.priority];
+    })
+    .slice(0, limit);
+}
+
 export const BUSINESS_TYPES = [
   {
     id: "llc",
