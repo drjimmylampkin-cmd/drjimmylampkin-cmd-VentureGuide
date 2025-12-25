@@ -83,6 +83,9 @@ const NAICS_CODES = [
   { code: "531110", name: "Lessors of Residential Buildings" },
   { code: "454110", name: "Electronic Shopping (E-Commerce)" },
   { code: "561720", name: "Janitorial Services" },
+  { code: "551112", name: "Offices of Other Holding Companies" },
+  { code: "523999", name: "Miscellaneous Financial Investment Activities" },
+  { code: "531390", name: "Other Activities Related to Real Estate" },
 ];
 
 export function FormationWizard() {
@@ -404,6 +407,18 @@ export function FormationWizard() {
                       <p className="font-semibold text-blue-800 mb-1">Pro Tip</p>
                       <p className="text-sm text-blue-700">
                         Starting with your home state simplifies taxes and compliance. You can always expand to other states later.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-purple-50 border border-purple-200 rounded-xl p-4">
+                  <div className="flex gap-3">
+                    <Building2 className="h-5 w-5 text-purple-600 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold text-purple-800 mb-1">For Holding Companies</p>
+                      <p className="text-sm text-purple-700">
+                        Wyoming, Delaware, and Nevada offer strong asset protection, privacy, and favorable tax treatment for holding companies.
                       </p>
                     </div>
                   </div>

@@ -386,6 +386,102 @@ export const GROWTH_RECOMMENDATIONS: GrowthRecommendation[] = [
     resources: [
       { name: "Northwest Registered Agent", url: "https://northwestregisteredagent.com" }
     ]
+  },
+  {
+    id: "holding-company-structure",
+    title: "Consider a Holding Company Structure",
+    description: "Protect assets and separate liability by creating a parent holding company for your operating businesses.",
+    category: "legal",
+    priority: "medium",
+    timeframe: "2-4 weeks",
+    stages: ["growing", "scaling"],
+    goals: ["expansion", "funding"],
+    actionItems: [
+      "Evaluate if holding structure fits your goals",
+      "Form holding LLC in favorable state (Wyoming, Delaware, Nevada)",
+      "Transfer ownership of operating companies to holding company",
+      "Set up proper intercompany agreements"
+    ],
+    resources: [
+      { name: "Wyoming Secretary of State", url: "https://sos.wyo.gov" },
+      { name: "Delaware Division of Corporations", url: "https://corp.delaware.gov" }
+    ]
+  },
+  {
+    id: "holding-asset-protection",
+    title: "Maximize Asset Protection",
+    description: "Use your holding company to shield valuable assets like real estate, IP, and investments from operating business risks.",
+    category: "legal",
+    priority: "high",
+    timeframe: "1-2 months",
+    stages: ["growing", "scaling"],
+    goals: ["expansion"],
+    actionItems: [
+      "Identify high-value assets to protect",
+      "Transfer real estate to separate LLC under holding company",
+      "Move intellectual property to dedicated entity",
+      "Establish charging order protection in favorable states"
+    ],
+    resources: [
+      { name: "Asset Protection Society", url: "https://assetprotectionsociety.org" }
+    ]
+  },
+  {
+    id: "holding-tax-planning",
+    title: "Optimize Tax Strategy for Multi-Entity Structure",
+    description: "Work with a CPA to leverage tax benefits of holding company structures including pass-through elections and deductions.",
+    category: "finance",
+    priority: "high",
+    timeframe: "Ongoing",
+    stages: ["growing", "scaling"],
+    goals: ["revenue", "automation"],
+    actionItems: [
+      "Consult with CPA familiar with multi-entity structures",
+      "Evaluate S-Corp election for eligible entities",
+      "Set up management fee arrangements between entities",
+      "Document all intercompany transactions properly"
+    ],
+    resources: [
+      { name: "Find a CPA", url: "https://aicpa.org/forthepublic/findacpa" }
+    ]
+  },
+  {
+    id: "holding-multiple-ventures",
+    title: "Launch Multiple Ventures Under One Umbrella",
+    description: "Use your holding company to efficiently start and manage multiple business ventures with shared resources.",
+    category: "operations",
+    priority: "medium",
+    timeframe: "Ongoing",
+    stages: ["scaling"],
+    goals: ["expansion", "revenue"],
+    actionItems: [
+      "Create new subsidiary LLCs for each venture",
+      "Establish shared services (accounting, HR, legal) at holding level",
+      "Set up centralized banking and treasury management",
+      "Create standardized operating agreements for subsidiaries"
+    ],
+    resources: [
+      { name: "VentureGuide Formation Wizard", url: "/guide" }
+    ]
+  },
+  {
+    id: "holding-succession-planning",
+    title: "Plan for Business Succession",
+    description: "Structure your holding company for smooth generational transfer or eventual sale of your business empire.",
+    category: "legal",
+    priority: "low",
+    timeframe: "3-6 months",
+    stages: ["scaling"],
+    goals: ["expansion", "funding"],
+    actionItems: [
+      "Work with estate planning attorney",
+      "Consider family limited partnership or trust structure",
+      "Document valuation methods for entities",
+      "Create buy-sell agreements for business partners"
+    ],
+    resources: [
+      { name: "NAEPC (Estate Planning)", url: "https://naepc.org" }
+    ]
   }
 ];
 
