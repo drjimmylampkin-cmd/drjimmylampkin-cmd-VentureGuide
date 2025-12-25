@@ -357,13 +357,17 @@ export function FormationWizard() {
                 <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
                   <p className="font-semibold text-blue-800 mb-2">Also check these resources:</p>
                   <div className="space-y-2">
-                    <a href="https://www.uspto.gov/trademarks" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-blue-700 hover:text-blue-900">
+                    <a href="https://www.uspto.gov/trademarks/search" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-blue-700 hover:text-blue-900">
                       <ExternalLink className="h-4 w-4" />
                       USPTO Trademark Search
                     </a>
-                    <a href="https://www.sos.state.tx.us/corp/sosda/index.shtml" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-blue-700 hover:text-blue-900">
+                    <a href="https://www.sba.gov/business-guide/launch-your-business/register-your-business" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-blue-700 hover:text-blue-900">
                       <ExternalLink className="h-4 w-4" />
-                      State Secretary of State Database
+                      Find Your State's Secretary of State
+                    </a>
+                    <a href="https://www.naics.com/search/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-blue-700 hover:text-blue-900">
+                      <ExternalLink className="h-4 w-4" />
+                      NAICS Code Lookup
                     </a>
                   </div>
                 </div>
