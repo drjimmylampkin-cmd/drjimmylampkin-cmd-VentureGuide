@@ -92,26 +92,41 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 </span>
               </div>
               <p className="text-sm text-slate-500 max-w-xs leading-relaxed">
-                The modern operating system for starting your business. Compliance, banking, and formation in one place.
+                Free business formation guidance to help you launch with confidence. No fees, no hidden costs.
               </p>
             </div>
             
-            {["Platform", "Resources", "Legal"].map((col) => (
-              <div key={col}>
-                <h4 className="font-bold text-slate-900 mb-4 text-sm uppercase tracking-wider">{col}</h4>
-                <ul className="space-y-3 text-sm text-slate-500">
-                  <li><a href="#" className="hover:text-brand-600 transition-colors">Link One</a></li>
-                  <li><a href="#" className="hover:text-brand-600 transition-colors">Link Two</a></li>
-                  <li><a href="#" className="hover:text-brand-600 transition-colors">Link Three</a></li>
-                </ul>
-              </div>
-            ))}
+            <div>
+              <h4 className="font-bold text-slate-900 mb-4 text-sm uppercase tracking-wider">Platform</h4>
+              <ul className="space-y-3 text-sm text-slate-500">
+                <li><Link href="/guide" className="hover:text-brand-600 transition-colors">Formation Wizard</Link></li>
+                <li><Link href="/#compare" className="hover:text-brand-600 transition-colors">Compare Services</Link></li>
+                <li><Link href="/funding" className="hover:text-brand-600 transition-colors">Banking & Funding</Link></li>
+              </ul>
+            </div>
+
+            <div>
+              <h4 className="font-bold text-slate-900 mb-4 text-sm uppercase tracking-wider">Resources</h4>
+              <ul className="space-y-3 text-sm text-slate-500">
+                <li><Link href="/resources" className="hover:text-brand-600 transition-colors">Forms & Templates</Link></li>
+                <li><a href="https://www.sba.gov" target="_blank" rel="noopener noreferrer" className="hover:text-brand-600 transition-colors">SBA.gov</a></li>
+                <li><a href="https://www.irs.gov/businesses" target="_blank" rel="noopener noreferrer" className="hover:text-brand-600 transition-colors">IRS Business Center</a></li>
+              </ul>
+            </div>
+
+            <div>
+              <h4 className="font-bold text-slate-900 mb-4 text-sm uppercase tracking-wider">Legal</h4>
+              <ul className="space-y-3 text-sm text-slate-500">
+                <li><Link href="/privacy" className="hover:text-brand-600 transition-colors">Privacy Policy</Link></li>
+                <li><Link href="/terms" className="hover:text-brand-600 transition-colors">Terms of Service</Link></li>
+              </ul>
+            </div>
           </div>
-          <div className="mt-16 pt-8 border-t border-slate-100 flex justify-between items-center text-sm text-slate-400">
-            <div>© 2025 VentureGuide Inc.</div>
+          <div className="mt-16 pt-8 border-t border-slate-100 flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-slate-400">
+            <div>© 2025 VentureGuide. Free business formation guidance.</div>
             <div className="flex gap-4">
-              <a href="#">Twitter</a>
-              <a href="#">LinkedIn</a>
+              <Link href="/privacy" className="hover:text-brand-600 transition-colors">Privacy</Link>
+              <Link href="/terms" className="hover:text-brand-600 transition-colors">Terms</Link>
             </div>
           </div>
         </div>

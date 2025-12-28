@@ -8,9 +8,12 @@ import Home from "@/pages/home";
 import Formation from "@/pages/formation";
 import Resources from "@/pages/resources";
 import Funding from "@/pages/funding";
+import Privacy from "@/pages/privacy";
+import Terms from "@/pages/terms";
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Rocket } from "lucide-react";
+import { NetworkStatus } from "@/components/ui-custom/network-status";
 
 function SplashScreen({ onComplete }: { onComplete: () => void }) {
   useEffect(() => {
@@ -81,6 +84,8 @@ function Router() {
       <Route path="/guide" component={Formation} />
       <Route path="/resources" component={Resources} />
       <Route path="/funding" component={Funding} />
+      <Route path="/privacy" component={Privacy} />
+      <Route path="/terms" component={Terms} />
       <Route component={NotFound} />
     </Switch>
   );
@@ -92,6 +97,7 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
+        <NetworkStatus />
         <AnimatePresence mode="wait">
           {showSplash && (
             <SplashScreen onComplete={() => setShowSplash(false)} />
