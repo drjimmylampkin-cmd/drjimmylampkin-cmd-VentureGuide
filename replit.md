@@ -22,6 +22,14 @@ Each step validates inputs before allowing progression to the next step.
 
 ## Recent Changes (December 2025)
 
+- Added AI-powered chatbot with OpenAI (gpt-4.1) integration:
+  - Floating chat widget in bottom-right corner
+  - SSE streaming responses for real-time conversation
+  - VentureGuide-specific knowledge (8-step formation, holding companies, funding)
+  - Quick reply suggestions parsed from AI responses
+  - Context tracking (current page, wizard step)
+  - Proactive message after 30s on formation wizard
+  - Human handoff functionality
 - Added holding company support: 5 specialized growth recommendations, 3 holding NAICS codes, state selection guidance for WY/DE/NV
 - Updated Resources page: 9 real resources with working links to IRS, SBA, SCORE, USPTO
 - Updated Funding page: 9 banking/credit options (Mercury, Relay, Bluevine, Ramp, Brex, SBA, Kiva, etc.)
@@ -89,6 +97,7 @@ Preferred communication style: Simple, everyday language.
 - **Drizzle Kit**: Database migration management (`db:push` command)
 
 ### Third-Party Services
+- **OpenAI**: gpt-4.1 model via Replit AI Integrations for chatbot
 - **Google Fonts**: Inter and Plus Jakarta Sans font families loaded via CDN
 
 ### Key NPM Packages
