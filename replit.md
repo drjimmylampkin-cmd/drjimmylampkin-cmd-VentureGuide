@@ -20,6 +20,17 @@ The formation wizard guides users through these steps in order:
 
 Each step validates inputs before allowing progression to the next step.
 
+## Recent Changes (December 2025)
+
+- Added holding company support: 5 specialized growth recommendations, 3 holding NAICS codes, state selection guidance for WY/DE/NV
+- Updated Resources page: 9 real resources with working links to IRS, SBA, SCORE, USPTO
+- Updated Funding page: 9 banking/credit options (Mercury, Relay, Bluevine, Ramp, Brex, SBA, Kiva, etc.)
+- Added Privacy Policy and Terms of Service pages
+- Added /api/health endpoint with status, timestamp, uptime
+- Added rate limiting (100 req/15min) on API routes
+- Added network status detection (offline/online banner)
+- Updated footer with real navigation links
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
