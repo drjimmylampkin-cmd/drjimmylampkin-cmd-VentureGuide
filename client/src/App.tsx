@@ -14,6 +14,7 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Rocket } from "lucide-react";
 import { NetworkStatus } from "@/components/ui-custom/network-status";
+import { ChatWidget } from "@/components/ui-custom/chat-widget";
 
 function SplashScreen({ onComplete }: { onComplete: () => void }) {
   useEffect(() => {
@@ -105,6 +106,7 @@ function App() {
         </AnimatePresence>
         <Toaster />
         <Router />
+        <ChatWidget />
       </TooltipProvider>
     </QueryClientProvider>
   );
