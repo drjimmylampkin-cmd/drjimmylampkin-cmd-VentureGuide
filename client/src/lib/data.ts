@@ -57,16 +57,16 @@ export const COMPETITORS = [
     name: "LegalZoom",
     logo: "LZ",
     founded: "2001",
-    companiesFormed: "2M+",
+    companiesFormed: "4.8M+",
     basicPrice: "$0",
     proPrice: "$249",
-    premiumPrice: "$299",
+    premiumPrice: "$349+",
     registeredAgent: "$249/yr",
-    processingTime: "7-10 days",
+    processingTime: "5-14 days",
     rating: "4.6/5",
-    pros: ["Longest track record", "Attorney consultations", "150+ legal forms"],
-    cons: ["Most expensive registered agent", "Higher rush fees", "Longer processing"],
-    bestFor: "Businesses needing ongoing legal guidance"
+    pros: ["Longest track record", "30-min attorney consultations", "150+ legal documents"],
+    cons: ["Most expensive registered agent", "Higher rush fees", "Complex upsells"],
+    bestFor: "Businesses needing comprehensive legal services and attorney access"
   },
   {
     id: "zenbusiness",
@@ -75,14 +75,14 @@ export const COMPETITORS = [
     founded: "2015",
     companiesFormed: "850K+",
     basicPrice: "$0",
-    proPrice: "$199",
-    premiumPrice: "$299",
+    proPrice: "$199/yr",
+    premiumPrice: "$299/yr",
     registeredAgent: "$199/yr",
     processingTime: "7-10 days",
     rating: "4.8/5",
-    pros: ["Highest rated", "Fast processing", "AI assistant", "All-in-one platform"],
-    cons: ["Compliance renews at $199/yr", "Registered agent not free"],
-    bestFor: "Small businesses wanting value and support"
+    pros: ["Highest rated", "1-day rush filing", "Logo builder", "Mobile app"],
+    cons: ["Worry-Free Compliance renews at $199/yr", "Registered agent not included free"],
+    bestFor: "Small businesses wanting modern tools and fast processing"
   },
   {
     id: "bizee",
@@ -96,21 +96,71 @@ export const COMPETITORS = [
     registeredAgent: "$119/yr",
     processingTime: "3-4 weeks",
     rating: "4.7/5",
-    pros: ["Free registered agent year 1", "Cheapest ongoing agent", "No subscriptions"],
+    pros: ["Free registered agent year 1", "Cheapest ongoing agent ($119/yr)", "No subscriptions"],
     cons: ["Slower processing", "Lots of upsells", "Weekday support only"],
-    bestFor: "Budget-conscious entrepreneurs"
+    bestFor: "Budget-conscious entrepreneurs prioritizing low costs"
+  },
+  {
+    id: "northwest",
+    name: "Northwest Registered Agent",
+    logo: "NW",
+    founded: "1998",
+    companiesFormed: "3M+",
+    basicPrice: "$39",
+    proPrice: "$225 (bundle)",
+    premiumPrice: "N/A",
+    registeredAgent: "$125/yr (free year 1)",
+    processingTime: "3-5 days",
+    rating: "4.9/5",
+    pros: ["Strong privacy protection", "Personal Corporate Guides", "Free year 1 agent"],
+    cons: ["Less feature-rich than competitors", "Higher base price"],
+    bestFor: "Privacy-conscious founders wanting personalized support"
+  },
+  {
+    id: "rocketlawyer",
+    name: "Rocket Lawyer",
+    logo: "RL",
+    founded: "2008",
+    companiesFormed: "500K+",
+    basicPrice: "$99.99",
+    proPrice: "$39.99/mo membership",
+    premiumPrice: "$19.99/mo (annual)",
+    registeredAgent: "$149.99/yr",
+    processingTime: "7-14 days",
+    rating: "4.5/5",
+    pros: ["Attorney access via email/phone/chat", "Unlimited legal docs for members", "Document review"],
+    cons: ["Subscription model", "Higher initial cost", "Complex pricing"],
+    bestFor: "Businesses needing ongoing legal assistance beyond formation"
+  },
+  {
+    id: "swyft",
+    name: "Swyft Filings",
+    logo: "SF",
+    founded: "2012",
+    companiesFormed: "500K+",
+    basicPrice: "$0",
+    proPrice: "$199",
+    premiumPrice: "$299",
+    registeredAgent: "$149/yr",
+    processingTime: "Same-day (premium)",
+    rating: "4.6/5",
+    pros: ["Same-day filing available", "Free business website (premium)", "Fast turnaround"],
+    cons: ["Limited features in basic plan", "Upsells during checkout"],
+    bestFor: "Entrepreneurs who need speed and quick document processing"
   }
 ];
 
 export const VENTUREGUIDE_FEATURES = [
-  { feature: "Step-by-step guidance", ventureguide: true, competitors: "Limited" },
-  { feature: "Low-risk name guidance", ventureguide: true, competitors: "No" },
-  { feature: "411 Directory setup", ventureguide: true, competitors: "No" },
-  { feature: "Business email guidance", ventureguide: true, competitors: "Add-on" },
-  { feature: "Bank account guidance", ventureguide: true, competitors: "No" },
-  { feature: "NAICS code selection", ventureguide: true, competitors: "Limited" },
+  { feature: "Step-by-step guided wizard", ventureguide: true, competitors: "Limited" },
+  { feature: "Low-risk business name strategy", ventureguide: true, competitors: "No" },
+  { feature: "411 Directory setup guidance", ventureguide: true, competitors: "No" },
+  { feature: "Professional email setup tips", ventureguide: true, competitors: "Add-on ($50+)" },
+  { feature: "Bank account selection guide", ventureguide: true, competitors: "No" },
+  { feature: "NAICS code selection help", ventureguide: true, competitors: "Limited" },
   { feature: "Address best practices", ventureguide: true, competitors: "No" },
-  { feature: "Free to use", ventureguide: true, competitors: "$0-299" },
+  { feature: "State comparison tool", ventureguide: true, competitors: "Limited" },
+  { feature: "AI-powered chat assistant", ventureguide: true, competitors: "$199+/yr" },
+  { feature: "Completely free to use", ventureguide: true, competitors: "$0-349+" },
 ];
 
 export type BusinessStage = "idea" | "formation" | "launched" | "growing" | "scaling";

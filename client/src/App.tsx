@@ -12,13 +12,13 @@ import Privacy from "@/pages/privacy";
 import Terms from "@/pages/terms";
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Rocket } from "lucide-react";
 import { NetworkStatus } from "@/components/ui-custom/network-status";
 import { ChatWidget } from "@/components/ui-custom/chat-widget";
+import faviconLogo from "/favicon.png";
 
 function SplashScreen({ onComplete }: { onComplete: () => void }) {
   useEffect(() => {
-    const timer = setTimeout(onComplete, 2000);
+    const timer = setTimeout(onComplete, 2500);
     return () => clearTimeout(timer);
   }, [onComplete]);
 
@@ -40,15 +40,19 @@ function SplashScreen({ onComplete }: { onComplete: () => void }) {
           transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
           className="mb-6"
         >
-          <div className="w-20 h-20 mx-auto bg-white/10 backdrop-blur-sm rounded-2xl flex items-center justify-center">
-            <Rocket className="h-10 w-10 text-white" />
+          <div className="w-24 h-24 mx-auto bg-white/15 backdrop-blur-sm rounded-3xl flex items-center justify-center shadow-2xl border border-white/20">
+            <img 
+              src={faviconLogo} 
+              alt="VentureGuide Logo" 
+              className="w-16 h-16 object-contain"
+            />
           </div>
         </motion.div>
         <motion.h1
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
-          className="text-3xl font-heading font-bold text-white mb-2"
+          className="text-4xl font-heading font-bold text-white mb-3 tracking-tight"
         >
           VentureGuide
         </motion.h1>
@@ -56,23 +60,31 @@ function SplashScreen({ onComplete }: { onComplete: () => void }) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.5 }}
-          className="text-brand-200 text-sm"
+          className="text-brand-200 text-base font-medium"
         >
           Launch your business with confidence
         </motion.p>
         <motion.div
           initial={{ scaleX: 0 }}
           animate={{ scaleX: 1 }}
-          transition={{ delay: 0.7, duration: 1.2 }}
-          className="mt-8 h-1 w-32 mx-auto bg-white/20 rounded-full overflow-hidden origin-left"
+          transition={{ delay: 0.7, duration: 1.5 }}
+          className="mt-10 h-1.5 w-40 mx-auto bg-white/20 rounded-full overflow-hidden origin-left"
         >
           <motion.div
             initial={{ x: "-100%" }}
             animate={{ x: "100%" }}
-            transition={{ duration: 1.2, repeat: Infinity }}
-            className="h-full w-1/2 bg-white/50 rounded-full"
+            transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
+            className="h-full w-1/2 bg-gradient-to-r from-white/30 via-white/80 to-white/30 rounded-full"
           />
         </motion.div>
+        <motion.p
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ delay: 1 }}
+          className="mt-6 text-brand-300 text-xs"
+        >
+          Free business formation guidance
+        </motion.p>
       </motion.div>
     </motion.div>
   );
@@ -93,7 +105,17 @@ function Router() {
 }
 
 function App() {
-  const [showSplash, setShowSplash] = useState(true);
+  const [showSplash, setShowSplash] = useState(() => {
+    if (typeof window !== "undefined") {
+      return !sessionStorage.getItem("splashShown");
+    }
+    return true;
+  });
+
+  const handleSplashComplete = () => {
+    sessionStorage.setItem("splashShown", "true");
+    setShowSplash(false);
+  };
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -101,12 +123,16 @@ function App() {
         <NetworkStatus />
         <AnimatePresence mode="wait">
           {showSplash && (
-            <SplashScreen onComplete={() => setShowSplash(false)} />
+            <SplashScreen onComplete={handleSplashComplete} />
           )}
         </AnimatePresence>
-        <Toaster />
-        <Router />
-        <ChatWidget />
+        {!showSplash && (
+          <>
+            <Toaster />
+            <Router />
+            <ChatWidget />
+          </>
+        )}
       </TooltipProvider>
     </QueryClientProvider>
   );

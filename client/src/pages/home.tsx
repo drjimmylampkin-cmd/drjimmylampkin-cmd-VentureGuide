@@ -116,9 +116,10 @@ export default function Home() {
             <h3 className="text-xl font-heading font-bold text-slate-900">
               Top Business Formation Services Compared
             </h3>
+            <p className="text-slate-500 mt-2">Compare pricing, features, and processing times across {COMPETITORS.length} leading services</p>
           </div>
           
-          <div className="grid md:grid-cols-3 gap-6 max-w-6xl mx-auto">
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-7xl mx-auto">
             {COMPETITORS.map((competitor) => (
               <motion.div
                 key={competitor.id}
