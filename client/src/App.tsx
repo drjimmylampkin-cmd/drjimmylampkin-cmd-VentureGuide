@@ -95,6 +95,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/guide" component={Formation} />
+      <Route path="/formation" component={Formation} />
       <Route path="/resources" component={Resources} />
       <Route path="/funding" component={Funding} />
       <Route path="/privacy" component={Privacy} />
