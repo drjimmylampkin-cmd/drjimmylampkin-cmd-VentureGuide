@@ -8,6 +8,7 @@ import Home from "@/pages/home";
 import Formation from "@/pages/formation";
 import Resources from "@/pages/resources";
 import Funding from "@/pages/funding";
+import Pricing from "@/pages/pricing";
 import Privacy from "@/pages/privacy";
 import Terms from "@/pages/terms";
 import { useState, useEffect } from "react";
@@ -98,6 +99,7 @@ function Router() {
       <Route path="/formation" component={Formation} />
       <Route path="/resources" component={Resources} />
       <Route path="/funding" component={Funding} />
+      <Route path="/pricing" component={Pricing} />
       <Route path="/privacy" component={Privacy} />
       <Route path="/terms" component={Terms} />
       <Route component={NotFound} />

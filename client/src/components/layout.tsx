@@ -30,6 +30,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 { name: "Start a Business", href: "/guide" },
                 { name: "Resources", href: "/resources" },
                 { name: "Funding", href: "/funding" },
+                { name: "Pricing", href: "/pricing" },
               ].map((item) => (
                 <Link 
                   key={item.name} 
@@ -66,6 +67,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   <Link href="/guide" className="text-lg font-medium">Start a Business</Link>
                   <Link href="/resources" className="text-lg font-medium">Resources</Link>
                   <Link href="/funding" className="text-lg font-medium">Funding</Link>
+                  <Link href="/pricing" className="text-lg font-medium">Pricing</Link>
                   <div className="h-px bg-slate-100 my-2" />
                   <Button className="w-full bg-slate-900 text-white">Get Started</Button>
                 </div>
