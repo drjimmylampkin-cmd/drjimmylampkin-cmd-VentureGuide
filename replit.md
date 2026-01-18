@@ -20,7 +20,18 @@ The formation wizard guides users through these steps in order:
 
 Each step validates inputs before allowing progression to the next step.
 
-## Recent Changes (December 2025)
+## Recent Changes (January 2026)
+
+- Created React Native mobile app (Expo SDK 51):
+  - Cross-platform iOS and Android support
+  - Shared business logic from web app (`mobile/src/shared/`)
+  - Platform-specific implementations (`mobile/src/platform/`)
+  - 8-step formation wizard adapted for mobile
+  - AI chat with streaming responses
+  - Push notifications for reminders
+  - Comprehensive documentation (testing, store optimization)
+
+## Previous Changes (December 2025)
 
 - Added AI-powered chatbot with OpenAI (gpt-4.1) integration:
   - Floating chat widget in bottom-right corner
@@ -82,6 +93,14 @@ Preferred communication style: Simple, everyday language.
 │   └── vite.ts       # Vite dev server integration
 ├── shared/           # Shared code between client/server
 │   └── schema.ts     # Database schema and types
+├── mobile/           # React Native mobile app (Expo)
+│   ├── App.tsx       # Entry point with splash screen
+│   ├── src/
+│   │   ├── shared/       # Code shared with web (data, types, API)
+│   │   ├── platform/     # Platform-specific (storage, notifications)
+│   │   ├── screens/      # Mobile screen components
+│   │   └── navigation/   # React Navigation setup
+│   └── docs/         # Testing and store optimization guides
 └── migrations/       # Drizzle database migrations
 ```
 
