@@ -30,7 +30,7 @@ export function Hero() {
           </div>
           
           <h1 className="text-5xl md:text-7xl font-heading font-bold text-slate-900 leading-[1.1] mb-8 tracking-tight">
-            Launch your <span className="gradient-text">dream company</span><br />
+            Launch your <span className="gradient-text">Business</span><br />
             in minutes, not weeks.
           </h1>
           
