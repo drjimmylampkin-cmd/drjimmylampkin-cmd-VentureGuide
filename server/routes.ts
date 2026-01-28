@@ -4,10 +4,12 @@ import rateLimit from "express-rate-limit";
 import OpenAI from "openai";
 import { z } from "zod";
 import { db } from "./db";
-import { conversations, messages } from "@shared/schema";
+import { conversations, messages, users } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
 import { stripeService } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
+import { authenticateUser, getUserById } from "./auth";
+import { hasPermission } from "./roleConfig";
 
 const createConversationSchema = z.object({
   title: z.string().max(200).optional(),
@@ -71,6 +73,79 @@ export async function registerRoutes(
       timestamp: new Date().toISOString(),
       uptime: process.uptime()
     });
+  });
+
+  app.post("/api/auth/login", async (req: Request, res: Response) => {
+    try {
+      const { username, password } = req.body;
+      
+      if (!username || !password) {
+        return res.status(400).json({ error: "Username and password are required" });
+      }
+
+      const user = await authenticateUser(username, password);
+      
+      if (!user) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+
+      res.json({ 
+        success: true, 
+        user: {
+          id: user.id,
+          username: user.username,
+          email: user.email,
+          role: user.role,
+        }
+      });
+    } catch (error) {
+      console.error("Login error:", error);
+      res.status(500).json({ error: "Authentication failed" });
+    }
+  });
+
+  app.get("/api/auth/me", async (req: Request, res: Response) => {
+    try {
+      const userId = req.headers['x-user-id'] as string;
+      
+      if (!userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const user = await getUserById(userId);
+      
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      res.json({ user });
+    } catch (error) {
+      console.error("Auth check error:", error);
+      res.status(500).json({ error: "Failed to get user" });
+    }
+  });
+
+  app.get("/api/users", async (req: Request, res: Response) => {
+    try {
+      const userRole = req.headers['x-user-role'] as string;
+      
+      if (!userRole || !hasPermission(userRole as any, 'canManageUsers')) {
+        return res.status(403).json({ error: "Insufficient permissions" });
+      }
+
+      const allUsers = await db.select({
+        id: users.id,
+        username: users.username,
+        email: users.email,
+        role: users.role,
+        createdAt: users.createdAt,
+      }).from(users);
+
+      res.json({ users: allUsers });
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ error: "Failed to fetch users" });
+    }
   });
 
   app.get("/api/conversations", async (_req: Request, res: Response) => {

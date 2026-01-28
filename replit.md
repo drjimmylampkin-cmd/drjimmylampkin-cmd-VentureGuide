@@ -22,6 +22,13 @@ Each step validates inputs before allowing progression to the next step.
 
 ## Recent Changes (January 2026)
 
+- Added user authentication with role-based access control:
+  - Users table with username, email, password (hashed), and role
+  - Pre-assigned roles: admin, developer, user
+  - Role permission system (canManageUsers, canManageContent, etc.)
+  - Login API endpoint (/api/auth/login)
+  - Created initial users: jmlampkinjr (developer), Admin787 (admin), Admin187 (user)
+
 - Created React Native mobile app (Expo SDK 51):
   - Cross-platform iOS and Android support
   - Shared business logic from web app (`mobile/src/shared/`)
