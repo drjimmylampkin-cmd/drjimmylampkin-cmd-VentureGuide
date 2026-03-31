@@ -43,9 +43,10 @@ const TRUSTED_DOMAINS = [
   "irs.gov", "sba.gov", "uspto.gov", "score.org", "grants.gov",
   "naics.com", "sam.gov", "business.usa.gov", "ftc.gov",
   "sec.gov", "dol.gov", "treasury.gov", "congress.gov",
-  "sos.state", "secretary", "state.gov", "ed.gov",
-  "law.cornell.edu", "nolo.com", "legalzoom.com",
-  "nav.com", "fundera.com", "nerdwallet.com",
+  "state.gov", "ed.gov", "law.cornell.edu", "nolo.com",
+  "legalzoom.com", "nav.com", "fundera.com", "nerdwallet.com",
+  "sbdc.org", "americanbar.org", "uschamber.com",
+  "usa.gov", "bls.gov", "census.gov",
 ];
 
 const resourceSchema = z.object({
@@ -61,7 +62,9 @@ type ResourceData = z.infer<typeof resourceSchema>;
 
 function isFromTrustedSource(url: string): boolean {
   const hostname = new URL(url).hostname.toLowerCase();
-  return TRUSTED_DOMAINS.some(domain => hostname.includes(domain));
+  return TRUSTED_DOMAINS.some(domain =>
+    hostname === domain || hostname.endsWith("." + domain)
+  );
 }
 
 export async function runResourceAgent(): Promise<{ added: number; errors: string[] }> {
@@ -134,12 +137,12 @@ export async function runResourceAgent(): Promise<{ added: number; errors: strin
   }
 
   const typesPresent = new Set(validResources.map(r => r.type));
-  if (typesPresent.size < 3) {
-    throw new Error(`Insufficient type diversity: only ${typesPresent.size} types (need at least 3)`);
+  if (typesPresent.size < 4) {
+    throw new Error(`Insufficient type diversity: only ${typesPresent.size} types (need all 4: Form, Template, Guide, Tool)`);
   }
 
-  if (validResources.length < 12) {
-    throw new Error(`Only ${validResources.length} valid resources produced — minimum 12 required`);
+  if (validResources.length < 15) {
+    throw new Error(`Only ${validResources.length} valid resources produced — minimum 15 required`);
   }
 
   await db.transaction(async (tx) => {
