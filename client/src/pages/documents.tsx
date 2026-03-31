@@ -8,7 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import {
   FileText, Lock, ArrowLeft, Download, Loader2, AlertTriangle,
-  Crown, ChevronRight, ScrollText, FileCheck, ShieldCheck
+  Crown, ChevronRight, ScrollText, FileCheck, ShieldCheck,
+  Settings, DollarSign
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
@@ -35,6 +36,8 @@ interface DocumentTemplate {
 const CATEGORY_ICONS: Record<string, React.ElementType> = {
   Formation: ScrollText,
   Contracts: FileCheck,
+  Operations: Settings,
+  Finance: DollarSign,
 };
 
 export default function Documents() {

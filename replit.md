@@ -35,7 +35,7 @@ Preferred communication style: Simple, everyday language.
 - **Partnership & Affiliate Integration**: Recommends services (e.g., registered agents, banking) relevant to wizard steps and on a dedicated partners page, with affiliate click tracking.
 - **Post-Formation Checklist**: Provides 18 actionable items across legal, financial, operational, and growth categories, with progress tracking and Pro-gated AI tips.
 - **AI Business Name Generator**: Utilizes OpenAI gpt-4.1 to suggest business names with risk ratings, integrated into the wizard and as a standalone tool.
-- **Operating Agreement & Document Generator**: Generates various business documents (e.g., LLC Operating Agreement) using OpenAI gpt-4.1, with dynamic input forms and Pro-gated premium documents.
+- **Operating Agreement & Document Generator**: Generates 15 business documents across 4 categories (Formation, Contracts, Operations, Finance) using OpenAI gpt-4.1, with dynamic input forms and Pro-gated premium documents. Free templates include LLC Operating Agreement, Client Service Agreement, Business Plan, Privacy Policy, Terms of Service, and Professional Invoice.
 - **Compliance Calendar & State Fee Calculator**: Provides state-specific compliance data, formation fees, and annual report information, maintained by an AI agent.
 - **Resource AI Agent**: Curates and maintains a library of business resources from trusted sources.
 - **Funding AI Agent**: Researches and recommends funding options.
