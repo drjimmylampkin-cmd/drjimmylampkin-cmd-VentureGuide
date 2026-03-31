@@ -748,6 +748,11 @@ export function FormationWizard() {
                               <p className="text-sm text-slate-500 mt-1">{partner.description}</p>
                             </div>
                           </div>
+                          {partner.recommended === "true" && partner.recommendedReason && (
+                            <p className="text-xs text-brand-700 bg-brand-50 rounded-lg px-3 py-2 mt-2">
+                              {partner.recommendedReason}
+                            </p>
+                          )}
                           {partner.features && (
                             <ul className="flex flex-wrap gap-x-4 gap-y-1 mt-2 mb-3">
                               {partner.features.slice(0, 3).map((f, i) => (
@@ -1116,6 +1121,11 @@ export function FormationWizard() {
                             )}
                           </div>
                           <p className="text-sm text-slate-500 mb-2">{partner.description}</p>
+                          {partner.recommended === "true" && partner.recommendedReason && (
+                            <p className="text-xs text-brand-700 bg-brand-50 rounded-lg px-3 py-2 mb-2">
+                              {partner.recommendedReason}
+                            </p>
+                          )}
                           {partner.features && (
                             <ul className="flex flex-wrap gap-x-4 gap-y-1 mb-3">
                               {partner.features.slice(0, 3).map((f, i) => (
