@@ -73,7 +73,7 @@ export async function runFundingAgent(): Promise<{ added: number; errors: string
     throw new Error("No response from AI model");
   }
 
-  let parsed: any[];
+  let parsed: unknown;
   try {
     const jsonStr = rawContent.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
     parsed = JSON.parse(jsonStr);
@@ -85,14 +85,43 @@ export async function runFundingAgent(): Promise<{ added: number; errors: string
     throw new Error("AI response was not a non-empty array");
   }
 
+  const seenNames = new Set<string>();
+  const seenUrls = new Set<string>();
   const validOptions: FundingOptionData[] = [];
+
   for (const item of parsed) {
-    const result = fundingOptionSchema.safeParse(item);
-    if (result.success) {
-      validOptions.push(result.data);
-    } else {
-      errors.push(`Invalid entry skipped: ${JSON.stringify(item).substring(0, 80)} — ${result.error.issues[0]?.message}`);
+    if (typeof item !== "object" || item === null) {
+      errors.push("Non-object entry skipped");
+      continue;
     }
+
+    const result = fundingOptionSchema.safeParse(item);
+    if (!result.success) {
+      errors.push(`Invalid entry skipped: ${JSON.stringify(item).substring(0, 80)} — ${result.error.issues[0]?.message}`);
+      continue;
+    }
+
+    const option = result.data;
+    const nameLower = option.name.toLowerCase();
+    const urlLower = option.url.toLowerCase();
+
+    if (seenNames.has(nameLower)) {
+      errors.push(`Duplicate name skipped: ${option.name}`);
+      continue;
+    }
+    if (seenUrls.has(urlLower)) {
+      errors.push(`Duplicate URL skipped: ${option.url}`);
+      continue;
+    }
+
+    seenNames.add(nameLower);
+    seenUrls.add(urlLower);
+    validOptions.push(option);
+  }
+
+  const categoriesPresent = new Set(validOptions.map(o => o.category));
+  if (categoriesPresent.size < 3) {
+    throw new Error(`Insufficient category diversity: only ${categoriesPresent.size} categories (need at least 3)`);
   }
 
   if (validOptions.length < 12) {
