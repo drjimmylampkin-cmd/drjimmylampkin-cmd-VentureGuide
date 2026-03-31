@@ -127,21 +127,32 @@ function App() {
     return true;
   });
 
+  const [contentReady, setContentReady] = useState(() => {
+    if (typeof window !== "undefined") {
+      return !!sessionStorage.getItem("splashShown");
+    }
+    return false;
+  });
+
   const handleSplashComplete = () => {
     sessionStorage.setItem("splashShown", "true");
     setShowSplash(false);
+  };
+
+  const handleSplashExitComplete = () => {
+    setContentReady(true);
   };
 
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <NetworkStatus />
-        <AnimatePresence mode="wait">
+        <AnimatePresence onExitComplete={handleSplashExitComplete}>
           {showSplash && (
             <SplashScreen onComplete={handleSplashComplete} />
           )}
         </AnimatePresence>
-        {!showSplash && (
+        {contentReady && (
           <>
             <Toaster />
             <Router />

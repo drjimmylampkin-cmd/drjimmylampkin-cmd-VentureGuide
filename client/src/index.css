@@ -80,7 +80,10 @@
 }
 
 .gradient-text {
-  @apply bg-clip-text text-transparent bg-gradient-to-r from-brand-600 to-brand-400;
+  background: linear-gradient(to right, rgb(2, 132, 199), rgb(56, 189, 248));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
 }
 
 .shimmer {
