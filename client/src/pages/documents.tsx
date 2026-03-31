@@ -99,10 +99,9 @@ export default function Documents() {
     setProError(false);
 
     try {
-      const storedUser = localStorage.getItem("ventureguide_user");
-      const userId = storedUser ? JSON.parse(storedUser)?.id : undefined;
+      const authToken = localStorage.getItem("ventureguide_auth_token");
       const headers: Record<string, string> = { "Content-Type": "application/json" };
-      if (userId) headers["x-user-id"] = userId;
+      if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
 
       const res = await fetch("/api/documents/generate", {
         method: "POST",
