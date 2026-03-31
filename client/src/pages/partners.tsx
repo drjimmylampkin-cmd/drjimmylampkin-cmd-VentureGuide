@@ -3,11 +3,12 @@ import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Check, ExternalLink, Loader2, Handshake, Shield, Landmark, CreditCard, FileText, PiggyBank, Star } from "lucide-react";
+import { Check, ExternalLink, Loader2, Handshake, Shield, Landmark, CreditCard, FileText, PiggyBank, Star, Building2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   "Registered Agent": Shield,
+  "Virtual Offices": Building2,
   "Banking": Landmark,
   "Business Credit": CreditCard,
   "Insurance": FileText,
@@ -17,6 +18,7 @@ const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>
 
 const CATEGORIES = [
   "Registered Agent",
+  "Virtual Offices",
   "Banking",
   "Business Credit",
   "Insurance",

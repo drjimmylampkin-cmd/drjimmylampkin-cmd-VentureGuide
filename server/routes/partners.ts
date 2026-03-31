@@ -3,9 +3,44 @@ import { db } from "../db";
 import { partners, partnerClicks } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
 
+async function upsertMissingPartners() {
+  const expectedPartners: { name: string; data: typeof partners.$inferInsert }[] = [
+    {
+      name: "Alliance Virtual Offices",
+      data: {
+        name: "Alliance Virtual Offices",
+        category: "Virtual Offices",
+        description: "Professional business addresses in 1,400+ locations worldwide. Get a prestigious address, mail handling, and optional meeting rooms without renting office space.",
+        affiliateUrl: "https://alliancevirtualoffices.referralrock.com/l/JIMMYLAMPK66/",
+        regularUrl: "https://www.alliancevirtualoffices.com",
+        commissionType: "referral",
+        recommended: "true",
+        recommendedReason: "Most popular virtual office provider with 1,400+ locations, starting at $49/month — ideal for new LLCs that need a professional address.",
+        wizardSteps: [4],
+        features: ["Professional business address", "Mail handling & forwarding", "1,400+ locations nationwide", "Optional meeting rooms"],
+        active: "true",
+      },
+    },
+  ];
+
+  for (const entry of expectedPartners) {
+    const [existing] = await db.select({ id: partners.id })
+      .from(partners)
+      .where(eq(partners.name, entry.name))
+      .limit(1);
+    if (!existing) {
+      await db.insert(partners).values(entry.data);
+      console.log(`Upserted missing partner: ${entry.name}`);
+    }
+  }
+}
+
 async function seedPartners() {
   const existing = await db.select({ id: partners.id }).from(partners).limit(1);
-  if (existing.length > 0) return;
+  if (existing.length > 0) {
+    await upsertMissingPartners();
+    return;
+  }
 
   const partnerData = [
     {
@@ -169,6 +204,19 @@ async function seedPartners() {
       recommended: "false",
       wizardSteps: [],
       features: ["0% interest loans", "Up to $15,000", "No credit score minimum", "Community-funded"],
+      active: "true",
+    },
+    {
+      name: "Alliance Virtual Offices",
+      category: "Virtual Offices",
+      description: "Professional business addresses in 1,400+ locations worldwide. Get a prestigious address, mail handling, and optional meeting rooms without renting office space.",
+      affiliateUrl: "https://alliancevirtualoffices.referralrock.com/l/JIMMYLAMPK66/",
+      regularUrl: "https://www.alliancevirtualoffices.com",
+      commissionType: "referral",
+      recommended: "true",
+      recommendedReason: "Most popular virtual office provider with 1,400+ locations, starting at $49/month — ideal for new LLCs that need a professional address.",
+      wizardSteps: [4],
+      features: ["Professional business address", "Mail handling & forwarding", "1,400+ locations nationwide", "Optional meeting rooms"],
       active: "true",
     },
   ];
