@@ -86,8 +86,9 @@ export default function Checklist() {
     });
   };
 
-  const freeItems = CHECKLIST_ITEMS.filter((item) => !item.proOnly);
-  const proItems = CHECKLIST_ITEMS.filter((item) => item.proOnly);
+  const FREE_LIMIT = 10;
+  const freeItems = CHECKLIST_ITEMS.slice(0, FREE_LIMIT);
+  const proItems = CHECKLIST_ITEMS.slice(FREE_LIMIT);
 
   const filteredFreeItems = activeCategory
     ? freeItems.filter((item) => item.category === activeCategory)
@@ -186,6 +187,7 @@ export default function Checklist() {
                   onToggle={() => toggleItem(item.id)}
                   onExpand={() => toggleExpand(item.id)}
                   locked={false}
+                  showAiTips={isPro}
                 />
               ))}
             </div>
@@ -215,6 +217,7 @@ export default function Checklist() {
                       onToggle={() => isPro ? toggleItem(item.id) : undefined}
                       onExpand={() => toggleExpand(item.id)}
                       locked={!isPro}
+                      showAiTips={isPro}
                     />
                   ))}
                 </div>
@@ -255,6 +258,7 @@ function ChecklistItemCard({
   onToggle,
   onExpand,
   locked,
+  showAiTips,
 }: {
   item: ChecklistItem;
   index: number;
@@ -263,6 +267,7 @@ function ChecklistItemCard({
   onToggle: () => void;
   onExpand: () => void;
   locked: boolean;
+  showAiTips: boolean;
 }) {
   const Icon = CATEGORY_ICONS[item.category];
   const catInfo = CHECKLIST_CATEGORIES[item.category];
@@ -335,7 +340,7 @@ function ChecklistItemCard({
                     {item.description}
                   </p>
 
-                  {item.aiTip && !locked && (
+                  {item.aiTip && showAiTips && (
                     <div className="bg-brand-50 border border-brand-100 rounded-lg p-3">
                       <div className="flex items-start gap-2">
                         <Lightbulb className="h-4 w-4 text-brand-600 flex-shrink-0 mt-0.5" />
@@ -347,7 +352,7 @@ function ChecklistItemCard({
                     </div>
                   )}
 
-                  {item.aiTip && locked && (
+                  {item.aiTip && !showAiTips && (
                     <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 flex items-center gap-2">
                       <Lock className="h-4 w-4 text-slate-400" />
                       <p className="text-xs text-slate-500">AI tip available for Pro members</p>

@@ -469,7 +469,9 @@ export async function registerRoutes(
             return res.json({ isPro: true });
           }
         }
-      } catch {}
+      } catch (stripeError) {
+        console.error("Stripe subscription check failed for pro-status:", stripeError);
+      }
 
       return res.json({ isPro: false });
     } catch (error) {
