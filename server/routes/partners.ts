@@ -21,6 +21,22 @@ async function upsertMissingPartners() {
         active: "true",
       },
     },
+    {
+      name: "Dun & Bradstreet",
+      data: {
+        name: "Dun & Bradstreet",
+        category: "Business Credit",
+        description: "Get your free D-U-N-S Number — the universal standard for identifying and verifying businesses. Essential for building business credit, applying for contracts, and establishing credibility.",
+        affiliateUrl: "https://www.dnb.com/en-us/smb/duns/get-a-duns.html",
+        regularUrl: "https://www.dnb.com/en-us/smb/duns/get-a-duns.html",
+        commissionType: "none",
+        recommended: "true",
+        recommendedReason: "A D-U-N-S Number is free and essential — it's the first step to building business credit and is required for many government contracts.",
+        wizardSteps: [],
+        features: ["Free D-U-N-S Number", "Business credit profile", "Required for government contracts", "Establishes business credibility"],
+        active: "true",
+      },
+    },
   ];
 
   for (const entry of expectedPartners) {
@@ -217,6 +233,19 @@ async function seedPartners() {
       recommendedReason: "Most popular virtual office provider with 1,400+ locations, starting at $49/month — ideal for new LLCs that need a professional address.",
       wizardSteps: [4],
       features: ["Professional business address", "Mail handling & forwarding", "1,400+ locations nationwide", "Optional meeting rooms"],
+      active: "true",
+    },
+    {
+      name: "Dun & Bradstreet",
+      category: "Business Credit",
+      description: "Get your free D-U-N-S Number — the universal standard for identifying and verifying businesses. Essential for building business credit, applying for contracts, and establishing credibility.",
+      affiliateUrl: "https://www.dnb.com/en-us/smb/duns/get-a-duns.html",
+      regularUrl: "https://www.dnb.com/en-us/smb/duns/get-a-duns.html",
+      commissionType: "none",
+      recommended: "true",
+      recommendedReason: "A D-U-N-S Number is free and essential — it's the first step to building business credit and is required for many government contracts.",
+      wizardSteps: [],
+      features: ["Free D-U-N-S Number", "Business credit profile", "Required for government contracts", "Establishes business credibility"],
       active: "true",
     },
   ];
