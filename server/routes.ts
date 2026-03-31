@@ -4,8 +4,9 @@ import rateLimit from "express-rate-limit";
 import OpenAI from "openai";
 import { z } from "zod";
 import { db } from "./db";
-import { conversations, messages, users } from "@shared/schema";
+import { conversations, messages, users, fundingOptions } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
+import { runFundingAgent, seedFundingOptions } from "./fundingAgent";
 import { stripeService } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
 import { authenticateUser, getUserById } from "./auth";
@@ -433,6 +434,42 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error checking subscription status:", error);
       res.status(500).json({ error: "Failed to check subscription status" });
+    }
+  });
+
+  seedFundingOptions().catch(err => console.error("Error seeding funding options:", err));
+
+  app.get("/api/funding", async (_req: Request, res: Response) => {
+    try {
+      const options = await db.select().from(fundingOptions)
+        .where(eq(fundingOptions.active, "true"))
+        .orderBy(fundingOptions.category, fundingOptions.name);
+      res.json({ data: options });
+    } catch (error) {
+      console.error("Error fetching funding options:", error);
+      res.status(500).json({ error: "Failed to fetch funding options" });
+    }
+  });
+
+  app.post("/api/agents/funding/refresh", async (req: Request, res: Response) => {
+    try {
+      const userRole = req.headers['x-user-role'] as string;
+
+      if (!userRole || !hasPermission(userRole as any, 'canManageContent')) {
+        return res.status(403).json({ error: "Insufficient permissions. Admin or developer role required." });
+      }
+
+      const result = await runFundingAgent();
+
+      res.json({
+        success: true,
+        message: `Funding options refreshed. ${result.added} options added.`,
+        added: result.added,
+        errors: result.errors,
+      });
+    } catch (error) {
+      console.error("Error running funding agent:", error);
+      res.status(500).json({ error: "Failed to refresh funding options" });
     }
   });
 

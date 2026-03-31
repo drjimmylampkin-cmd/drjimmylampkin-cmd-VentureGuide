@@ -40,6 +40,30 @@ export const messages = pgTable("messages", {
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 
+export const fundingOptions = pgTable("funding_options", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  category: text("category").notNull(),
+  iconType: text("icon_type").notNull().default("dollar"),
+  description: text("description").notNull(),
+  features: jsonb("features").notNull().$type<string[]>(),
+  ctaText: text("cta_text").notNull(),
+  url: text("url").notNull(),
+  sourceAuthority: text("source_authority"),
+  active: text("active").notNull().default("true"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const insertFundingOptionSchema = createInsertSchema(fundingOptions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type FundingOption = typeof fundingOptions.$inferSelect;
+export type InsertFundingOption = z.infer<typeof insertFundingOptionSchema>;
+
 export const insertConversationSchema = createInsertSchema(conversations).omit({
   id: true,
   createdAt: true,

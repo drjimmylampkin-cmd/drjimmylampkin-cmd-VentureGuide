@@ -2,84 +2,41 @@ import React from "react";
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Check, CreditCard, DollarSign, PieChart, Landmark, ExternalLink } from "lucide-react";
+import { Check, CreditCard, DollarSign, PieChart, Landmark, ExternalLink, Loader2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 
-const FUNDING_OPTIONS = [
-  {
-    title: "Mercury Business Banking",
-    icon: Landmark,
-    desc: "Modern banking built for startups with no hidden fees.",
-    features: ["No monthly fees", "Integrated with accounting tools", "Virtual & physical cards"],
-    cta: "Open Account",
-    url: "https://mercury.com/"
-  },
-  {
-    title: "Relay Business Banking",
-    icon: Landmark,
-    desc: "Fee-free business checking with profit-first budgeting tools.",
-    features: ["No monthly fees", "Up to 20 checking accounts", "Automatic expense categorization"],
-    cta: "Open Account",
-    url: "https://relayfi.com/"
-  },
-  {
-    title: "Bluevine Business Checking",
-    icon: Landmark,
-    desc: "Earn interest on your business checking balance.",
-    features: ["2% APY on balances", "No monthly fees", "Send & receive ACH free"],
-    cta: "Open Account",
-    url: "https://www.bluevine.com/"
-  },
-  {
-    title: "Ramp Corporate Card",
-    icon: CreditCard,
-    desc: "Spend management platform with corporate cards.",
-    features: ["1.5% cashback", "Automated expense reports", "No personal guarantee"],
-    cta: "Apply Now",
-    url: "https://ramp.com/"
-  },
-  {
-    title: "Brex Business Credit",
-    icon: CreditCard,
-    desc: "Corporate cards designed for growing companies.",
-    features: ["High limits based on cash balance", "Rewards on SaaS & ads", "Integrated expense management"],
-    cta: "Apply Now",
-    url: "https://www.brex.com/"
-  },
-  {
-    title: "SBA Microloans",
-    icon: PieChart,
-    desc: "Government-backed loans up to $50,000 for small businesses.",
-    features: ["Low interest rates", "Flexible terms", "Training & technical assistance"],
-    cta: "Learn More",
-    url: "https://www.sba.gov/funding-programs/loans/microloans"
-  },
-  {
-    title: "Kiva 0% Interest Loans",
-    icon: PieChart,
-    desc: "Crowdfunded loans with 0% interest for entrepreneurs.",
-    features: ["0% interest rate", "Up to $15,000", "No credit score minimum"],
-    cta: "Apply Now",
-    url: "https://www.kiva.org/borrow"
-  },
-  {
-    title: "Grants.gov",
-    icon: DollarSign,
-    desc: "Search for federal grants that don't require repayment.",
-    features: ["No repayment required", "Various eligibility criteria", "Federal funding opportunities"],
-    cta: "Search Grants",
-    url: "https://www.grants.gov/"
-  },
-  {
-    title: "Nav Business Financing",
-    icon: DollarSign,
-    desc: "Compare business loan offers based on your profile.",
-    features: ["Free credit score monitoring", "Personalized loan matches", "Multiple lender options"],
-    cta: "Get Matched",
-    url: "https://www.nav.com/"
-  }
-];
+const ICON_MAP: Record<string, React.ComponentType<any>> = {
+  landmark: Landmark,
+  "credit-card": CreditCard,
+  "pie-chart": PieChart,
+  dollar: DollarSign,
+};
+
+interface FundingOptionAPI {
+  id: number;
+  name: string;
+  category: string;
+  iconType: string;
+  description: string;
+  features: string[];
+  ctaText: string;
+  url: string;
+  sourceAuthority: string | null;
+  active: string;
+}
 
 export default function Funding() {
+  const { data, isLoading, error } = useQuery<{ data: FundingOptionAPI[] }>({
+    queryKey: ["/api/funding"],
+    queryFn: async () => {
+      const res = await fetch("/api/funding");
+      if (!res.ok) throw new Error("Failed to load funding options");
+      return res.json();
+    },
+  });
+
+  const options = data?.data || [];
+
   return (
     <Layout>
       <div className="bg-slate-900 text-white py-20">
@@ -98,43 +55,58 @@ export default function Funding() {
       </div>
 
       <div className="container mx-auto px-4 py-16 -mt-10">
-        <div className="grid md:grid-cols-3 gap-8">
-          {FUNDING_OPTIONS.map((item, i) => {
-             const Icon = item.icon || DollarSign;
-             return (
-              <Card key={i} className="shadow-lg border-t-4 border-t-brand-500" data-testid={`card-funding-${i}`}>
-                <CardHeader>
-                  <div className="w-12 h-12 bg-brand-50 rounded-xl flex items-center justify-center text-brand-600 mb-4">
-                    <Icon className="h-6 w-6" />
-                  </div>
-                  <CardTitle className="text-xl">{item.title}</CardTitle>
-                  <CardDescription>{item.desc}</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <ul className="space-y-3 mb-6">
-                    {item.features.map((feat, j) => (
-                      <li key={j} className="flex items-start gap-2 text-sm text-slate-600">
-                        <Check className="h-4 w-4 text-success-500 mt-0.5" />
-                        {feat}
-                      </li>
-                    ))}
-                  </ul>
-                  <a 
-                    href={item.url} 
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                    data-testid={`link-funding-${i}`}
-                  >
-                    <Button className="w-full gap-2">
-                      {item.cta}
-                      <ExternalLink className="h-4 w-4" />
-                    </Button>
-                  </a>
-                </CardContent>
-              </Card>
-             );
-          })}
-        </div>
+        {isLoading && (
+          <div className="flex items-center justify-center py-20">
+            <Loader2 className="h-8 w-8 animate-spin text-brand-500" />
+            <span className="ml-3 text-slate-500">Loading funding options...</span>
+          </div>
+        )}
+
+        {error && (
+          <div className="text-center py-20">
+            <p className="text-red-500">Failed to load funding options. Please try again later.</p>
+          </div>
+        )}
+
+        {!isLoading && !error && (
+          <div className="grid md:grid-cols-3 gap-8">
+            {options.map((item, i) => {
+              const Icon = ICON_MAP[item.iconType] || DollarSign;
+              return (
+                <Card key={item.id} className="shadow-lg border-t-4 border-t-brand-500" data-testid={`card-funding-${i}`}>
+                  <CardHeader>
+                    <div className="w-12 h-12 bg-brand-50 rounded-xl flex items-center justify-center text-brand-600 mb-4">
+                      <Icon className="h-6 w-6" />
+                    </div>
+                    <CardTitle className="text-xl">{item.name}</CardTitle>
+                    <CardDescription>{item.description}</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <ul className="space-y-3 mb-6">
+                      {item.features.map((feat, j) => (
+                        <li key={j} className="flex items-start gap-2 text-sm text-slate-600">
+                          <Check className="h-4 w-4 text-success-500 mt-0.5" />
+                          {feat}
+                        </li>
+                      ))}
+                    </ul>
+                    <a 
+                      href={item.url} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      data-testid={`link-funding-${i}`}
+                    >
+                      <Button className="w-full gap-2">
+                        {item.ctaText}
+                        <ExternalLink className="h-4 w-4" />
+                      </Button>
+                    </a>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
 
         <div className="mt-16 text-center">
           <p className="text-sm text-slate-500 max-w-2xl mx-auto">

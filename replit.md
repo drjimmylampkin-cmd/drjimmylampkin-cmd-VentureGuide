@@ -20,7 +20,20 @@ The formation wizard guides users through these steps in order:
 
 Each step validates inputs before allowing progression to the next step.
 
-## Recent Changes (January 2026)
+## Recent Changes (March 2026)
+
+- Added Funding AI Agent:
+  - `funding_options` database table stores all funding/banking/capital options
+  - AI agent service (`server/fundingAgent.ts`) uses OpenAI to research and generate funding recommendations
+  - Strict Zod validation for AI-generated data (category, icon type, URL, features)
+  - Atomic database refresh via transactions (prevents partial data on failures)
+  - `GET /api/funding` endpoint serves funding options from database
+  - `POST /api/agents/funding/refresh` endpoint (admin/developer only) triggers AI refresh
+  - Funding page now fetches from API instead of hardcoded data
+  - 9 seed options migrated from hardcoded data as baseline
+  - Key files: `server/fundingAgent.ts`, `shared/schema.ts`, `client/src/pages/funding.tsx`
+
+## Changes (January 2026)
 
 - Added user authentication with role-based access control:
   - Users table with username, email, password (hashed), and role
