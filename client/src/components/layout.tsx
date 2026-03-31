@@ -112,6 +112,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <li><Link href="/documents" className="hover:text-brand-600 transition-colors">Document Generator</Link></li>
                 <li><Link href="/tools/name-generator" className="hover:text-brand-600 transition-colors">Name Generator</Link></li>
                 <li><Link href="/checklist" className="hover:text-brand-600 transition-colors">Post-Formation Checklist</Link></li>
+                <li><Link href="/partners" className="hover:text-brand-600 transition-colors">Recommended Partners</Link></li>
               </ul>
             </div>
 

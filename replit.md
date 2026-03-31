@@ -22,6 +22,20 @@ Each step validates inputs before allowing progression to the next step.
 
 ## Recent Changes (March 2026)
 
+- Added Partnership & Affiliate Integration:
+  - `partners` database table stores partner services (name, category, description, affiliate/regular URLs, commission type, recommended badge, wizard steps, features)
+  - `partner_clicks` database table logs affiliate link clicks (partner ID, referrer page, timestamp)
+  - 13 seed partners across 6 categories: Registered Agent, Banking, Business Credit, Insurance, Accounting, Funding
+  - `GET /api/partners` endpoint with optional `category` and `wizardStep` query filters
+  - `GET /api/partners/:id/redirect` endpoint logs click analytics and redirects to affiliate URL
+  - Dedicated `/partners` page with categorized partner cards, category filters, "Recommended" badges, and FTC-compliant affiliate disclosure
+  - Wizard Step 4 (Business Address) shows recommended registered agent partners
+  - Wizard Step 8 (Bank Account) shows recommended banking partners
+  - Partner cards show features, recommendation reasons, and tracked affiliate links
+  - Funding page updated with affiliate disclosure and link to partners page
+  - Footer link added under Platform section
+  - Key files: `shared/schema.ts`, `server/routes.ts`, `client/src/pages/partners.tsx`, `client/src/components/ui-custom/formation-wizard.tsx`
+
 - Added Post-Formation Checklist:
   - 18 checklist items across 4 categories: Legal & Compliance, Financial Setup, Operations, Growth & Marketing
   - Each item has title, description, priority level (high/medium/low), estimated time, and resource links

@@ -108,9 +108,18 @@ export default function Funding() {
           </div>
         )}
 
-        <div className="mt-16 text-center">
+        <div className="mt-16 text-center space-y-4">
           <p className="text-sm text-slate-500 max-w-2xl mx-auto">
-            VentureGuide does not receive any compensation from these providers. We recommend these services based on their reputation and value for new businesses. Always do your own research before opening accounts or applying for credit.
+            <strong>Affiliate Disclosure:</strong> Some links on this page may be affiliate links.
+            VentureGuide may earn a small commission if you sign up through our links, at no additional
+            cost to you. We only recommend services we have vetted and believe provide genuine value
+            for new business owners.
+          </p>
+          <p className="text-sm text-slate-400">
+            Looking for more services?{" "}
+            <a href="/partners" className="text-brand-600 hover:text-brand-700 font-medium">
+              View all recommended partners
+            </a>
           </p>
         </div>
       </div>

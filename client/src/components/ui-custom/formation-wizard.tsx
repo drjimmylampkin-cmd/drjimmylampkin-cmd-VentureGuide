@@ -2,11 +2,12 @@ import React, { useState, useEffect } from "react";
 import { useLocation, Link } from "wouter";
 import { US_STATES } from "@/lib/data";
 import { motion, AnimatePresence } from "framer-motion";
+import { useQuery } from "@tanstack/react-query";
 import { 
   Check, ChevronRight, ArrowLeft, Building2, 
   Search as SearchIcon, MapPin, Hash, Mail, Phone, Landmark,
   Lightbulb, AlertTriangle, ExternalLink, Sparkles, Loader2, ShieldCheck,
-  PartyPopper, ClipboardList, Shield, DollarSign, Settings, TrendingUp,
+  PartyPopper, ClipboardList, Shield, DollarSign, Settings, TrendingUp, Star, Handshake,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,6 +17,16 @@ import { Badge } from "@/components/ui/badge";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+
+interface WizardPartner {
+  id: number;
+  name: string;
+  category: string;
+  description: string;
+  recommended: string;
+  recommendedReason: string | null;
+  features: string[] | null;
+}
 
 interface NameSuggestion {
   name: string;
@@ -116,6 +127,24 @@ export function FormationWizard() {
   const [nameGenResults, setNameGenResults] = useState<NameSuggestion[]>([]);
   const [nameGenError, setNameGenError] = useState<string | null>(null);
   const [showNameGen, setShowNameGen] = useState(false);
+
+  const { data: step4Partners } = useQuery<{ data: WizardPartner[] }>({
+    queryKey: ["/api/partners", "wizardStep", 4],
+    queryFn: async () => {
+      const res = await fetch("/api/partners?wizardStep=4");
+      if (!res.ok) throw new Error("Failed to load partners");
+      return res.json();
+    },
+  });
+
+  const { data: step8Partners } = useQuery<{ data: WizardPartner[] }>({
+    queryKey: ["/api/partners", "wizardStep", 8],
+    queryFn: async () => {
+      const res = await fetch("/api/partners?wizardStep=8");
+      if (!res.ok) throw new Error("Failed to load partners");
+      return res.json();
+    },
+  });
 
   const WIZARD_SUFFIXES = ["Management", "Consulting", "Logistics", "Enterprises", "Solutions", "Group", "Partners", "Holdings", "LLC"];
 
@@ -697,6 +726,55 @@ export function FormationWizard() {
                   </label>
                 </RadioGroup>
 
+                {step4Partners?.data && step4Partners.data.length > 0 && (
+                  <div className="border-t border-slate-100 pt-6">
+                    <div className="flex items-center gap-2 mb-4">
+                      <Handshake className="h-5 w-5 text-brand-600" />
+                      <p className="font-semibold text-slate-900">Recommended Registered Agents</p>
+                    </div>
+                    <div className="space-y-3">
+                      {step4Partners.data.map((partner) => (
+                        <div key={partner.id} className={`p-4 rounded-xl border-2 ${partner.recommended === "true" ? "border-brand-200 bg-brand-50/50" : "border-slate-200"}`}>
+                          <div className="flex items-start justify-between mb-2">
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-slate-900">{partner.name}</span>
+                                {partner.recommended === "true" && (
+                                  <Badge className="bg-brand-100 text-brand-700 border-brand-200 text-xs gap-1">
+                                    <Star className="h-3 w-3 fill-brand-500" /> Recommended
+                                  </Badge>
+                                )}
+                              </div>
+                              <p className="text-sm text-slate-500 mt-1">{partner.description}</p>
+                            </div>
+                          </div>
+                          {partner.features && (
+                            <ul className="flex flex-wrap gap-x-4 gap-y-1 mt-2 mb-3">
+                              {partner.features.slice(0, 3).map((f, i) => (
+                                <li key={i} className="flex items-center gap-1 text-xs text-slate-600">
+                                  <Check className="h-3 w-3 text-emerald-500" /> {f}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <a
+                            href={`/api/partners/${partner.id}/redirect?ref=wizard-step4`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <Button variant="outline" size="sm" className="gap-1">
+                              Learn More <ExternalLink className="h-3 w-3" />
+                            </Button>
+                          </a>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-xs text-slate-400 mt-3">
+                      Links may be affiliate links. See our <Link href="/partners" className="underline hover:text-brand-600">partner page</Link> for details.
+                    </p>
+                  </div>
+                )}
+
                 <Button 
                   onClick={nextStep}
                   disabled={!addressType}
@@ -1019,6 +1097,51 @@ export function FormationWizard() {
                     ))}
                   </RadioGroup>
                 </div>
+
+                {step8Partners?.data && step8Partners.data.length > 0 && (
+                  <div className="border-t border-slate-100 pt-6">
+                    <div className="flex items-center gap-2 mb-4">
+                      <Handshake className="h-5 w-5 text-brand-600" />
+                      <p className="font-semibold text-slate-900">Recommended Banking Partners</p>
+                    </div>
+                    <div className="space-y-3">
+                      {step8Partners.data.map((partner) => (
+                        <div key={partner.id} className={`p-4 rounded-xl border-2 ${partner.recommended === "true" ? "border-brand-200 bg-brand-50/50" : "border-slate-200"}`}>
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="font-semibold text-slate-900">{partner.name}</span>
+                            {partner.recommended === "true" && (
+                              <Badge className="bg-brand-100 text-brand-700 border-brand-200 text-xs gap-1">
+                                <Star className="h-3 w-3 fill-brand-500" /> Recommended
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-sm text-slate-500 mb-2">{partner.description}</p>
+                          {partner.features && (
+                            <ul className="flex flex-wrap gap-x-4 gap-y-1 mb-3">
+                              {partner.features.slice(0, 3).map((f, i) => (
+                                <li key={i} className="flex items-center gap-1 text-xs text-slate-600">
+                                  <Check className="h-3 w-3 text-emerald-500" /> {f}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <a
+                            href={`/api/partners/${partner.id}/redirect?ref=wizard-step8`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            <Button variant="outline" size="sm" className="gap-1">
+                              Open Account <ExternalLink className="h-3 w-3" />
+                            </Button>
+                          </a>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-xs text-slate-400 mt-3">
+                      Links may be affiliate links. See our <Link href="/partners" className="underline hover:text-brand-600">partner page</Link> for details.
+                    </p>
+                  </div>
+                )}
 
                 <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
                   <p className="font-semibold text-blue-800 mb-2">Documents You'll Need:</p>

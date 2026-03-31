@@ -147,6 +147,48 @@ export const insertDocumentTemplateSchema = createInsertSchema(documentTemplates
 export type DocumentTemplate = typeof documentTemplates.$inferSelect;
 export type InsertDocumentTemplate = z.infer<typeof insertDocumentTemplateSchema>;
 
+export const partners = pgTable("partners", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  category: text("category").notNull(),
+  description: text("description").notNull(),
+  logoUrl: text("logo_url"),
+  affiliateUrl: text("affiliate_url").notNull(),
+  regularUrl: text("regular_url").notNull(),
+  commissionType: text("commission_type"),
+  recommended: text("recommended").notNull().default("false"),
+  recommendedReason: text("recommended_reason"),
+  wizardSteps: jsonb("wizard_steps").$type<number[]>(),
+  features: jsonb("features").$type<string[]>(),
+  active: text("active").notNull().default("true"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const insertPartnerSchema = createInsertSchema(partners).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type Partner = typeof partners.$inferSelect;
+export type InsertPartner = z.infer<typeof insertPartnerSchema>;
+
+export const partnerClicks = pgTable("partner_clicks", {
+  id: serial("id").primaryKey(),
+  partnerId: integer("partner_id").notNull().references(() => partners.id, { onDelete: "cascade" }),
+  referrerPage: text("referrer_page"),
+  clickedAt: timestamp("clicked_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const insertPartnerClickSchema = createInsertSchema(partnerClicks).omit({
+  id: true,
+  clickedAt: true,
+});
+
+export type PartnerClick = typeof partnerClicks.$inferSelect;
+export type InsertPartnerClick = z.infer<typeof insertPartnerClickSchema>;
+
 export const insertConversationSchema = createInsertSchema(conversations).omit({
   id: true,
   createdAt: true,
