@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, serial, integer, timestamp, jsonb, numeric } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, serial, integer, timestamp, jsonb, numeric, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -204,6 +204,34 @@ export const insertEmailLeadSchema = createInsertSchema(emailLeads).omit({
 
 export type EmailLead = typeof emailLeads.$inferSelect;
 export type InsertEmailLead = z.infer<typeof insertEmailLeadSchema>;
+
+export const wizardProgress = pgTable("wizard_progress", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  currentStep: integer("current_step").notNull().default(1),
+  data: jsonb("data").notNull().$type<Record<string, unknown>>().default({}),
+  completed: text("completed").notNull().default("false"),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+}, (table) => [
+  uniqueIndex("wizard_progress_user_id_idx").on(table.userId),
+]);
+
+export type WizardProgress = typeof wizardProgress.$inferSelect;
+
+export const savedDocuments = pgTable("saved_documents", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  templateSlug: text("template_slug").notNull(),
+  templateName: text("template_name").notNull(),
+  category: text("category").notNull(),
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  inputs: jsonb("inputs").notNull().$type<Record<string, string>>(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export type SavedDocument = typeof savedDocuments.$inferSelect;
 
 export const insertConversationSchema = createInsertSchema(conversations).omit({
   id: true,

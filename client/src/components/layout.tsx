@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
-import { Rocket, Menu, LogOut, User } from "lucide-react";
+import { Rocket, Menu, LayoutDashboard, LogOut, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useAuth } from "@/lib/auth";
@@ -14,6 +14,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
     await logout();
     setLocation("/");
   };
+
+  const navItems = [
+    { name: "Start a Business", href: "/guide" },
+    { name: "Resources", href: "/resources" },
+    { name: "Funding", href: "/funding" },
+    { name: "Compliance", href: "/compliance" },
+    { name: "Documents", href: "/documents" },
+    { name: "Pricing", href: "/pricing" },
+    ...(user ? [{ name: "Dashboard", href: "/dashboard" }] : []),
+  ];
 
   return (
     <div className="min-h-screen flex flex-col font-sans bg-slate-50/50">
@@ -30,14 +40,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </Link>
 
             <nav className="hidden md:flex items-center gap-1">
-              {[
-                { name: "Start a Business", href: "/guide" },
-                { name: "Resources", href: "/resources" },
-                { name: "Funding", href: "/funding" },
-                { name: "Compliance", href: "/compliance" },
-                { name: "Documents", href: "/documents" },
-                { name: "Pricing", href: "/pricing" },
-              ].map((item) => (
+              {navItems.map((item) => (
                 <Link 
                   key={item.name} 
                   href={item.href}
@@ -47,6 +50,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       : "text-slate-600 hover:text-brand-600 hover:bg-slate-50"
                   }`}
                 >
+                  {item.name === "Dashboard" && <LayoutDashboard className="h-3.5 w-3.5 inline mr-1.5" />}
                   {item.name}
                 </Link>
               ))}
@@ -55,10 +59,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <div className="hidden md:flex items-center gap-3">
               {!loading && user ? (
                 <>
-                  <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-100 rounded-xl">
-                    <User className="h-4 w-4 text-slate-500" />
-                    <span className="text-sm font-medium text-slate-700">{user.username}</span>
-                  </div>
+                  <Link href="/dashboard">
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-100 rounded-xl cursor-pointer hover:bg-slate-200 transition-colors">
+                      <User className="h-4 w-4 text-slate-500" />
+                      <span className="text-sm font-medium text-slate-700">{user.username}</span>
+                    </div>
+                  </Link>
                   <Button
                     variant="ghost"
                     size="sm"
@@ -99,6 +105,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   <Link href="/compliance" className="text-lg font-medium">Compliance</Link>
                   <Link href="/documents" className="text-lg font-medium">Documents</Link>
                   <Link href="/pricing" className="text-lg font-medium">Pricing</Link>
+                  {user && (
+                    <>
+                      <div className="h-px bg-slate-100 my-2" />
+                      <Link href="/dashboard" className="text-lg font-medium flex items-center gap-2">
+                        <LayoutDashboard className="h-5 w-5" /> Dashboard
+                      </Link>
+                    </>
+                  )}
                   <div className="h-px bg-slate-100 my-2" />
                   {!loading && user ? (
                     <>

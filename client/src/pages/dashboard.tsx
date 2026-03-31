@@ -1,0 +1,416 @@
+import React from "react";
+import { Layout } from "@/components/layout";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  LayoutDashboard, FileText, ClipboardList, AlertCircle, Calendar,
+  ChevronRight, Loader2, Download, Trash2, Play, CheckCircle2,
+  MapPin, Building2, Clock
+} from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Link, useLocation } from "wouter";
+import { useEffect } from "react";
+import { useAuth } from "@/lib/auth";
+
+interface WizardProgressData {
+  id: number;
+  currentStep: number;
+  data: Record<string, unknown>;
+  completed: string;
+  updatedAt: string;
+}
+
+interface SavedDocumentData {
+  id: number;
+  templateSlug: string;
+  templateName: string;
+  category: string;
+  title: string;
+  content: string;
+  inputs: Record<string, string>;
+  createdAt: string;
+}
+
+interface ComplianceDeadline {
+  stateName: string;
+  stateAbbr: string;
+  annualReportDueDate: string | null;
+  annualReportFee: number | null;
+  franchiseTaxInfo: string | null;
+}
+
+const STEP_LABELS = [
+  "Business Name",
+  "Name Search",
+  "Pick a State",
+  "Business Address",
+  "NAICS Code",
+  "Professional Email",
+  "411 Directory",
+  "Bank Account",
+];
+
+export default function Dashboard() {
+  const [, setLocation] = useLocation();
+  const { user, loading } = useAuth();
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!loading && !user) {
+      setLocation("/login");
+    }
+  }, [user, loading, setLocation]);
+
+  const { data: progressData, isLoading: progressLoading } = useQuery<{ data: WizardProgressData | null }>({
+    queryKey: ["/api/wizard/progress"],
+    queryFn: async () => {
+      const res = await fetch("/api/wizard/progress", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to load progress");
+      return res.json();
+    },
+    enabled: !!user,
+  });
+
+  const { data: docsData, isLoading: docsLoading } = useQuery<{ data: SavedDocumentData[] }>({
+    queryKey: ["/api/user/documents"],
+    queryFn: async () => {
+      const res = await fetch("/api/user/documents", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to load documents");
+      return res.json();
+    },
+    enabled: !!user,
+  });
+
+  const { data: complianceData } = useQuery<{ data: ComplianceDeadline | null }>({
+    queryKey: ["/api/user/compliance-deadlines", progressData?.data?.data?.selectedState],
+    queryFn: async () => {
+      const stateData = progressData?.data?.data?.selectedState as { abbr: string } | undefined;
+      if (!stateData?.abbr) return { data: null };
+      const res = await fetch(`/api/compliance/states/${stateData.abbr}`);
+      if (!res.ok) return { data: null };
+      return res.json();
+    },
+    enabled: !!user && !!progressData?.data?.data?.selectedState,
+  });
+
+  const deleteDocMutation = useMutation({
+    mutationFn: async (docId: number) => {
+      const res = await fetch(`/api/user/documents/${docId}`, {
+        method: "DELETE",
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to delete document");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user/documents"] });
+    },
+  });
+
+  const handleDownload = (doc: SavedDocumentData) => {
+    const blob = new Blob([doc.content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${doc.title.replace(/[^a-zA-Z0-9\s-]/g, "").replace(/\s+/g, "_")}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  if (loading || !user) return null;
+
+  const progress = progressData?.data;
+  const documents = docsData?.data || [];
+  const compliance = complianceData?.data;
+
+  return (
+    <Layout>
+      <div className="bg-gradient-to-b from-brand-50/50 to-white py-12 border-b border-slate-100">
+        <div className="container mx-auto px-4 max-w-6xl">
+          <div className="flex items-center gap-3 mb-2">
+            <Badge variant="secondary" className="bg-brand-100 text-brand-700 border-0">
+              <LayoutDashboard className="h-3 w-3 mr-1" />
+              Dashboard
+            </Badge>
+          </div>
+          <h1 className="text-4xl font-heading font-bold text-slate-900 mb-2">
+            Welcome back, {user.username}
+          </h1>
+          <p className="text-slate-600 text-lg">
+            Track your business formation progress and access your documents.
+          </p>
+        </div>
+      </div>
+
+      <div className="container mx-auto px-4 max-w-6xl py-10 space-y-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="lg:col-span-2 space-y-8">
+            <Card className="border-slate-200 shadow-sm">
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between mb-6">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-brand-100 flex items-center justify-center">
+                      <ClipboardList className="h-5 w-5 text-brand-600" />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-heading font-bold text-slate-900">Formation Wizard</h2>
+                      <p className="text-sm text-slate-500">8-step business formation guide</p>
+                    </div>
+                  </div>
+                  {progress?.completed === "true" ? (
+                    <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200">
+                      <CheckCircle2 className="h-3 w-3 mr-1" /> Completed
+                    </Badge>
+                  ) : progress ? (
+                    <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
+                      <Clock className="h-3 w-3 mr-1" /> In Progress
+                    </Badge>
+                  ) : null}
+                </div>
+
+                {progressLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-brand-600" />
+                  </div>
+                ) : progress ? (
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-3 mb-2">
+                      <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-brand-600 rounded-full transition-all"
+                          style={{ width: `${(progress.currentStep / 8) * 100}%` }}
+                        />
+                      </div>
+                      <span className="text-sm font-medium text-slate-600">
+                        {progress.completed === "true" ? "8" : progress.currentStep}/8
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-2">
+                      {STEP_LABELS.map((label, i) => {
+                        const stepNum = i + 1;
+                        const isDone = progress.completed === "true" || stepNum < progress.currentStep;
+                        const isCurrent = progress.completed !== "true" && stepNum === progress.currentStep;
+                        return (
+                          <div
+                            key={label}
+                            className={`text-center p-2 rounded-lg text-xs font-medium ${
+                              isDone
+                                ? "bg-emerald-50 text-emerald-700"
+                                : isCurrent
+                                  ? "bg-brand-50 text-brand-700 ring-1 ring-brand-200"
+                                  : "bg-slate-50 text-slate-400"
+                            }`}
+                          >
+                            {isDone ? <CheckCircle2 className="h-3.5 w-3.5 mx-auto mb-1" /> : null}
+                            {label}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {progress.data?.businessName && (
+                      <div className="flex flex-wrap gap-3 mt-2">
+                        <div className="flex items-center gap-1.5 text-sm text-slate-600 bg-slate-50 rounded-lg px-3 py-1.5">
+                          <Building2 className="h-3.5 w-3.5" />
+                          {progress.data.businessName as string}
+                          {progress.data.nameSuffix ? ` ${progress.data.nameSuffix}` : ""}
+                        </div>
+                        {(progress.data.selectedState as { name: string } | undefined)?.name && (
+                          <div className="flex items-center gap-1.5 text-sm text-slate-600 bg-slate-50 rounded-lg px-3 py-1.5">
+                            <MapPin className="h-3.5 w-3.5" />
+                            {(progress.data.selectedState as { name: string }).name}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <Link href="/guide">
+                      <Button className="w-full bg-brand-600 hover:bg-brand-700 mt-2">
+                        <Play className="h-4 w-4 mr-2" />
+                        {progress.completed === "true" ? "Review Wizard" : "Continue Where You Left Off"}
+                      </Button>
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="text-center py-6">
+                    <p className="text-slate-500 mb-4">You haven't started the formation wizard yet.</p>
+                    <Link href="/guide">
+                      <Button className="bg-brand-600 hover:bg-brand-700">
+                        <Play className="h-4 w-4 mr-2" />
+                        Start Formation Wizard
+                      </Button>
+                    </Link>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="border-slate-200 shadow-sm">
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between mb-6">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center">
+                      <FileText className="h-5 w-5 text-blue-600" />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-heading font-bold text-slate-900">Saved Documents</h2>
+                      <p className="text-sm text-slate-500">Previously generated documents</p>
+                    </div>
+                  </div>
+                  <Link href="/documents">
+                    <Button variant="outline" size="sm">
+                      Generate New <ChevronRight className="h-3.5 w-3.5 ml-1" />
+                    </Button>
+                  </Link>
+                </div>
+
+                {docsLoading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
+                  </div>
+                ) : documents.length > 0 ? (
+                  <div className="space-y-3">
+                    {documents.map((doc) => (
+                      <div
+                        key={doc.id}
+                        className="flex items-center justify-between p-4 rounded-xl border border-slate-200 hover:border-slate-300 transition-colors"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <FileText className="h-5 w-5 text-blue-500 flex-shrink-0" />
+                          <div className="min-w-0">
+                            <p className="font-medium text-slate-900 truncate">{doc.title}</p>
+                            <p className="text-xs text-slate-500">
+                              {doc.category} &middot; {new Date(doc.createdAt).toLocaleDateString()}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 flex-shrink-0">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDownload(doc)}
+                            className="text-slate-500 hover:text-brand-600"
+                          >
+                            <Download className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => deleteDocMutation.mutate(doc.id)}
+                            className="text-slate-400 hover:text-red-500"
+                            disabled={deleteDocMutation.isPending}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-6">
+                    <p className="text-slate-500 mb-4">No documents generated yet.</p>
+                    <Link href="/documents">
+                      <Button variant="outline">
+                        <FileText className="h-4 w-4 mr-2" />
+                        Generate Your First Document
+                      </Button>
+                    </Link>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="space-y-8">
+            <Card className="border-slate-200 shadow-sm">
+              <CardContent className="p-6">
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center">
+                    <Calendar className="h-5 w-5 text-amber-600" />
+                  </div>
+                  <h2 className="text-lg font-heading font-bold text-slate-900">Compliance Deadlines</h2>
+                </div>
+
+                {compliance ? (
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-2 mb-3">
+                      <MapPin className="h-4 w-4 text-slate-500" />
+                      <span className="text-sm font-medium text-slate-700">{compliance.stateName}</span>
+                    </div>
+
+                    {compliance.annualReportDueDate && (
+                      <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                        <p className="text-xs font-medium text-amber-700 mb-1">Annual Report Due</p>
+                        <p className="text-sm font-semibold text-amber-900">{compliance.annualReportDueDate}</p>
+                        {compliance.annualReportFee && (
+                          <p className="text-xs text-amber-600 mt-1">Fee: ${compliance.annualReportFee}</p>
+                        )}
+                      </div>
+                    )}
+
+                    {compliance.franchiseTaxInfo && (
+                      <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                        <p className="text-xs font-medium text-slate-600 mb-1">Franchise Tax</p>
+                        <p className="text-sm text-slate-700">{compliance.franchiseTaxInfo}</p>
+                      </div>
+                    )}
+
+                    <Link href={`/compliance?state=${compliance.stateAbbr}`}>
+                      <Button variant="outline" size="sm" className="w-full mt-2">
+                        View Full Compliance Details
+                        <ChevronRight className="h-3.5 w-3.5 ml-1" />
+                      </Button>
+                    </Link>
+                  </div>
+                ) : progress?.data?.selectedState ? (
+                  <div className="text-center py-4">
+                    <Loader2 className="h-5 w-5 animate-spin text-amber-500 mx-auto mb-2" />
+                    <p className="text-sm text-slate-500">Loading compliance data...</p>
+                  </div>
+                ) : (
+                  <div className="text-center py-4">
+                    <AlertCircle className="h-8 w-8 text-slate-300 mx-auto mb-3" />
+                    <p className="text-sm text-slate-500">
+                      Select a state in the formation wizard to see compliance deadlines.
+                    </p>
+                    <Link href="/guide">
+                      <Button variant="outline" size="sm" className="mt-3">
+                        Start Wizard
+                      </Button>
+                    </Link>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="border-slate-200 shadow-sm">
+              <CardContent className="p-6">
+                <h3 className="font-semibold text-slate-900 mb-3">Quick Links</h3>
+                <div className="space-y-2">
+                  {[
+                    { name: "Formation Wizard", href: "/guide", icon: ClipboardList },
+                    { name: "Document Generator", href: "/documents", icon: FileText },
+                    { name: "State Compliance", href: "/compliance", icon: MapPin },
+                  ].map((link) => (
+                    <Link key={link.name} href={link.href}>
+                      <div className="flex items-center justify-between p-3 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer">
+                        <div className="flex items-center gap-2.5">
+                          <link.icon className="h-4 w-4 text-brand-600" />
+                          <span className="text-sm font-medium text-slate-700">{link.name}</span>
+                        </div>
+                        <ChevronRight className="h-4 w-4 text-slate-400" />
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </div>
+    </Layout>
+  );
+}

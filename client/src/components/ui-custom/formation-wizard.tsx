@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useLocation, Link } from "wouter";
+import { useAuth } from "@/lib/auth";
 import { US_STATES } from "@/lib/data";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
@@ -109,6 +110,7 @@ const NAICS_CODES = [
 
 export function FormationWizard() {
   const [, setLocation] = useLocation();
+  const { user } = useAuth();
   
   const [step, setStep] = useState(1);
   const [businessName, setBusinessName] = useState("");
@@ -128,6 +130,62 @@ export function FormationWizard() {
   const [nameGenResults, setNameGenResults] = useState<NameSuggestion[]>([]);
   const [nameGenError, setNameGenError] = useState<string | null>(null);
   const [showNameGen, setShowNameGen] = useState(false);
+  const [progressLoaded, setProgressLoaded] = useState(false);
+
+  useEffect(() => {
+    if (!user || progressLoaded) return;
+    fetch("/api/wizard/progress", {
+      credentials: "include",
+    })
+      .then(res => res.ok ? res.json() : null)
+      .then(data => {
+        if (data?.data) {
+          const p = data.data;
+          const params = new URLSearchParams(window.location.search);
+          const hasNameParam = params.has("name");
+          if (!hasNameParam) {
+            setStep(p.completed === "true" ? 9 : p.currentStep);
+          }
+          if (p.data?.businessName) setBusinessName(p.data.businessName as string);
+          if (p.data?.nameSuffix) setNameSuffix(p.data.nameSuffix as string);
+          if (p.data?.selectedState) setSelectedState(p.data.selectedState as State);
+          if (p.data?.addressType) setAddressType(p.data.addressType as string);
+          if (p.data?.naicsCode) setNaicsCode(p.data.naicsCode as string);
+          if (p.data?.emailProvider) setEmailProvider(p.data.emailProvider as string);
+          if (p.data?.directoryListed) setDirectoryListed(p.data.directoryListed as boolean);
+          if (p.data?.bankSelected) setBankSelected(p.data.bankSelected as string);
+        }
+        setProgressLoaded(true);
+      })
+      .catch(() => setProgressLoaded(true));
+  }, [user, progressLoaded]);
+
+  const saveProgress = (nextStep: number, extraData?: Record<string, unknown>, completed?: string) => {
+    if (!user) return;
+    const wizardData = {
+      businessName,
+      nameSuffix,
+      selectedState,
+      addressType,
+      naicsCode,
+      emailProvider,
+      directoryListed,
+      bankSelected,
+      ...extraData,
+    };
+    fetch("/api/wizard/progress", {
+      method: "PUT",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        currentStep: nextStep,
+        data: wizardData,
+        completed: completed || "false",
+      }),
+    }).catch(err => console.error("Error saving wizard progress:", err));
+  };
 
   const { data: step4Partners } = useQuery<{ data: WizardPartner[] }>({
     queryKey: ["/api/partners", "wizardStep", 4],
@@ -211,7 +269,11 @@ export function FormationWizard() {
   };
 
   const nextStep = () => {
-    if (step < totalSteps) setStep(step + 1);
+    if (step < totalSteps) {
+      const next = step + 1;
+      setStep(next);
+      saveProgress(next);
+    }
   };
 
   const prevStep = () => {
@@ -1165,7 +1227,10 @@ export function FormationWizard() {
                 </div>
 
                 <Button 
-                  onClick={() => setStep(9)}
+                  onClick={() => {
+                    setStep(9);
+                    saveProgress(9, { bankSelected }, "true");
+                  }}
                   disabled={!bankSelected}
                   className="w-full h-12 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300"
                   data-testid="button-complete"

@@ -11,6 +11,7 @@ import { registerDocumentRoutes } from "./routes/documents";
 import { registerToolRoutes } from "./routes/tools";
 import { registerPartnerRoutes } from "./routes/partners";
 import { registerEmailLeadRoutes } from "./routes/email-leads";
+import { registerWizardRoutes } from "./routes/wizard";
 
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -44,6 +45,7 @@ export async function registerRoutes(
   registerToolRoutes(app);
   registerPartnerRoutes(app);
   registerEmailLeadRoutes(app);
+  registerWizardRoutes(app);
 
   return httpServer;
 }

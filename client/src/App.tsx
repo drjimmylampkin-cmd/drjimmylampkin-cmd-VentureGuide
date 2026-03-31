@@ -18,6 +18,7 @@ import Checklist from "@/pages/checklist";
 import Partners from "@/pages/partners";
 import Privacy from "@/pages/privacy";
 import Terms from "@/pages/terms";
+import Dashboard from "@/pages/dashboard";
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { NetworkStatus } from "@/components/ui-custom/network-status";
@@ -112,6 +113,7 @@ function Router() {
       <Route path="/tools/name-generator" component={NameGenerator} />
       <Route path="/checklist" component={Checklist} />
       <Route path="/partners" component={Partners} />
+      <Route path="/dashboard" component={Dashboard} />
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
       <Route path="/pricing" component={Pricing} />
