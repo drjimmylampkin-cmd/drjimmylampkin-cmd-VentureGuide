@@ -36,7 +36,7 @@ export function Hero() {
           
           <p className="text-xl text-slate-600 mb-10 max-w-2xl mx-auto leading-relaxed">
             The all-in-one platform for business formation, compliance, and banking. 
-            Choose your state, pick your structure, and we handle the paperwork.
+            Choose your state, pick your structure, and VentureGuide walks you through the rest.
           </p>
 
           <div className="max-w-lg mx-auto relative mb-12 group">
