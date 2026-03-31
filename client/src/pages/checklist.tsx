@@ -49,6 +49,20 @@ export default function Checklist() {
   const [completedItems, setCompletedItems] = useState<Set<string>>(() => getCompletedItems());
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
+  const [isPro, setIsPro] = useState(false);
+
+  useEffect(() => {
+    const authToken = localStorage.getItem("ventureguide_auth_token");
+    if (!authToken) return;
+    fetch("/api/auth/pro-status", {
+      headers: { Authorization: `Bearer ${authToken}` },
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.isPro) setIsPro(true);
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     saveCompletedItems(completedItems);
@@ -82,8 +96,9 @@ export default function Checklist() {
     ? proItems.filter((item) => item.category === activeCategory)
     : proItems;
 
-  const totalAccessible = freeItems.length;
-  const completedCount = freeItems.filter((item) => completedItems.has(item.id)).length;
+  const accessibleItems = isPro ? CHECKLIST_ITEMS : freeItems;
+  const totalAccessible = accessibleItems.length;
+  const completedCount = accessibleItems.filter((item) => completedItems.has(item.id)).length;
   const progressPercent = totalAccessible > 0 ? Math.round((completedCount / totalAccessible) * 100) : 0;
 
   const categoryCounts = Object.keys(CHECKLIST_CATEGORIES).map((cat) => {
@@ -183,7 +198,9 @@ export default function Checklist() {
                     <span className="text-sm font-semibold text-brand-700">Pro</span>
                   </div>
                   <p className="text-sm text-slate-500">
-                    Unlock {proItems.length} additional items with AI-powered guidance
+                    {isPro
+                      ? `${proItems.length} additional Pro items unlocked`
+                      : `Unlock ${proItems.length} additional items with AI-powered guidance`}
                   </p>
                 </div>
 
@@ -193,32 +210,34 @@ export default function Checklist() {
                       key={item.id}
                       item={item}
                       index={freeItems.length + index}
-                      completed={false}
+                      completed={completedItems.has(item.id)}
                       expanded={expandedItems.has(item.id)}
-                      onToggle={() => {}}
+                      onToggle={() => isPro ? toggleItem(item.id) : undefined}
                       onExpand={() => toggleExpand(item.id)}
-                      locked={true}
+                      locked={!isPro}
                     />
                   ))}
                 </div>
 
-                <Card className="mt-6 border-brand-200 bg-gradient-to-br from-brand-50 to-white">
-                  <CardContent className="pt-6 text-center">
-                    <Crown className="h-8 w-8 text-brand-600 mx-auto mb-3" />
-                    <h3 className="text-lg font-bold text-slate-900 mb-2">
-                      Unlock the Full Checklist
-                    </h3>
-                    <p className="text-sm text-slate-600 mb-4 max-w-md mx-auto">
-                      Pro members get all {CHECKLIST_ITEMS.length} checklist items plus AI-powered tips and guidance for every step.
-                    </p>
-                    <Link href="/pricing">
-                      <Button className="bg-brand-600 hover:bg-brand-700">
-                        <Sparkles className="h-4 w-4 mr-2" />
-                        Upgrade to Pro — $9.99/mo
-                      </Button>
-                    </Link>
-                  </CardContent>
-                </Card>
+                {!isPro && (
+                  <Card className="mt-6 border-brand-200 bg-gradient-to-br from-brand-50 to-white">
+                    <CardContent className="pt-6 text-center">
+                      <Crown className="h-8 w-8 text-brand-600 mx-auto mb-3" />
+                      <h3 className="text-lg font-bold text-slate-900 mb-2">
+                        Unlock the Full Checklist
+                      </h3>
+                      <p className="text-sm text-slate-600 mb-4 max-w-md mx-auto">
+                        Pro members get all {CHECKLIST_ITEMS.length} checklist items plus AI-powered tips and guidance for every step.
+                      </p>
+                      <Link href="/pricing">
+                        <Button className="bg-brand-600 hover:bg-brand-700">
+                          <Sparkles className="h-4 w-4 mr-2" />
+                          Upgrade to Pro — $9.99/mo
+                        </Button>
+                      </Link>
+                    </CardContent>
+                  </Card>
+                )}
               </div>
             )}
           </motion.div>

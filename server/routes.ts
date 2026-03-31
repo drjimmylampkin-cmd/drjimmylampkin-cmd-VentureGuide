@@ -446,6 +446,38 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/auth/pro-status", async (req: Request, res: Response) => {
+    try {
+      const authHeader = req.headers['authorization'] as string;
+      const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
+      const userId = token ? verifyAuthToken(token) : null;
+
+      if (!userId) {
+        return res.json({ isPro: false });
+      }
+
+      const user = await getUserById(userId);
+      if (!user) {
+        return res.json({ isPro: false });
+      }
+
+      try {
+        const customer = await stripeService.getCustomerByEmail(user.email);
+        if (customer) {
+          const subscription = await stripeService.getActiveSubscriptionByCustomer(customer.id as string);
+          if (subscription) {
+            return res.json({ isPro: true });
+          }
+        }
+      } catch {}
+
+      return res.json({ isPro: false });
+    } catch (error) {
+      console.error("Error checking pro status:", error);
+      res.json({ isPro: false });
+    }
+  });
+
   app.get("/api/subscription/status", async (req: Request, res: Response) => {
     try {
       const email = req.query.email as string;

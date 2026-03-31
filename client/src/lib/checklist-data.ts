@@ -257,5 +257,3 @@ export const CHECKLIST_ITEMS: ChecklistItem[] = [
     aiTip: "Check VentureGuide's Compliance Calendar for your state's exact deadlines. Set reminders 30 days before each due date to avoid late fees.",
   },
 ];
-
-export const FREE_ITEM_COUNT = 10;
