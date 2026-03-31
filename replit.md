@@ -22,6 +22,18 @@ Each step validates inputs before allowing progression to the next step.
 
 ## Recent Changes (March 2026)
 
+- Added AI Business Name Generator:
+  - `POST /api/tools/name-generator` endpoint accepts industry, keywords, state, entity type
+  - OpenAI gpt-4.1 generates 8 name suggestions with risk ratings and explanations
+  - Zod validation on request input and AI output schema
+  - VentureGuide naming rules enforced (generic suffixes, no high-risk keywords)
+  - Integrated into Step 1 of formation wizard as collapsible "Need ideas?" section
+  - Clicking a suggestion auto-fills the business name and suffix fields
+  - Standalone page at `/tools/name-generator` with industry, keywords, state, entity type form
+  - Results show name cards with low/medium risk badges, explanations, copy and "Use Name" actions
+  - Footer link added under Tools section
+  - Key files: `server/routes.ts`, `client/src/pages/name-generator.tsx`, `client/src/components/ui-custom/formation-wizard.tsx`
+
 - Added Operating Agreement & Document Generator:
   - `document_templates` database table stores document type definitions with input field schemas
   - AI document generation service (`server/documentGenerator.ts`) uses OpenAI gpt-4.1 to generate complete business documents

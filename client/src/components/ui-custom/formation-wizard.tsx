@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { 
   Check, ChevronRight, ArrowLeft, Building2, 
   Search as SearchIcon, MapPin, Hash, Mail, Phone, Landmark,
-  Lightbulb, AlertTriangle, ExternalLink
+  Lightbulb, AlertTriangle, ExternalLink, Sparkles, Loader2, ShieldCheck
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,6 +15,12 @@ import { Badge } from "@/components/ui/badge";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+
+interface NameSuggestion {
+  name: string;
+  risk: "low" | "medium";
+  explanation: string;
+}
 
 interface State {
   name: string;
@@ -103,6 +109,11 @@ export function FormationWizard() {
   const [emailProvider, setEmailProvider] = useState("");
   const [directoryListed, setDirectoryListed] = useState(false);
   const [bankSelected, setBankSelected] = useState("");
+  const [nameGenIndustry, setNameGenIndustry] = useState("");
+  const [nameGenLoading, setNameGenLoading] = useState(false);
+  const [nameGenResults, setNameGenResults] = useState<NameSuggestion[]>([]);
+  const [nameGenError, setNameGenError] = useState<string | null>(null);
+  const [showNameGen, setShowNameGen] = useState(false);
 
   const totalSteps = 8;
   const progress = (step / totalSteps) * 100;
@@ -113,6 +124,46 @@ export function FormationWizard() {
       setNameAvailable(Math.random() > 0.3);
       setIsSearching(false);
     }, 1200);
+  };
+
+  const generateNames = async () => {
+    if (!nameGenIndustry) return;
+    setNameGenLoading(true);
+    setNameGenError(null);
+    setNameGenResults([]);
+    try {
+      const res = await fetch("/api/tools/name-generator", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ industry: nameGenIndustry }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setNameGenError(data.error || "Failed to generate names");
+        return;
+      }
+      setNameGenResults(data.data);
+    } catch {
+      setNameGenError("Network error. Please try again.");
+    } finally {
+      setNameGenLoading(false);
+    }
+  };
+
+  const WIZARD_SUFFIXES = ["Management", "Consulting", "Logistics", "Enterprises", "Solutions", "Group", "Partners", "Holdings", "LLC"];
+
+  const selectSuggestedName = (fullName: string) => {
+    let baseName = fullName;
+    let foundSuffix = "";
+    for (const suf of WIZARD_SUFFIXES) {
+      if (fullName.endsWith(` ${suf}`)) {
+        baseName = fullName.slice(0, -(suf.length + 1));
+        foundSuffix = suf;
+        break;
+      }
+    }
+    setBusinessName(baseName);
+    setNameSuffix(foundSuffix);
   };
 
   const nextStep = () => {
@@ -267,6 +318,79 @@ export function FormationWizard() {
                     <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
                       <p className="text-xs text-slate-500 mb-1">Preview</p>
                       <p className="text-xl font-bold text-slate-900" data-testid="text-name-preview">{fullBusinessName}</p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="border-t border-slate-100 pt-6">
+                  <button
+                    type="button"
+                    onClick={() => setShowNameGen(!showNameGen)}
+                    className="flex items-center gap-2 text-sm font-medium text-brand-600 hover:text-brand-700 mb-4"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    {showNameGen ? "Hide" : "Need ideas?"} AI Name Generator
+                  </button>
+
+                  {showNameGen && (
+                    <div className="bg-gradient-to-br from-brand-50 to-white border border-brand-100 rounded-xl p-5 space-y-4">
+                      <div className="flex gap-2">
+                        <Select value={nameGenIndustry} onValueChange={setNameGenIndustry}>
+                          <SelectTrigger className="flex-1">
+                            <SelectValue placeholder="Select your industry" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {["Consulting", "Technology", "E-Commerce", "Real Estate", "Marketing", "Healthcare", "Education", "Finance", "Construction", "Logistics", "Food & Beverage", "Retail", "Manufacturing", "Creative Services", "Fitness & Wellness", "Cleaning Services", "Trucking", "Property Management", "General Business"].map((ind) => (
+                              <SelectItem key={ind} value={ind}>{ind}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Button
+                          onClick={generateNames}
+                          disabled={!nameGenIndustry || nameGenLoading}
+                          className="bg-brand-600 hover:bg-brand-700"
+                        >
+                          {nameGenLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                        </Button>
+                      </div>
+
+                      {nameGenLoading && (
+                        <div className="flex items-center justify-center py-6">
+                          <Loader2 className="h-5 w-5 animate-spin text-brand-600 mr-2" />
+                          <span className="text-sm text-slate-500">Generating suggestions...</span>
+                        </div>
+                      )}
+
+                      {nameGenError && (
+                        <p className="text-sm text-red-600">{nameGenError}</p>
+                      )}
+
+                      {nameGenResults.length > 0 && (
+                        <div className="space-y-2 max-h-72 overflow-y-auto">
+                          {nameGenResults.map((s, i) => (
+                            <button
+                              key={i}
+                              type="button"
+                              onClick={() => selectSuggestedName(s.name)}
+                              className="w-full text-left p-3 rounded-lg border border-slate-200 hover:border-brand-300 hover:bg-brand-50 transition-all group"
+                            >
+                              <div className="flex items-center justify-between mb-1">
+                                <span className="font-semibold text-slate-900 group-hover:text-brand-700">{s.name}</span>
+                                <Badge
+                                  variant="outline"
+                                  className={s.risk === "low"
+                                    ? "bg-emerald-50 border-emerald-300 text-emerald-700 text-xs"
+                                    : "bg-amber-50 border-amber-300 text-amber-700 text-xs"
+                                  }
+                                >
+                                  {s.risk === "low" ? <><ShieldCheck className="h-3 w-3 mr-1" />Low Risk</> : <><AlertTriangle className="h-3 w-3 mr-1" />Medium</>}
+                                </Badge>
+                              </div>
+                              <p className="text-xs text-slate-500">{s.explanation}</p>
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>

@@ -1,13 +1,11 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
-import { Rocket, ChevronRight, Menu } from "lucide-react";
+import { Rocket, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
-import { motion } from "framer-motion";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
-  const isHome = location === "/";
 
   return (
     <div className="min-h-screen flex flex-col font-sans bg-slate-50/50">
@@ -112,6 +110,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <li><Link href="/funding" className="hover:text-brand-600 transition-colors">Banking & Funding</Link></li>
                 <li><Link href="/compliance" className="hover:text-brand-600 transition-colors">Compliance & Fees</Link></li>
                 <li><Link href="/documents" className="hover:text-brand-600 transition-colors">Document Generator</Link></li>
+                <li><Link href="/tools/name-generator" className="hover:text-brand-600 transition-colors">Name Generator</Link></li>
               </ul>
             </div>
 

@@ -12,6 +12,7 @@ import Pricing from "@/pages/pricing";
 import Compliance from "@/pages/compliance";
 import Documents from "@/pages/documents";
 import Login from "@/pages/login";
+import NameGenerator from "@/pages/name-generator";
 import Privacy from "@/pages/privacy";
 import Terms from "@/pages/terms";
 import { useState, useEffect } from "react";
@@ -104,6 +105,7 @@ function Router() {
       <Route path="/funding" component={Funding} />
       <Route path="/compliance" component={Compliance} />
       <Route path="/documents" component={Documents} />
+      <Route path="/tools/name-generator" component={NameGenerator} />
       <Route path="/login" component={Login} />
       <Route path="/pricing" component={Pricing} />
       <Route path="/privacy" component={Privacy} />
