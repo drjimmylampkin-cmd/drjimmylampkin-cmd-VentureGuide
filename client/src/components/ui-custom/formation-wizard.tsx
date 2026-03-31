@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useLocation, Link } from "wouter";
 import { US_STATES } from "@/lib/data";
 import { motion, AnimatePresence } from "framer-motion";
@@ -116,6 +116,27 @@ export function FormationWizard() {
   const [nameGenError, setNameGenError] = useState<string | null>(null);
   const [showNameGen, setShowNameGen] = useState(false);
 
+  const WIZARD_SUFFIXES = ["Management", "Consulting", "Logistics", "Enterprises", "Solutions", "Group", "Partners", "Holdings", "LLC"];
+
+  const parseSuffix = (fullName: string): { baseName: string; suffix: string } => {
+    for (const suf of WIZARD_SUFFIXES) {
+      if (fullName.endsWith(` ${suf}`)) {
+        return { baseName: fullName.slice(0, -(suf.length + 1)), suffix: suf };
+      }
+    }
+    return { baseName: fullName, suffix: "" };
+  };
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const nameParam = params.get("name");
+    if (nameParam) {
+      const { baseName, suffix } = parseSuffix(nameParam);
+      setBusinessName(baseName);
+      setNameSuffix(suffix);
+    }
+  }, []);
+
   const totalSteps = 8;
   const progress = (step / totalSteps) * 100;
 
@@ -151,20 +172,10 @@ export function FormationWizard() {
     }
   };
 
-  const WIZARD_SUFFIXES = ["Management", "Consulting", "Logistics", "Enterprises", "Solutions", "Group", "Partners", "Holdings", "LLC"];
-
   const selectSuggestedName = (fullName: string) => {
-    let baseName = fullName;
-    let foundSuffix = "";
-    for (const suf of WIZARD_SUFFIXES) {
-      if (fullName.endsWith(` ${suf}`)) {
-        baseName = fullName.slice(0, -(suf.length + 1));
-        foundSuffix = suf;
-        break;
-      }
-    }
+    const { baseName, suffix } = parseSuffix(fullName);
     setBusinessName(baseName);
-    setNameSuffix(foundSuffix);
+    setNameSuffix(suffix);
   };
 
   const nextStep = () => {

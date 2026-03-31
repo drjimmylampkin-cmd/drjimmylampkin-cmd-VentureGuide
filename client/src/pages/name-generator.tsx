@@ -277,7 +277,7 @@ export default function NameGenerator() {
                               <Copy className="h-4 w-4" />
                             )}
                           </Button>
-                          <Link href={`/guide`}>
+                          <Link href={`/guide?name=${encodeURIComponent(suggestion.name)}`}>
                             <Button
                               variant="outline"
                               size="sm"
