@@ -1,8 +1,8 @@
-import React from "react";
+import React, { useState } from "react";
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Check, CreditCard, DollarSign, PieChart, Landmark, ExternalLink, Loader2 } from "lucide-react";
+import { Check, CreditCard, DollarSign, PieChart, Landmark, ExternalLink, Loader2, Sparkles, TrendingUp, Gift, Zap } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -11,6 +11,17 @@ const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   "pie-chart": PieChart,
   dollar: DollarSign,
 };
+
+const CATEGORY_CONFIG: Record<string, { label: string; icon: React.ComponentType<{ className?: string }> }> = {
+  banking: { label: "Banking", icon: Landmark },
+  credit: { label: "Credit Cards", icon: CreditCard },
+  loans: { label: "Loans", icon: PieChart },
+  grants: { label: "Grants & Mentorship", icon: Gift },
+  fintech: { label: "Fintech", icon: Zap },
+  alternative: { label: "Alternative Funding", icon: TrendingUp },
+};
+
+const CATEGORY_ORDER = ["banking", "credit", "loans", "grants", "fintech", "alternative"];
 
 interface FundingOptionAPI {
   id: number;
@@ -32,14 +43,30 @@ interface PartnerAPI {
   affiliateUrl: string;
 }
 
+const FUNDING_TO_PARTNER_ALIASES: Record<string, string> = {
+  "mercury business banking": "mercury",
+  "relay business banking": "relay",
+  "bluevine business checking": "bluevine",
+  "lili business banking": "lili",
+  "ramp corporate card": "ramp",
+  "brex business credit": "brex",
+  "sba microloans": "sba microloans",
+  "kiva 0% interest loans": "kiva",
+  "nav business financing": "nav",
+};
+
 function findMatchingPartnerId(fundingName: string, partners: PartnerAPI[]): number | null {
   const lower = fundingName.toLowerCase();
   for (const p of partners) {
     const pLower = p.name.toLowerCase();
     if (lower === pLower) return p.id;
     if (lower.startsWith(pLower) || pLower.startsWith(lower)) return p.id;
-    const firstWord = pLower.split(/[\s(]/)[0];
-    if (firstWord.length >= 3 && lower.includes(firstWord)) return p.id;
+  }
+  const alias = FUNDING_TO_PARTNER_ALIASES[lower];
+  if (alias) {
+    for (const p of partners) {
+      if (p.name.toLowerCase() === alias) return p.id;
+    }
   }
   return null;
 }
@@ -53,6 +80,8 @@ function getAffiliateHref(item: FundingOptionAPI, partners: PartnerAPI[]): strin
 }
 
 export default function Funding() {
+  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+
   const { data, isLoading, error } = useQuery<{ data: FundingOptionAPI[] }>({
     queryKey: ["/api/funding"],
     queryFn: async () => {
@@ -73,6 +102,17 @@ export default function Funding() {
 
   const options = data?.data || [];
   const allPartners = partnerData?.data || [];
+
+  const filtered = activeCategory
+    ? options.filter(o => o.category === activeCategory)
+    : options;
+
+  const grouped = CATEGORY_ORDER
+    .map(cat => ({
+      category: cat,
+      items: filtered.filter(o => o.category === cat),
+    }))
+    .filter(g => g.items.length > 0);
 
   return (
     <Layout>
@@ -105,44 +145,90 @@ export default function Funding() {
         )}
 
         {!isLoading && !error && (
-          <div className="grid md:grid-cols-3 gap-8">
-            {options.map((item, i) => {
-              const Icon = ICON_MAP[item.iconType] || DollarSign;
-              const href = getAffiliateHref(item, allPartners);
+          <>
+            <div className="flex flex-wrap gap-2 justify-center mb-12">
+              <Button
+                variant={activeCategory === null ? "default" : "outline"}
+                size="sm"
+                className="rounded-full"
+                onClick={() => setActiveCategory(null)}
+              >
+                All ({options.length})
+              </Button>
+              {CATEGORY_ORDER.map(cat => {
+                const config = CATEGORY_CONFIG[cat];
+                const count = options.filter(o => o.category === cat).length;
+                if (count === 0) return null;
+                const CatIcon = config.icon;
+                return (
+                  <Button
+                    key={cat}
+                    variant={activeCategory === cat ? "default" : "outline"}
+                    size="sm"
+                    className="rounded-full gap-1.5"
+                    onClick={() => setActiveCategory(activeCategory === cat ? null : cat)}
+                  >
+                    <CatIcon className="h-3.5 w-3.5" />
+                    {config.label} ({count})
+                  </Button>
+                );
+              })}
+            </div>
+
+            {grouped.map(({ category, items }) => {
+              const config = CATEGORY_CONFIG[category];
+              const SectionIcon = config?.icon || DollarSign;
               return (
-                <Card key={item.id} className="shadow-lg border-t-4 border-t-brand-500" data-testid={`card-funding-${i}`}>
-                  <CardHeader>
-                    <div className="w-12 h-12 bg-brand-50 rounded-xl flex items-center justify-center text-brand-600 mb-4">
-                      <Icon className="h-6 w-6" />
+                <div key={category} className="mb-14">
+                  <div className="flex items-center gap-3 mb-6">
+                    <div className="w-10 h-10 bg-brand-50 rounded-xl flex items-center justify-center text-brand-600">
+                      <SectionIcon className="h-5 w-5" />
                     </div>
-                    <CardTitle className="text-xl">{item.name}</CardTitle>
-                    <CardDescription>{item.description}</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <ul className="space-y-3 mb-6">
-                      {item.features.map((feat, j) => (
-                        <li key={j} className="flex items-start gap-2 text-sm text-slate-600">
-                          <Check className="h-4 w-4 text-success-500 mt-0.5" />
-                          {feat}
-                        </li>
-                      ))}
-                    </ul>
-                    <a 
-                      href={href} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      data-testid={`link-funding-${i}`}
-                    >
-                      <Button className="w-full gap-2">
-                        {item.ctaText}
-                        <ExternalLink className="h-4 w-4" />
-                      </Button>
-                    </a>
-                  </CardContent>
-                </Card>
+                    <h2 className="text-2xl font-heading font-bold text-slate-900">
+                      {config?.label || category}
+                    </h2>
+                  </div>
+                  <div className="grid md:grid-cols-3 gap-6">
+                    {items.map((item) => {
+                      const Icon = ICON_MAP[item.iconType] || DollarSign;
+                      const href = getAffiliateHref(item, allPartners);
+                      return (
+                        <Card key={item.id} className="shadow-lg border-t-4 border-t-brand-500">
+                          <CardHeader>
+                            <div className="w-12 h-12 bg-brand-50 rounded-xl flex items-center justify-center text-brand-600 mb-4">
+                              <Icon className="h-6 w-6" />
+                            </div>
+                            <CardTitle className="text-xl">{item.name}</CardTitle>
+                            <CardDescription>{item.description}</CardDescription>
+                          </CardHeader>
+                          <CardContent>
+                            <ul className="space-y-3 mb-6">
+                              {item.features.map((feat, j) => (
+                                <li key={j} className="flex items-start gap-2 text-sm text-slate-600">
+                                  <Check className="h-4 w-4 text-success-500 mt-0.5" />
+                                  {feat}
+                                </li>
+                              ))}
+                            </ul>
+                            <a
+                              href={href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <Button className="w-full gap-2">
+                                {item.ctaText}
+                                <ExternalLink className="h-4 w-4" />
+                              </Button>
+                            </a>
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                </div>
               );
             })}
-          </div>
+          </>
         )}
 
         <div className="mt-16 text-center space-y-4">

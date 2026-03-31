@@ -22,6 +22,21 @@ async function upsertMissingPartners() {
       },
     },
     {
+      name: "Lili",
+      data: {
+        name: "Lili",
+        category: "Banking",
+        description: "Business banking built for small business owners with automatic tax savings, expense tracking, and invoicing — all in one app.",
+        affiliateUrl: "https://prod.lili.co/welcome",
+        regularUrl: "https://www.lili.co",
+        commissionType: "referral",
+        recommended: "false",
+        wizardSteps: [8],
+        features: ["No monthly fees", "Automatic tax savings bucket", "Built-in invoicing", "Expense tracking"],
+        active: "true",
+      },
+    },
+    {
       name: "Dun & Bradstreet",
       data: {
         name: "Dun & Bradstreet",
@@ -220,6 +235,18 @@ async function seedPartners() {
       recommended: "false",
       wizardSteps: [],
       features: ["0% interest loans", "Up to $15,000", "No credit score minimum", "Community-funded"],
+      active: "true",
+    },
+    {
+      name: "Lili",
+      category: "Banking",
+      description: "Business banking built for small business owners with automatic tax savings, expense tracking, and invoicing — all in one app.",
+      affiliateUrl: "https://prod.lili.co/welcome",
+      regularUrl: "https://www.lili.co",
+      commissionType: "referral",
+      recommended: "false",
+      wizardSteps: [8],
+      features: ["No monthly fees", "Automatic tax savings bucket", "Built-in invoicing", "Expense tracking"],
       active: "true",
     },
     {
