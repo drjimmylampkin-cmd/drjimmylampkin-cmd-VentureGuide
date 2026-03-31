@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, serial, integer, timestamp, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, serial, integer, timestamp, jsonb, numeric } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -85,6 +85,35 @@ export const insertResourceSchema = createInsertSchema(resources).omit({
 
 export type Resource = typeof resources.$inferSelect;
 export type InsertResource = z.infer<typeof insertResourceSchema>;
+
+export const stateCompliance = pgTable("state_compliance", {
+  id: serial("id").primaryKey(),
+  stateAbbr: text("state_abbr").notNull().unique(),
+  stateName: text("state_name").notNull(),
+  entityTypes: jsonb("entity_types").notNull().$type<string[]>(),
+  formationFeeLlc: integer("formation_fee_llc"),
+  formationFeeCorp: integer("formation_fee_corp"),
+  annualReportFee: integer("annual_report_fee"),
+  annualReportDueDate: text("annual_report_due_date"),
+  franchiseTaxInfo: text("franchise_tax_info"),
+  sosUrl: text("sos_url").notNull(),
+  registeredAgentCostMin: integer("registered_agent_cost_min"),
+  registeredAgentCostMax: integer("registered_agent_cost_max"),
+  filingSpeedDays: text("filing_speed_days"),
+  notes: text("notes"),
+  active: text("active").notNull().default("true"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const insertStateComplianceSchema = createInsertSchema(stateCompliance).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type StateCompliance = typeof stateCompliance.$inferSelect;
+export type InsertStateCompliance = z.infer<typeof insertStateComplianceSchema>;
 
 export const insertConversationSchema = createInsertSchema(conversations).omit({
   id: true,

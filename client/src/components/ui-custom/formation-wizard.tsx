@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useLocation } from "wouter";
+import { useLocation, Link } from "wouter";
 import { US_STATES } from "@/lib/data";
 import { motion, AnimatePresence } from "framer-motion";
 import { 
@@ -451,6 +451,13 @@ export function FormationWizard() {
                   <div className="p-4 bg-emerald-50 rounded-xl border border-emerald-200">
                     <p className="text-xs text-emerald-600 mb-1">Selected State</p>
                     <p className="text-xl font-bold text-emerald-800">{selectedState.name}</p>
+                    <Link
+                      href={`/compliance?state=${selectedState.abbr}`}
+                      className="inline-flex items-center gap-1 mt-2 text-sm text-emerald-700 hover:text-emerald-900 font-medium"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      View fees & compliance deadlines for {selectedState.name}
+                    </Link>
                   </div>
                 )}
 

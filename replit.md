@@ -22,6 +22,19 @@ Each step validates inputs before allowing progression to the next step.
 
 ## Recent Changes (March 2026)
 
+- Added Compliance Calendar & State Fee Calculator:
+  - `state_compliance` database table stores fee/deadline data for all 50 US states
+  - AI agent service (`server/complianceAgent.ts`) uses OpenAI to research and refresh state compliance data
+  - Strict Zod validation with state abbreviation, fee range, and URL checks
+  - 50-state seed data with accurate formation fees, annual report fees, franchise tax info, SOS URLs
+  - `GET /api/compliance/states` and `GET /api/compliance/states/:abbr` endpoints
+  - `POST /api/agents/compliance/refresh` endpoint (admin/developer only) triggers AI refresh
+  - Frontend page with state selector, entity type picker (LLC/Corp), fee cards, deadline timeline, first-year cost calculator
+  - Popular formation states (WY, DE, NV, FL, TX) and cheapest states sections
+  - Deep link from wizard Step 3 (Pick a State) to compliance page with `?state=XX` query param
+  - Navigation links added to desktop nav, mobile nav, and footer
+  - Key files: `server/complianceAgent.ts`, `shared/schema.ts`, `client/src/pages/compliance.tsx`
+
 - Added Resource AI Agent:
   - `resources` database table stores all resource library entries
   - AI agent service (`server/resourceAgent.ts`) uses OpenAI to research and curate resources
