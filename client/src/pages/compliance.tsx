@@ -259,7 +259,7 @@ export default function Compliance() {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                  <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
                     <Card className="border-slate-200">
                       <CardContent className="p-4 text-center">
                         <DollarSign className="h-5 w-5 text-emerald-600 mx-auto mb-2" />
@@ -276,6 +276,20 @@ export default function Compliance() {
                           {formatFee(currentState.annualReportFee)}
                         </p>
                         <p className="text-xs text-slate-500 mt-1">Annual Report Fee</p>
+                      </CardContent>
+                    </Card>
+                    <Card className="border-slate-200">
+                      <CardContent className="p-4 text-center">
+                        <FileText className="h-5 w-5 text-rose-600 mx-auto mb-2" />
+                        <p className={`font-bold text-slate-900 ${currentState.franchiseTaxInfo && currentState.franchiseTaxInfo !== "None" ? "text-base" : "text-2xl"}`}>
+                          {currentState.franchiseTaxInfo && currentState.franchiseTaxInfo !== "None"
+                            ? "Yes"
+                            : "None"}
+                        </p>
+                        <p className="text-xs text-slate-500 mt-1">Franchise Tax</p>
+                        {currentState.franchiseTaxInfo && currentState.franchiseTaxInfo !== "None" && (
+                          <p className="text-xs text-rose-600 mt-1 line-clamp-2">{currentState.franchiseTaxInfo}</p>
+                        )}
                       </CardContent>
                     </Card>
                     <Card className="border-slate-200">

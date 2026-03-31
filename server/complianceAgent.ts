@@ -57,7 +57,24 @@ const stateComplianceSchema = z.object({
   formationFeeLlc: z.number().int().min(0).max(2000),
   formationFeeCorp: z.number().int().min(0).max(2000),
   annualReportFee: z.number().int().min(0).max(1000),
-  annualReportDueDate: z.string().min(1).max(200),
+  annualReportDueDate: z.string().min(1).max(200).refine(
+    (val) => {
+      const validPatterns = [
+        /^(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}/i,
+        /anniversary/i,
+        /biennial/i,
+        /^(By|Before|Due)\s/i,
+        /\d{1,2}(st|nd|rd|th)\s+(month|day)/i,
+        /^(No annual report|None|Not required)/i,
+        /for\s+(LLC|Corp)/i,
+        /^(Varies|varies)/,
+        /\d+\s+(business\s+)?days?/i,
+        /quarter/i,
+      ];
+      return validPatterns.some(p => p.test(val));
+    },
+    { message: "Annual report due date must follow a recognized date pattern (e.g., 'March 1', 'Anniversary of formation', 'Biennial')" }
+  ),
   franchiseTaxInfo: z.string().min(1).max(500),
   sosUrl: z.string().url().startsWith("http"),
   registeredAgentCostMin: z.number().int().min(0).max(500),
