@@ -45,9 +45,11 @@ Requirements:
 
 Return ONLY a valid JSON array of 50 objects, no other text or formatting.`;
 
+type StateAbbr = typeof US_STATE_ABBRS[number];
+
 const stateComplianceSchema = z.object({
   stateAbbr: z.string().length(2).refine(
-    (val) => US_STATE_ABBRS.includes(val as any),
+    (val): val is StateAbbr => (US_STATE_ABBRS as readonly string[]).includes(val),
     { message: "Invalid state abbreviation" }
   ),
   stateName: z.string().min(1).max(100),

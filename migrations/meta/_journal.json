@@ -15,6 +15,13 @@
       "when": 1774932910650,
       "tag": "0001_slow_iron_monger",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1774936505471,
+      "tag": "0002_purple_ender_wiggin",
+      "breakpoints": true
     }
   ]
 }

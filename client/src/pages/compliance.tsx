@@ -32,6 +32,29 @@ function formatFee(fee: number | null | undefined): string {
   return `$${fee.toLocaleString()}`;
 }
 
+function parseNextDueDate(dueDateStr: string | null): string | null {
+  if (!dueDateStr) return null;
+
+  const monthDayMatch = dueDateStr.match(/(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2})/i);
+  if (monthDayMatch) {
+    const months = ["january","february","march","april","may","june","july","august","september","october","november","december"];
+    const monthIndex = months.indexOf(monthDayMatch[1].toLowerCase());
+    const day = parseInt(monthDayMatch[2]);
+    const now = new Date();
+    let nextDate = new Date(now.getFullYear(), monthIndex, day);
+    if (nextDate < now) nextDate = new Date(now.getFullYear() + 1, monthIndex, day);
+    const diffMs = nextDate.getTime() - now.getTime();
+    const diffDays = Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+    if (diffDays <= 30) return `Due in ${diffDays} days`;
+    if (diffDays <= 60) return `Due in about ${Math.round(diffDays / 7)} weeks`;
+    return `Due in about ${Math.round(diffDays / 30)} months`;
+  }
+
+  if (/anniversary/i.test(dueDateStr)) return "Due on your formation anniversary";
+  if (/biennial/i.test(dueDateStr)) return "Due every 2 years";
+  return null;
+}
+
 function getDeadlines(state: StateComplianceAPI, entityType: string) {
   const deadlines = [];
 
@@ -39,6 +62,8 @@ function getDeadlines(state: StateComplianceAPI, entityType: string) {
     title: `${entityType} Formation Filing`,
     fee: entityType === "LLC" ? state.formationFeeLlc : state.formationFeeCorp,
     dueDate: "One-time at formation",
+    timeUntil: null as string | null,
+    filingUrl: state.sosUrl,
     icon: FileText,
     type: "formation" as const,
   });
@@ -48,6 +73,8 @@ function getDeadlines(state: StateComplianceAPI, entityType: string) {
       title: "Annual Report",
       fee: state.annualReportFee,
       dueDate: state.annualReportDueDate || "Varies",
+      timeUntil: parseNextDueDate(state.annualReportDueDate),
+      filingUrl: state.sosUrl,
       icon: Calendar,
       type: "recurring" as const,
     });
@@ -58,6 +85,8 @@ function getDeadlines(state: StateComplianceAPI, entityType: string) {
       title: "Franchise / Business Tax",
       fee: null,
       dueDate: state.franchiseTaxInfo,
+      timeUntil: null as string | null,
+      filingUrl: state.sosUrl,
       icon: DollarSign,
       type: "tax" as const,
     });
@@ -67,6 +96,8 @@ function getDeadlines(state: StateComplianceAPI, entityType: string) {
     title: "Registered Agent Renewal",
     fee: null,
     dueDate: "Annual renewal required",
+    timeUntil: null as string | null,
+    filingUrl: state.sosUrl,
     icon: Shield,
     type: "recurring" as const,
   });
@@ -315,6 +346,9 @@ export default function Compliance() {
                                 <div>
                                   <p className="font-semibold">{deadline.title}</p>
                                   <p className="text-sm opacity-80">{deadline.dueDate}</p>
+                                  {deadline.timeUntil && (
+                                    <p className="text-xs font-medium mt-0.5 opacity-90">{deadline.timeUntil}</p>
+                                  )}
                                 </div>
                               </div>
                               <div className="flex items-center gap-3">
@@ -326,6 +360,14 @@ export default function Compliance() {
                                 <Badge variant="outline" className={badgeColors[deadline.type]}>
                                   {deadline.type === "formation" ? "One-time" : "Recurring"}
                                 </Badge>
+                                <a
+                                  href={deadline.filingUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-xs font-medium hover:underline"
+                                >
+                                  File <ExternalLink className="h-3 w-3" />
+                                </a>
                               </div>
                             </div>
                           </CardContent>
