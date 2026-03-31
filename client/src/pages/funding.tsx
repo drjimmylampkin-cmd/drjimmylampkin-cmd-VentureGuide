@@ -32,16 +32,20 @@ interface PartnerAPI {
   affiliateUrl: string;
 }
 
-function buildPartnerLookup(partners: PartnerAPI[]): Map<string, number> {
-  const lookup = new Map<string, number>();
+function findMatchingPartnerId(fundingName: string, partners: PartnerAPI[]): number | null {
+  const lower = fundingName.toLowerCase();
   for (const p of partners) {
-    lookup.set(p.name.toLowerCase(), p.id);
+    const pLower = p.name.toLowerCase();
+    if (lower === pLower) return p.id;
+    if (lower.startsWith(pLower) || pLower.startsWith(lower)) return p.id;
+    const firstWord = pLower.split(/[\s(]/)[0];
+    if (firstWord.length >= 3 && lower.includes(firstWord)) return p.id;
   }
-  return lookup;
+  return null;
 }
 
-function getAffiliateHref(item: FundingOptionAPI, partnerLookup: Map<string, number>): string {
-  const partnerId = partnerLookup.get(item.name.toLowerCase());
+function getAffiliateHref(item: FundingOptionAPI, partners: PartnerAPI[]): string {
+  const partnerId = findMatchingPartnerId(item.name, partners);
   if (partnerId) {
     return `/api/partners/${partnerId}/redirect?ref=funding`;
   }
@@ -68,7 +72,7 @@ export default function Funding() {
   });
 
   const options = data?.data || [];
-  const partnerLookup = buildPartnerLookup(partnerData?.data || []);
+  const allPartners = partnerData?.data || [];
 
   return (
     <Layout>
@@ -104,7 +108,7 @@ export default function Funding() {
           <div className="grid md:grid-cols-3 gap-8">
             {options.map((item, i) => {
               const Icon = ICON_MAP[item.iconType] || DollarSign;
-              const href = getAffiliateHref(item, partnerLookup);
+              const href = getAffiliateHref(item, allPartners);
               return (
                 <Card key={item.id} className="shadow-lg border-t-4 border-t-brand-500" data-testid={`card-funding-${i}`}>
                   <CardHeader>
