@@ -189,6 +189,22 @@ export const insertPartnerClickSchema = createInsertSchema(partnerClicks).omit({
 export type PartnerClick = typeof partnerClicks.$inferSelect;
 export type InsertPartnerClick = z.infer<typeof insertPartnerClickSchema>;
 
+export const emailLeads = pgTable("email_leads", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull(),
+  source: text("source").notNull(),
+  context: jsonb("context"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const insertEmailLeadSchema = createInsertSchema(emailLeads).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type EmailLead = typeof emailLeads.$inferSelect;
+export type InsertEmailLead = z.infer<typeof insertEmailLeadSchema>;
+
 export const insertConversationSchema = createInsertSchema(conversations).omit({
   id: true,
   createdAt: true,

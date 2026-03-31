@@ -1,9 +1,11 @@
 import React, { useState } from "react";
 import { US_STATES } from "@/lib/data";
 import { motion } from "framer-motion";
-import { Search, MapPin } from "lucide-react";
+import { Search, MapPin, ArrowRight } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { useLocation } from "wouter";
+import { EmailCapture } from "./email-capture";
 
 interface StateSelectorProps {
   onStateSelect?: (state: any) => void;
@@ -12,6 +14,7 @@ interface StateSelectorProps {
 export function StateSelector({ onStateSelect }: StateSelectorProps) {
   const [search, setSearch] = useState("");
   const [, setLocation] = useLocation();
+  const [selectedState, setSelectedState] = useState<{ name: string; abbr: string } | null>(null);
 
   const filteredStates = US_STATES.filter(state => 
     state.name.toLowerCase().includes(search.toLowerCase()) || 
@@ -22,7 +25,7 @@ export function StateSelector({ onStateSelect }: StateSelectorProps) {
     if (onStateSelect) {
       onStateSelect(state);
     } else {
-      setLocation(`/guide?state=${state.abbr}`);
+      setSelectedState(state);
     }
   };
 
@@ -82,6 +85,31 @@ export function StateSelector({ onStateSelect }: StateSelectorProps) {
           <div className="text-center py-12 text-slate-500" data-testid="text-no-results">
             No states found matching "{search}"
           </div>
+        )}
+
+        {selectedState && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mt-10 max-w-xl mx-auto space-y-4"
+          >
+            <EmailCapture
+              source="state-selector"
+              context={{ stateName: selectedState.name, stateAbbr: selectedState.abbr }}
+              heading={`Get your ${selectedState.name} formation guide`}
+              description="Enter your email and we'll send you a personalized formation guide for your state."
+              variant="banner"
+            />
+            <div className="text-center">
+              <Button
+                onClick={() => setLocation(`/guide?state=${selectedState.abbr}`)}
+                className="bg-brand-600 hover:bg-brand-700"
+              >
+                Continue to {selectedState.name} Guide
+                <ArrowRight className="h-4 w-4 ml-2" />
+              </Button>
+            </div>
+          </motion.div>
         )}
       </div>
     </section>

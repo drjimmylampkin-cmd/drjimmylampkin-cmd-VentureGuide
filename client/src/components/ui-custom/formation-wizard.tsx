@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import { EmailCapture } from "./email-capture";
 
 interface WizardPartner {
   id: number;
@@ -1221,6 +1222,21 @@ export function FormationWizard() {
                       <span className="font-medium text-slate-900">{naicsCode || "Not set"}</span>
                     </div>
                   </div>
+                </div>
+
+                <div className="border-t border-slate-100 pt-6">
+                  <EmailCapture
+                    source="wizard-completion"
+                    context={{
+                      businessName: fullBusinessName,
+                      state: selectedState?.name,
+                      addressType,
+                      naicsCode,
+                    }}
+                    heading="Save your formation results"
+                    description="Enter your email to save your business formation summary and receive next-step guidance."
+                    variant="inline"
+                  />
                 </div>
 
                 <div className="border-t border-slate-100 pt-6">
