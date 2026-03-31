@@ -22,6 +22,17 @@ Each step validates inputs before allowing progression to the next step.
 
 ## Recent Changes (March 2026)
 
+- Added Post-Formation Checklist:
+  - 18 checklist items across 4 categories: Legal & Compliance, Financial Setup, Operations, Growth & Marketing
+  - Each item has title, description, priority level (high/medium/low), estimated time, and resource links
+  - Progress tracking via localStorage (free users get 10 items)
+  - Pro gating: 8 additional items locked behind Pro subscription with AI tips
+  - Category filtering and expandable item details with AI guidance tips
+  - Completion screen (step 9) after wizard Step 8 with congratulations, formation summary, and "What's Next" preview
+  - Dedicated `/checklist` page with interactive checklist, progress bar, and upgrade prompts
+  - Footer link added under Platform section
+  - Key files: `client/src/lib/checklist-data.ts`, `client/src/pages/checklist.tsx`, `client/src/components/ui-custom/formation-wizard.tsx`
+
 - Added AI Business Name Generator:
   - `POST /api/tools/name-generator` endpoint accepts industry, keywords, state, entity type
   - OpenAI gpt-4.1 generates 8 name suggestions with risk ratings and explanations

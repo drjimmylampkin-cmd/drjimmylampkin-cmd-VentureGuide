@@ -5,7 +5,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { 
   Check, ChevronRight, ArrowLeft, Building2, 
   Search as SearchIcon, MapPin, Hash, Mail, Phone, Landmark,
-  Lightbulb, AlertTriangle, ExternalLink, Sparkles, Loader2, ShieldCheck
+  Lightbulb, AlertTriangle, ExternalLink, Sparkles, Loader2, ShieldCheck,
+  PartyPopper, ClipboardList, Shield, DollarSign, Settings, TrendingUp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -138,7 +139,8 @@ export function FormationWizard() {
   }, []);
 
   const totalSteps = 8;
-  const progress = (step / totalSteps) * 100;
+  const progress = Math.min(step, totalSteps);
+  const progressPercent = (progress / totalSteps) * 100;
 
   const checkNameAvailability = () => {
     setIsSearching(true);
@@ -191,7 +193,7 @@ export function FormationWizard() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-12">
-      {/* Progress Header */}
+      {step <= totalSteps && (
       <div className="mb-10">
         <div className="flex items-center justify-between mb-6">
           <Button 
@@ -211,7 +213,7 @@ export function FormationWizard() {
         <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
           <motion.div 
             initial={{ width: 0 }} 
-            animate={{ width: `${progress}%` }} 
+            animate={{ width: `${progressPercent}%` }} 
             className="h-full bg-brand-600 rounded-full"
             transition={{ type: "spring", stiffness: 100, damping: 20 }}
           />
@@ -240,6 +242,7 @@ export function FormationWizard() {
           ))}
         </div>
       </div>
+      )}
 
       <AnimatePresence mode="wait">
         {/* Step 1: Business Name */}
@@ -1028,7 +1031,7 @@ export function FormationWizard() {
                 </div>
 
                 <Button 
-                  onClick={() => setLocation('/')}
+                  onClick={() => setStep(9)}
                   disabled={!bankSelected}
                   className="w-full h-12 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300"
                   data-testid="button-complete"
@@ -1036,6 +1039,104 @@ export function FormationWizard() {
                   <Check className="h-4 w-4 mr-2" />
                   Complete Business Formation Guide
                 </Button>
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
+
+        {step === 9 && (
+          <motion.div
+            key="step-complete"
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, y: -10 }}
+            transition={{ duration: 0.5 }}
+          >
+            <Card className="border-emerald-200 shadow-lg overflow-hidden">
+              <div className="bg-gradient-to-br from-emerald-500 to-emerald-700 text-white text-center py-10 px-6">
+                <motion.div
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  transition={{ type: "spring", stiffness: 200, delay: 0.2 }}
+                >
+                  <PartyPopper className="h-16 w-16 mx-auto mb-4 text-emerald-200" />
+                </motion.div>
+                <h2 className="text-3xl font-heading font-bold mb-2">Congratulations!</h2>
+                <p className="text-emerald-100 text-lg">
+                  You've completed the 8-step business formation guide.
+                </p>
+              </div>
+
+              <CardContent className="py-8 space-y-6">
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-5">
+                  <p className="font-semibold text-slate-900 mb-4">Your Formation Summary</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                    <div className="flex justify-between p-2 bg-white rounded-lg">
+                      <span className="text-slate-500">Business Name</span>
+                      <span className="font-medium text-slate-900">{fullBusinessName || "Not set"}</span>
+                    </div>
+                    <div className="flex justify-between p-2 bg-white rounded-lg">
+                      <span className="text-slate-500">State</span>
+                      <span className="font-medium text-slate-900">{selectedState?.name || "Not set"}</span>
+                    </div>
+                    <div className="flex justify-between p-2 bg-white rounded-lg">
+                      <span className="text-slate-500">Address Type</span>
+                      <span className="font-medium text-slate-900 capitalize">{addressType || "Not set"}</span>
+                    </div>
+                    <div className="flex justify-between p-2 bg-white rounded-lg">
+                      <span className="text-slate-500">NAICS Code</span>
+                      <span className="font-medium text-slate-900">{naicsCode || "Not set"}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-t border-slate-100 pt-6">
+                  <div className="flex items-center gap-3 mb-4">
+                    <ClipboardList className="h-6 w-6 text-brand-600" />
+                    <div>
+                      <h3 className="font-bold text-slate-900 text-lg">What's Next?</h3>
+                      <p className="text-sm text-slate-500">Essential steps to set your business up for success</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
+                    {[
+                      { icon: Shield, label: "Legal & Compliance", desc: "EIN, insurance, contracts", color: "blue" },
+                      { icon: DollarSign, label: "Financial Setup", desc: "Bookkeeping, taxes, invoicing", color: "emerald" },
+                      { icon: Settings, label: "Operations", desc: "Website, Google Business", color: "violet" },
+                      { icon: TrendingUp, label: "Growth & Marketing", desc: "First clients, networking", color: "amber" },
+                    ].map((cat) => (
+                      <div key={cat.label} className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 bg-white">
+                        <cat.icon className="h-5 w-5 text-slate-500 flex-shrink-0" />
+                        <div>
+                          <p className="text-sm font-semibold text-slate-900">{cat.label}</p>
+                          <p className="text-xs text-slate-500">{cat.desc}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <Link href="/checklist">
+                    <Button className="w-full h-12 bg-brand-600 hover:bg-brand-700">
+                      <ClipboardList className="h-4 w-4 mr-2" />
+                      View Full Post-Formation Checklist
+                      <ChevronRight className="h-4 w-4 ml-2" />
+                    </Button>
+                  </Link>
+
+                  <div className="flex gap-3 mt-3">
+                    <Link href="/" className="flex-1">
+                      <Button variant="outline" className="w-full">
+                        Back to Home
+                      </Button>
+                    </Link>
+                    <Link href="/documents" className="flex-1">
+                      <Button variant="outline" className="w-full">
+                        Generate Documents
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
               </CardContent>
             </Card>
           </motion.div>
