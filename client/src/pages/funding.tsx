@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Check, CreditCard, DollarSign, PieChart, Landmark, ExternalLink, Loader2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
-const ICON_MAP: Record<string, React.ComponentType<any>> = {
+const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   landmark: Landmark,
   "credit-card": CreditCard,
   "pie-chart": PieChart,
@@ -25,6 +25,29 @@ interface FundingOptionAPI {
   active: string;
 }
 
+interface PartnerAPI {
+  id: number;
+  name: string;
+  category: string;
+  affiliateUrl: string;
+}
+
+function buildPartnerLookup(partners: PartnerAPI[]): Map<string, number> {
+  const lookup = new Map<string, number>();
+  for (const p of partners) {
+    lookup.set(p.name.toLowerCase(), p.id);
+  }
+  return lookup;
+}
+
+function getAffiliateHref(item: FundingOptionAPI, partnerLookup: Map<string, number>): string {
+  const partnerId = partnerLookup.get(item.name.toLowerCase());
+  if (partnerId) {
+    return `/api/partners/${partnerId}/redirect?ref=funding`;
+  }
+  return item.url;
+}
+
 export default function Funding() {
   const { data, isLoading, error } = useQuery<{ data: FundingOptionAPI[] }>({
     queryKey: ["/api/funding"],
@@ -35,7 +58,17 @@ export default function Funding() {
     },
   });
 
+  const { data: partnerData } = useQuery<{ data: PartnerAPI[] }>({
+    queryKey: ["/api/partners"],
+    queryFn: async () => {
+      const res = await fetch("/api/partners");
+      if (!res.ok) throw new Error("Failed to load partners");
+      return res.json();
+    },
+  });
+
   const options = data?.data || [];
+  const partnerLookup = buildPartnerLookup(partnerData?.data || []);
 
   return (
     <Layout>
@@ -48,8 +81,7 @@ export default function Funding() {
             Fund your new venture
           </h1>
           <p className="text-slate-300 text-lg max-w-2xl mx-auto mb-8">
-            Trusted banking partners, business credit, and funding resources designed for new businesses. 
-            All links go directly to the provider - no middleman fees.
+            Trusted banking partners, business credit, and funding resources designed for new businesses.
           </p>
         </div>
       </div>
@@ -72,6 +104,7 @@ export default function Funding() {
           <div className="grid md:grid-cols-3 gap-8">
             {options.map((item, i) => {
               const Icon = ICON_MAP[item.iconType] || DollarSign;
+              const href = getAffiliateHref(item, partnerLookup);
               return (
                 <Card key={item.id} className="shadow-lg border-t-4 border-t-brand-500" data-testid={`card-funding-${i}`}>
                   <CardHeader>
@@ -91,7 +124,7 @@ export default function Funding() {
                       ))}
                     </ul>
                     <a 
-                      href={item.url} 
+                      href={href} 
                       target="_blank" 
                       rel="noopener noreferrer"
                       data-testid={`link-funding-${i}`}
