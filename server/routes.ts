@@ -724,7 +724,7 @@ export async function registerRoutes(
 
 NAMING RULES:
 1. Names MUST be low-risk and generic — avoid anything suggesting regulated or high-risk industries (gambling, crypto, cannabis, firearms, adult content, etc.)
-2. Names should use safe, professional suffixes like: Management, Consulting, Logistics, Enterprises, Solutions, Group, Partners, Holdings, Services, Capital, Ventures, Associates
+2. Names MUST end with one of these exact suffixes: Management, Consulting, Logistics, Enterprises, Solutions, Group, Partners, Holdings, LLC
 3. Names should sound professional and trustworthy for banking, payment processing, and merchant account approval
 4. Names should be easy to spell, pronounce, and remember
 5. Do NOT use names that are too similar to famous brands or trademarked terms
@@ -769,13 +769,21 @@ Return ONLY the JSON array, no markdown, no extra text.`;
       const raw = completion.choices[0]?.message?.content?.trim() || "[]";
       const cleaned = raw.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
 
+      let jsonData: unknown;
+      try {
+        jsonData = JSON.parse(cleaned);
+      } catch {
+        console.error("AI returned non-JSON output:", cleaned.slice(0, 200));
+        return res.status(502).json({ error: "AI returned an unexpected format. Please try again." });
+      }
+
       const nameSchema = z.array(z.object({
         name: z.string().min(1),
         risk: z.enum(["low", "medium"]),
         explanation: z.string().min(1),
       })).min(5);
 
-      const parsed2 = nameSchema.safeParse(JSON.parse(cleaned));
+      const parsed2 = nameSchema.safeParse(jsonData);
       if (!parsed2.success) {
         console.error("AI output validation failed:", parsed2.error);
         return res.status(502).json({ error: "AI returned invalid name suggestions. Please try again." });
