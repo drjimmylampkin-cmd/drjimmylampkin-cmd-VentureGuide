@@ -49,9 +49,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </nav>
 
             <div className="hidden md:flex items-center gap-3">
-              <Button variant="ghost" className="text-slate-600 hover:text-brand-600 hover:bg-transparent px-4">
-                Log in
-              </Button>
+              <Link href="/login">
+                <Button variant="ghost" className="text-slate-600 hover:text-brand-600 hover:bg-transparent px-4">
+                  Log in
+                </Button>
+              </Link>
               <Button className="bg-slate-900 hover:bg-slate-800 text-white shadow-lg shadow-slate-900/20 rounded-xl px-5 transition-all hover:scale-105">
                 Get Started
               </Button>

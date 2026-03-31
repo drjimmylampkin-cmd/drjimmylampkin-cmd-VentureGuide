@@ -28,8 +28,12 @@ function verifyAuthToken(token: string): string | null {
   const parts = token.split(".");
   if (parts.length !== 2) return null;
   const [payload, sig] = parts;
-  const expected = crypto.createHmac("sha256", AUTH_SECRET).update(payload).digest("base64url");
-  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  const expectedBuf = Buffer.from(
+    crypto.createHmac("sha256", AUTH_SECRET).update(payload).digest("base64url")
+  );
+  const sigBuf = Buffer.from(sig);
+  if (sigBuf.length !== expectedBuf.length) return null;
+  if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) return null;
   try {
     const data = JSON.parse(Buffer.from(payload, "base64url").toString());
     if (Date.now() - data.ts > 7 * 24 * 60 * 60 * 1000) return null;
