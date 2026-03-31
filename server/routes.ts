@@ -453,9 +453,19 @@ export async function registerRoutes(
 
   app.post("/api/agents/funding/refresh", async (req: Request, res: Response) => {
     try {
-      const userRole = req.headers['x-user-role'] as string;
+      const userId = req.headers['x-user-id'] as string;
 
-      if (!userRole || !hasPermission(userRole as any, 'canManageContent')) {
+      if (!userId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const user = await getUserById(userId);
+      if (!user) {
+        return res.status(401).json({ error: "Invalid user" });
+      }
+
+      const role = user.role as "admin" | "developer" | "user";
+      if (!hasPermission(role, 'canManageContent')) {
         return res.status(403).json({ error: "Insufficient permissions. Admin or developer role required." });
       }
 

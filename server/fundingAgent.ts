@@ -1,7 +1,7 @@
 import OpenAI from "openai";
 import { db } from "./db";
 import { fundingOptions } from "@shared/schema";
-import { sql } from "drizzle-orm";
+import { sql, eq } from "drizzle-orm";
 import { z } from "zod";
 
 const openai = new OpenAI({
@@ -95,25 +95,46 @@ export async function runFundingAgent(): Promise<{ added: number; errors: string
     }
   }
 
-  if (validOptions.length < 5) {
-    throw new Error(`Only ${validOptions.length} valid funding options produced — minimum 5 required`);
+  if (validOptions.length < 12) {
+    throw new Error(`Only ${validOptions.length} valid funding options produced — minimum 12 required`);
   }
 
   await db.transaction(async (tx) => {
-    await tx.delete(fundingOptions);
+    await tx.update(fundingOptions).set({ active: "false" });
 
     for (const option of validOptions) {
-      await tx.insert(fundingOptions).values({
-        name: option.name,
-        category: option.category,
-        iconType: option.iconType,
-        description: option.description,
-        features: option.features,
-        ctaText: option.ctaText,
-        url: option.url,
-        sourceAuthority: option.sourceAuthority,
-        active: "true",
-      });
+      const existing = await tx.select({ id: fundingOptions.id })
+        .from(fundingOptions)
+        .where(eq(fundingOptions.name, option.name))
+        .limit(1);
+
+      if (existing.length > 0) {
+        await tx.update(fundingOptions)
+          .set({
+            category: option.category,
+            iconType: option.iconType,
+            description: option.description,
+            features: option.features,
+            ctaText: option.ctaText,
+            url: option.url,
+            sourceAuthority: option.sourceAuthority,
+            active: "true",
+            updatedAt: sql`CURRENT_TIMESTAMP`,
+          })
+          .where(eq(fundingOptions.name, option.name));
+      } else {
+        await tx.insert(fundingOptions).values({
+          name: option.name,
+          category: option.category,
+          iconType: option.iconType,
+          description: option.description,
+          features: option.features,
+          ctaText: option.ctaText,
+          url: option.url,
+          sourceAuthority: option.sourceAuthority,
+          active: "true",
+        });
+      }
     }
   });
 
