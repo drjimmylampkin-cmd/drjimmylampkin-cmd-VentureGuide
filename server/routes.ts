@@ -789,7 +789,20 @@ Return ONLY the JSON array, no markdown, no extra text.`;
         return res.status(502).json({ error: "AI returned invalid name suggestions. Please try again." });
       }
 
-      const names = parsed2.data.slice(0, 10);
+      const ALLOWED_SUFFIXES = ["Management", "Consulting", "Logistics", "Enterprises", "Solutions", "Group", "Partners", "Holdings", "LLC"];
+      const HIGH_RISK_TERMS = ["cannabis", "crypto", "gambling", "firearms", "adult", "cbd", "thc", "bitcoin", "casino", "dispensary"];
+
+      const filtered = parsed2.data.filter((s) => {
+        const lower = s.name.toLowerCase();
+        if (HIGH_RISK_TERMS.some((t) => lower.includes(t))) return false;
+        return ALLOWED_SUFFIXES.some((suf) => s.name.endsWith(` ${suf}`));
+      });
+
+      if (filtered.length < 5) {
+        return res.status(502).json({ error: "AI returned too few valid name suggestions. Please try again." });
+      }
+
+      const names = filtered.slice(0, 10);
 
       res.json({ data: names });
     } catch (error) {
