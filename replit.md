@@ -30,11 +30,40 @@ Preferred communication style: Simple, everyday language.
 - **Validation**: Zod schemas derived from Drizzle schemas
 
 ### Project Structure
-- `client/`: React frontend
-- `server/`: Express backend
-- `shared/`: Shared code (schema, types)
-- `mobile/`: React Native mobile application (Expo SDK 51), sharing business logic with the web app
-- `migrations/`: Drizzle database migrations
+```
+├── client/           # React frontend application
+│   ├── src/
+│   │   ├── components/   # UI components (shadcn + custom)
+│   │   ├── pages/        # Route page components
+│   │   ├── hooks/        # Custom React hooks
+│   │   └── lib/          # Utilities and data
+├── server/           # Express backend
+│   ├── index.ts      # Server entry point
+│   ├── routes.ts     # Main route registry (imports and registers all route modules)
+│   ├── routes/       # Route modules organized by domain
+│   │   ├── auth.ts         # Auth routes (login, me, users, pro-status)
+│   │   ├── conversations.ts # Chat/conversation routes (CRUD, messages, handoff)
+│   │   ├── stripe.ts       # Stripe/billing routes (config, products, checkout, portal, subscription)
+│   │   ├── funding.ts      # Funding routes (list, agent refresh)
+│   │   ├── resources.ts    # Resource routes (list, agent refresh)
+│   │   ├── compliance.ts   # Compliance routes (states list, state detail, agent refresh)
+│   │   ├── documents.ts    # Document routes (types, generate)
+│   │   ├── tools.ts        # Tool routes (name generator)
+│   │   └── partners.ts     # Partner routes (list, redirect with click tracking)
+│   ├── storage.ts    # Data access layer
+│   └── vite.ts       # Vite dev server integration
+├── shared/           # Shared code (schema, types)
+│   └── schema.ts     # Database schema and types
+├── mobile/           # React Native mobile application (Expo SDK 51)
+│   ├── App.tsx       # Entry point with splash screen
+│   ├── src/
+│   │   ├── shared/       # Code shared with web (data, types, API)
+│   │   ├── platform/     # Platform-specific (storage, notifications)
+│   │   ├── screens/      # Mobile screen components
+│   │   └── navigation/   # React Navigation setup
+│   └── docs/         # Testing and store optimization guides
+└── migrations/       # Drizzle database migrations
+```
 
 ### Key Design Patterns
 - **Storage Interface**: Abstracted data access via `IStorage` interface.

@@ -1,0 +1,55 @@
+import type { Express, Request, Response } from "express";
+import { db } from "../db";
+import { fundingOptions } from "@shared/schema";
+import { eq } from "drizzle-orm";
+import { runFundingAgent, seedFundingOptions } from "../fundingAgent";
+import { getUserById } from "../auth";
+import { hasPermission } from "../roleConfig";
+
+export function registerFundingRoutes(app: Express): void {
+  seedFundingOptions().catch(err => console.error("Error seeding funding options:", err));
+
+  app.get("/api/funding", async (_req: Request, res: Response) => {
+    try {
+      const options = await db.select().from(fundingOptions)
+        .where(eq(fundingOptions.active, "true"))
+        .orderBy(fundingOptions.category, fundingOptions.name);
+      res.json({ data: options });
+    } catch (error) {
+      console.error("Error fetching funding options:", error);
+      res.status(500).json({ error: "Failed to fetch funding options" });
+    }
+  });
+
+  app.post("/api/agents/funding/refresh", async (req: Request, res: Response) => {
+    try {
+      const userId = req.session?.userId || null;
+
+      if (!userId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const user = await getUserById(userId.toString());
+      if (!user) {
+        return res.status(401).json({ error: "Invalid user" });
+      }
+
+      const role = user.role as "admin" | "developer" | "user";
+      if (!hasPermission(role, 'canManageContent')) {
+        return res.status(403).json({ error: "Insufficient permissions. Admin or developer role required." });
+      }
+
+      const result = await runFundingAgent();
+
+      res.json({
+        success: true,
+        message: `Funding options refreshed. ${result.added} options added.`,
+        added: result.added,
+        errors: result.errors,
+      });
+    } catch (error) {
+      console.error("Error running funding agent:", error);
+      res.status(500).json({ error: "Failed to refresh funding options" });
+    }
+  });
+}
