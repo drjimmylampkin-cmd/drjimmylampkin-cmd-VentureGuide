@@ -10,6 +10,7 @@ import Resources from "@/pages/resources";
 import Funding from "@/pages/funding";
 import Pricing from "@/pages/pricing";
 import Compliance from "@/pages/compliance";
+import Documents from "@/pages/documents";
 import Privacy from "@/pages/privacy";
 import Terms from "@/pages/terms";
 import { useState, useEffect } from "react";
@@ -101,6 +102,7 @@ function Router() {
       <Route path="/resources" component={Resources} />
       <Route path="/funding" component={Funding} />
       <Route path="/compliance" component={Compliance} />
+      <Route path="/documents" component={Documents} />
       <Route path="/pricing" component={Pricing} />
       <Route path="/privacy" component={Privacy} />
       <Route path="/terms" component={Terms} />

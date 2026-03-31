@@ -22,6 +22,19 @@ Each step validates inputs before allowing progression to the next step.
 
 ## Recent Changes (March 2026)
 
+- Added Operating Agreement & Document Generator:
+  - `document_templates` database table stores document type definitions with input field schemas
+  - AI document generation service (`server/documentGenerator.ts`) uses OpenAI gpt-4.1 to generate complete business documents
+  - 4 document types: LLC Operating Agreement (free), Corporate Bylaws (Pro), Independent Contractor Agreement (Pro), NDA (Pro)
+  - Dynamic input forms generated from template field schemas (text, textarea, select, number)
+  - Zod validation for required fields before generation
+  - Pro subscription gating via Stripe for premium document types
+  - Legal disclaimer automatically appended to every generated document
+  - Document preview panel and plain text download
+  - `GET /api/documents/types` and `POST /api/documents/generate` endpoints
+  - Navigation links added to desktop nav, mobile nav, and footer
+  - Key files: `server/documentGenerator.ts`, `shared/schema.ts`, `client/src/pages/documents.tsx`
+
 - Added Compliance Calendar & State Fee Calculator:
   - `state_compliance` database table stores fee/deadline data for all 50 US states
   - AI agent service (`server/complianceAgent.ts`) uses OpenAI to research and refresh state compliance data

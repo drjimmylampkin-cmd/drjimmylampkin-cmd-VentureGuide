@@ -115,6 +115,38 @@ export const insertStateComplianceSchema = createInsertSchema(stateCompliance).o
 export type StateCompliance = typeof stateCompliance.$inferSelect;
 export type InsertStateCompliance = z.infer<typeof insertStateComplianceSchema>;
 
+export const documentTemplates = pgTable("document_templates", {
+  id: serial("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  description: text("description").notNull(),
+  category: text("category").notNull(),
+  proOnly: text("pro_only").notNull().default("false"),
+  inputFields: jsonb("input_fields").notNull().$type<DocumentInputField[]>(),
+  promptTemplate: text("prompt_template").notNull(),
+  active: text("active").notNull().default("true"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export interface DocumentInputField {
+  name: string;
+  label: string;
+  type: "text" | "textarea" | "select" | "number";
+  placeholder?: string;
+  required: boolean;
+  options?: string[];
+}
+
+export const insertDocumentTemplateSchema = createInsertSchema(documentTemplates).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type DocumentTemplate = typeof documentTemplates.$inferSelect;
+export type InsertDocumentTemplate = z.infer<typeof insertDocumentTemplateSchema>;
+
 export const insertConversationSchema = createInsertSchema(conversations).omit({
   id: true,
   createdAt: true,

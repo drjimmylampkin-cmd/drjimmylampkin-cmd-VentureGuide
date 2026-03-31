@@ -31,6 +31,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 { name: "Resources", href: "/resources" },
                 { name: "Funding", href: "/funding" },
                 { name: "Compliance", href: "/compliance" },
+                { name: "Documents", href: "/documents" },
                 { name: "Pricing", href: "/pricing" },
               ].map((item) => (
                 <Link 
@@ -69,6 +70,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   <Link href="/resources" className="text-lg font-medium">Resources</Link>
                   <Link href="/funding" className="text-lg font-medium">Funding</Link>
                   <Link href="/compliance" className="text-lg font-medium">Compliance</Link>
+                  <Link href="/documents" className="text-lg font-medium">Documents</Link>
                   <Link href="/pricing" className="text-lg font-medium">Pricing</Link>
                   <div className="h-px bg-slate-100 my-2" />
                   <Button className="w-full bg-slate-900 text-white">Get Started</Button>
@@ -107,6 +109,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <li><Link href="/#compare" className="hover:text-brand-600 transition-colors">Compare Services</Link></li>
                 <li><Link href="/funding" className="hover:text-brand-600 transition-colors">Banking & Funding</Link></li>
                 <li><Link href="/compliance" className="hover:text-brand-600 transition-colors">Compliance & Fees</Link></li>
+                <li><Link href="/documents" className="hover:text-brand-600 transition-colors">Document Generator</Link></li>
               </ul>
             </div>
 

@@ -4,11 +4,12 @@ import rateLimit from "express-rate-limit";
 import OpenAI from "openai";
 import { z } from "zod";
 import { db } from "./db";
-import { conversations, messages, users, fundingOptions, resources, stateCompliance } from "@shared/schema";
+import { conversations, messages, users, fundingOptions, resources, stateCompliance, documentTemplates } from "@shared/schema";
 import { eq, and, desc } from "drizzle-orm";
 import { runFundingAgent, seedFundingOptions } from "./fundingAgent";
 import { runResourceAgent, seedResources } from "./resourceAgent";
 import { runComplianceAgent, seedStateCompliance } from "./complianceAgent";
+import { generateDocument, seedDocumentTemplates } from "./documentGenerator";
 import { stripeService } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
 import { authenticateUser, getUserById } from "./auth";
@@ -442,6 +443,7 @@ export async function registerRoutes(
   seedFundingOptions().catch(err => console.error("Error seeding funding options:", err));
   seedResources().catch(err => console.error("Error seeding resources:", err));
   seedStateCompliance().catch(err => console.error("Error seeding state compliance:", err));
+  seedDocumentTemplates().catch(err => console.error("Error seeding document templates:", err));
 
   app.get("/api/funding", async (_req: Request, res: Response) => {
     try {
@@ -590,6 +592,87 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error running compliance agent:", error);
       res.status(500).json({ error: "Failed to refresh state compliance data" });
+    }
+  });
+
+  app.get("/api/documents/types", async (_req: Request, res: Response) => {
+    try {
+      const templates = await db.select({
+        id: documentTemplates.id,
+        slug: documentTemplates.slug,
+        name: documentTemplates.name,
+        description: documentTemplates.description,
+        category: documentTemplates.category,
+        proOnly: documentTemplates.proOnly,
+        inputFields: documentTemplates.inputFields,
+      }).from(documentTemplates)
+        .where(eq(documentTemplates.active, "true"));
+      res.json({ data: templates });
+    } catch (error) {
+      console.error("Error fetching document types:", error);
+      res.status(500).json({ error: "Failed to fetch document types" });
+    }
+  });
+
+  const generateDocSchema = z.object({
+    templateSlug: z.string().min(1, "Template slug is required"),
+    inputs: z.record(z.string()),
+  });
+
+  app.post("/api/documents/generate", async (req: Request, res: Response) => {
+    try {
+      const parsed = generateDocSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request", details: parsed.error.issues });
+      }
+
+      const { templateSlug, inputs } = parsed.data;
+
+      const [template] = await db.select().from(documentTemplates)
+        .where(and(eq(documentTemplates.slug, templateSlug), eq(documentTemplates.active, "true")))
+        .limit(1);
+
+      if (!template) {
+        return res.status(404).json({ error: "Document template not found" });
+      }
+
+      if (template.proOnly === "true") {
+        let hasProAccess = false;
+        const userId = req.headers['x-user-id'] as string;
+
+        if (userId) {
+          const user = await getUserById(userId);
+          if (user) {
+            try {
+              const customer = await stripeService.getCustomerByEmail(user.email);
+              if (customer) {
+                const subscription = await stripeService.getActiveSubscriptionByCustomer(customer.id as string);
+                if (subscription) {
+                  hasProAccess = true;
+                }
+              }
+            } catch {
+              // Subscription check failed
+            }
+          }
+        }
+
+        if (!hasProAccess) {
+          return res.status(403).json({
+            error: "Pro subscription required",
+            message: "This document type is available to Pro subscribers only. Upgrade to access all document templates.",
+            proRequired: true,
+          });
+        }
+      }
+
+      const result = await generateDocument({ templateSlug, inputs });
+      res.json({ data: result });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Failed to generate document";
+      const isValidation = message.startsWith("Missing required field:");
+      console.error("Error generating document:", error);
+      res.status(isValidation ? 400 : 500).json({ error: message });
     }
   });
 

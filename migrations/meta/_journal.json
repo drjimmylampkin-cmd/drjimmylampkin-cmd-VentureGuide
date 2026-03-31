@@ -22,6 +22,13 @@
       "when": 1774936505471,
       "tag": "0002_purple_ender_wiggin",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1774937163161,
+      "tag": "0003_tearful_harpoon",
+      "breakpoints": true
     }
   ]
 }
