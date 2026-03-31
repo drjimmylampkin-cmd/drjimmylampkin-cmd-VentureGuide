@@ -42,7 +42,7 @@ function getCompletedItems(): Set<string> {
 }
 
 function saveCompletedItems(items: Set<string>) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify([...items]));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(items)));
 }
 
 export default function Checklist() {
