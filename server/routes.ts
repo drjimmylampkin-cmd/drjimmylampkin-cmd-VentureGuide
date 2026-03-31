@@ -773,7 +773,7 @@ Return ONLY the JSON array, no markdown, no extra text.`;
         name: z.string().min(1),
         risk: z.enum(["low", "medium"]),
         explanation: z.string().min(1),
-      })).min(1);
+      })).min(5);
 
       const parsed2 = nameSchema.safeParse(JSON.parse(cleaned));
       if (!parsed2.success) {

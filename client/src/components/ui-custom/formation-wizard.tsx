@@ -110,6 +110,7 @@ export function FormationWizard() {
   const [directoryListed, setDirectoryListed] = useState(false);
   const [bankSelected, setBankSelected] = useState("");
   const [nameGenIndustry, setNameGenIndustry] = useState("");
+  const [nameGenKeywords, setNameGenKeywords] = useState("");
   const [nameGenLoading, setNameGenLoading] = useState(false);
   const [nameGenResults, setNameGenResults] = useState<NameSuggestion[]>([]);
   const [nameGenError, setNameGenError] = useState<string | null>(null);
@@ -135,7 +136,7 @@ export function FormationWizard() {
       const res = await fetch("/api/tools/name-generator", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ industry: nameGenIndustry }),
+        body: JSON.stringify({ industry: nameGenIndustry, keywords: nameGenKeywords || undefined }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -353,6 +354,12 @@ export function FormationWizard() {
                           {nameGenLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
                         </Button>
                       </div>
+                      <Input
+                        placeholder="Optional keywords (e.g. summit, peak, river)"
+                        value={nameGenKeywords}
+                        onChange={(e) => setNameGenKeywords(e.target.value)}
+                        className="bg-white"
+                      />
 
                       {nameGenLoading && (
                         <div className="flex items-center justify-center py-6">
