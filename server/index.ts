@@ -1,10 +1,13 @@
 import express, { type Request, Response, NextFunction } from "express";
+import session from "express-session";
+import connectPgSimple from "connect-pg-simple";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import { runMigrations } from 'stripe-replit-sync';
 import { getStripeSync } from './stripeClient';
 import { WebhookHandlers } from './webhookHandlers';
+import crypto from "crypto";
 
 const app = express();
 const httpServer = createServer(app);
@@ -12,6 +15,13 @@ const httpServer = createServer(app);
 declare module "http" {
   interface IncomingMessage {
     rawBody: unknown;
+  }
+}
+
+declare module "express-session" {
+  interface SessionData {
+    userId: string;
+    userRole: string;
   }
 }
 
@@ -85,6 +95,35 @@ app.post(
       res.status(400).json({ error: 'Webhook processing error' });
     }
   }
+);
+
+const SESSION_SECRET = process.env.SESSION_SECRET || (
+  process.env.NODE_ENV === "production"
+    ? (() => { throw new Error("SESSION_SECRET environment variable is required in production"); })()
+    : crypto.randomBytes(32).toString("hex")
+);
+
+app.set("trust proxy", 1);
+
+const PgStore = connectPgSimple(session);
+app.use(
+  session({
+    store: new PgStore({
+      conString: process.env.DATABASE_URL,
+      createTableIfMissing: true,
+    }),
+    secret: SESSION_SECRET,
+    proxy: true,
+    resave: false,
+    saveUninitialized: false,
+    name: "vg.sid",
+    cookie: {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    },
+  })
 );
 
 app.use((req: Request, res: Response, next: NextFunction) => {

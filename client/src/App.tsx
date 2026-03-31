@@ -12,6 +12,7 @@ import Pricing from "@/pages/pricing";
 import Compliance from "@/pages/compliance";
 import Documents from "@/pages/documents";
 import Login from "@/pages/login";
+import Register from "@/pages/register";
 import NameGenerator from "@/pages/name-generator";
 import Checklist from "@/pages/checklist";
 import Partners from "@/pages/partners";
@@ -21,6 +22,7 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { NetworkStatus } from "@/components/ui-custom/network-status";
 import { ChatWidget } from "@/components/ui-custom/chat-widget";
+import { AuthProvider } from "@/lib/auth";
 import faviconLogo from "/favicon.png";
 
 function SplashScreen({ onComplete }: { onComplete: () => void }) {
@@ -111,6 +113,7 @@ function Router() {
       <Route path="/checklist" component={Checklist} />
       <Route path="/partners" component={Partners} />
       <Route path="/login" component={Login} />
+      <Route path="/register" component={Register} />
       <Route path="/pricing" component={Pricing} />
       <Route path="/privacy" component={Privacy} />
       <Route path="/terms" component={Terms} />
@@ -145,21 +148,23 @@ function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <NetworkStatus />
-        <AnimatePresence onExitComplete={handleSplashExitComplete}>
-          {showSplash && (
-            <SplashScreen onComplete={handleSplashComplete} />
+      <AuthProvider>
+        <TooltipProvider>
+          <NetworkStatus />
+          <AnimatePresence onExitComplete={handleSplashExitComplete}>
+            {showSplash && (
+              <SplashScreen onComplete={handleSplashComplete} />
+            )}
+          </AnimatePresence>
+          {contentReady && (
+            <>
+              <Toaster />
+              <Router />
+              <ChatWidget />
+            </>
           )}
-        </AnimatePresence>
-        {contentReady && (
-          <>
-            <Toaster />
-            <Router />
-            <ChatWidget />
-          </>
-        )}
-      </TooltipProvider>
+        </TooltipProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }

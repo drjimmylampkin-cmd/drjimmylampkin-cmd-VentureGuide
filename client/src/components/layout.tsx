@@ -1,15 +1,22 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
-import { Rocket, Menu } from "lucide-react";
+import { Rocket, Menu, LogOut, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { useAuth } from "@/lib/auth";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
+  const { user, logout, loading } = useAuth();
+  const [, setLocation] = useLocation();
+
+  const handleLogout = async () => {
+    await logout();
+    setLocation("/");
+  };
 
   return (
     <div className="min-h-screen flex flex-col font-sans bg-slate-50/50">
-      {/* Floating Navbar */}
       <div className="fixed top-0 left-0 right-0 z-50 flex justify-center pt-4 px-4">
         <header className="w-full max-w-5xl glass rounded-2xl border border-white/50 shadow-sm/5 transition-all duration-300">
           <div className="px-6 h-16 flex items-center justify-between">
@@ -22,7 +29,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </span>
             </Link>
 
-            {/* Desktop Nav */}
             <nav className="hidden md:flex items-center gap-1">
               {[
                 { name: "Start a Business", href: "/guide" },
@@ -47,17 +53,38 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </nav>
 
             <div className="hidden md:flex items-center gap-3">
-              <Link href="/login">
-                <Button variant="ghost" className="text-slate-600 hover:text-brand-600 hover:bg-transparent px-4">
-                  Log in
-                </Button>
-              </Link>
-              <Button className="bg-slate-900 hover:bg-slate-800 text-white shadow-lg shadow-slate-900/20 rounded-xl px-5 transition-all hover:scale-105">
-                Get Started
-              </Button>
+              {!loading && user ? (
+                <>
+                  <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-100 rounded-xl">
+                    <User className="h-4 w-4 text-slate-500" />
+                    <span className="text-sm font-medium text-slate-700">{user.username}</span>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleLogout}
+                    className="text-slate-600 hover:text-red-600 hover:bg-transparent px-3"
+                  >
+                    <LogOut className="h-4 w-4 mr-1" />
+                    Log out
+                  </Button>
+                </>
+              ) : !loading ? (
+                <>
+                  <Link href="/login">
+                    <Button variant="ghost" className="text-slate-600 hover:text-brand-600 hover:bg-transparent px-4">
+                      Log in
+                    </Button>
+                  </Link>
+                  <Link href="/register">
+                    <Button className="bg-slate-900 hover:bg-slate-800 text-white shadow-lg shadow-slate-900/20 rounded-xl px-5 transition-all hover:scale-105">
+                      Get Started
+                    </Button>
+                  </Link>
+                </>
+              ) : null}
             </div>
 
-            {/* Mobile Nav */}
             <Sheet>
               <SheetTrigger asChild>
                 <Button variant="ghost" size="icon" className="md:hidden">
@@ -73,7 +100,27 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   <Link href="/documents" className="text-lg font-medium">Documents</Link>
                   <Link href="/pricing" className="text-lg font-medium">Pricing</Link>
                   <div className="h-px bg-slate-100 my-2" />
-                  <Button className="w-full bg-slate-900 text-white">Get Started</Button>
+                  {!loading && user ? (
+                    <>
+                      <div className="flex items-center gap-2 text-sm text-slate-600">
+                        <User className="h-4 w-4" />
+                        <span className="font-medium">{user.username}</span>
+                      </div>
+                      <Button variant="outline" className="w-full" onClick={handleLogout}>
+                        <LogOut className="h-4 w-4 mr-2" />
+                        Log out
+                      </Button>
+                    </>
+                  ) : !loading ? (
+                    <>
+                      <Link href="/login">
+                        <Button variant="outline" className="w-full">Log in</Button>
+                      </Link>
+                      <Link href="/register">
+                        <Button className="w-full bg-slate-900 text-white">Get Started</Button>
+                      </Link>
+                    </>
+                  ) : null}
                 </div>
               </SheetContent>
             </Sheet>
@@ -134,7 +181,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           <div className="mt-16 pt-8 border-t border-slate-100 flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-slate-400">
-            <div>© 2025 VentureGuide. Free business formation guidance.</div>
+            <div>&copy; 2025 VentureGuide. Free business formation guidance.</div>
             <div className="flex gap-4">
               <Link href="/privacy" className="hover:text-brand-600 transition-colors">Privacy</Link>
               <Link href="/terms" className="hover:text-brand-600 transition-colors">Terms</Link>

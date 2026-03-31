@@ -1,6 +1,5 @@
 import type { Express, Request, Response } from "express";
 import { createServer, type Server } from "http";
-import crypto from "crypto";
 import rateLimit from "express-rate-limit";
 import OpenAI from "openai";
 import { z } from "zod";
@@ -13,35 +12,14 @@ import { runComplianceAgent, seedStateCompliance } from "./complianceAgent";
 import { generateDocument, seedDocumentTemplates } from "./documentGenerator";
 import { stripeService } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
-import { authenticateUser, getUserById } from "./auth";
+import { authenticateUser, getUserById, createUser, getUserByEmail } from "./auth";
 import { hasPermission } from "./roleConfig";
+import { users as usersTable } from "@shared/schema";
 
-const AUTH_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex");
-
-function signAuthToken(userId: string): string {
-  const payload = Buffer.from(JSON.stringify({ uid: userId, ts: Date.now() })).toString("base64url");
-  const sig = crypto.createHmac("sha256", AUTH_SECRET).update(payload).digest("base64url");
-  return `${payload}.${sig}`;
+function getSessionUserId(req: Request): string | null {
+  return req.session?.userId || null;
 }
 
-function verifyAuthToken(token: string): string | null {
-  const parts = token.split(".");
-  if (parts.length !== 2) return null;
-  const [payload, sig] = parts;
-  const expectedBuf = Buffer.from(
-    crypto.createHmac("sha256", AUTH_SECRET).update(payload).digest("base64url")
-  );
-  const sigBuf = Buffer.from(sig);
-  if (sigBuf.length !== expectedBuf.length) return null;
-  if (!crypto.timingSafeEqual(sigBuf, expectedBuf)) return null;
-  try {
-    const data = JSON.parse(Buffer.from(payload, "base64url").toString());
-    if (Date.now() - data.ts > 7 * 24 * 60 * 60 * 1000) return null;
-    return data.uid;
-  } catch {
-    return null;
-  }
-}
 
 const createConversationSchema = z.object({
   title: z.string().max(200).optional(),
@@ -121,17 +99,30 @@ export async function registerRoutes(
         return res.status(401).json({ error: "Invalid credentials" });
       }
 
-      const authToken = signAuthToken(user.id);
+      req.session.regenerate((regenErr) => {
+        if (regenErr) {
+          console.error("Session regeneration error:", regenErr);
+          return res.status(500).json({ error: "Authentication failed" });
+        }
 
-      res.json({ 
-        success: true, 
-        user: {
-          id: user.id,
-          username: user.username,
-          email: user.email,
-          role: user.role,
-        },
-        authToken,
+        req.session.userId = user.id;
+        req.session.userRole = user.role;
+
+        req.session.save((err) => {
+          if (err) {
+            console.error("Session save error:", err);
+            return res.status(500).json({ error: "Authentication failed" });
+          }
+          res.json({ 
+            success: true, 
+            user: {
+              id: user.id,
+              username: user.username,
+              email: user.email,
+              role: user.role,
+            },
+          });
+        });
       });
     } catch (error) {
       console.error("Login error:", error);
@@ -139,9 +130,101 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/auth/register", async (req: Request, res: Response) => {
+    try {
+      const { username, email, password } = req.body;
+
+      if (!username || !email || !password) {
+        return res.status(400).json({ error: "Username, email, and password are required" });
+      }
+
+      const normalizedUsername = username.toLowerCase();
+      const normalizedEmail = email.toLowerCase();
+
+      if (normalizedUsername.length < 3 || normalizedUsername.length > 50) {
+        return res.status(400).json({ error: "Username must be between 3 and 50 characters" });
+      }
+
+      if (!/^[a-zA-Z0-9_]+$/.test(normalizedUsername)) {
+        return res.status(400).json({ error: "Username can only contain letters, numbers, and underscores" });
+      }
+
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(normalizedEmail)) {
+        return res.status(400).json({ error: "Please enter a valid email address" });
+      }
+
+      if (password.length < 8) {
+        return res.status(400).json({ error: "Password must be at least 8 characters" });
+      }
+
+      if (!/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password)) {
+        return res.status(400).json({ error: "Password must contain at least one uppercase letter, one lowercase letter, and one number" });
+      }
+
+      const existingEmail = await getUserByEmail(normalizedEmail);
+      if (existingEmail) {
+        return res.status(409).json({ error: "An account with this email already exists" });
+      }
+
+      const [existingUsername] = await db.select()
+        .from(usersTable)
+        .where(eq(usersTable.username, normalizedUsername))
+        .limit(1);
+      if (existingUsername) {
+        return res.status(409).json({ error: "This username is already taken" });
+      }
+
+      const user = await createUser(normalizedUsername, normalizedEmail, password);
+
+      req.session.regenerate((regenErr) => {
+        if (regenErr) {
+          console.error("Session regeneration error:", regenErr);
+          return res.status(500).json({ error: "Registration succeeded but session creation failed" });
+        }
+
+        req.session.userId = user.id;
+        req.session.userRole = user.role;
+
+        req.session.save((err) => {
+          if (err) {
+            console.error("Session save error:", err);
+            return res.status(500).json({ error: "Registration succeeded but session creation failed" });
+          }
+          res.status(201).json({
+            success: true,
+            user: {
+              id: user.id,
+              username: user.username,
+              email: user.email,
+              role: user.role,
+            },
+          });
+        });
+      });
+    } catch (error: any) {
+      console.error("Registration error:", error);
+      if (error?.code === "23505") {
+        return res.status(409).json({ error: "Username or email already exists" });
+      }
+      res.status(500).json({ error: "Registration failed" });
+    }
+  });
+
+  app.post("/api/auth/logout", (req: Request, res: Response) => {
+    req.session.destroy((err) => {
+      if (err) {
+        console.error("Logout error:", err);
+        return res.status(500).json({ error: "Logout failed" });
+      }
+      res.clearCookie("vg.sid");
+      res.json({ success: true });
+    });
+  });
+
   app.get("/api/auth/me", async (req: Request, res: Response) => {
     try {
-      const userId = req.headers['x-user-id'] as string;
+      const userId = getSessionUserId(req);
       
       if (!userId) {
         return res.status(401).json({ error: "Not authenticated" });
@@ -150,7 +233,8 @@ export async function registerRoutes(
       const user = await getUserById(userId);
       
       if (!user) {
-        return res.status(404).json({ error: "User not found" });
+        req.session.destroy(() => {});
+        return res.status(401).json({ error: "Not authenticated" });
       }
 
       res.json({ user });
@@ -162,7 +246,7 @@ export async function registerRoutes(
 
   app.get("/api/users", async (req: Request, res: Response) => {
     try {
-      const userRole = req.headers['x-user-role'] as string;
+      const userRole = req.session?.userRole;
       
       if (!userRole || !hasPermission(userRole as any, 'canManageUsers')) {
         return res.status(403).json({ error: "Insufficient permissions" });
@@ -448,9 +532,7 @@ export async function registerRoutes(
 
   app.get("/api/auth/pro-status", async (req: Request, res: Response) => {
     try {
-      const authHeader = req.headers['authorization'] as string;
-      const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
-      const userId = token ? verifyAuthToken(token) : null;
+      const userId = getSessionUserId(req);
 
       if (!userId) {
         return res.json({ isPro: false });
@@ -525,7 +607,7 @@ export async function registerRoutes(
 
   app.post("/api/agents/funding/refresh", async (req: Request, res: Response) => {
     try {
-      const userId = req.headers['x-user-id'] as string;
+      const userId = getSessionUserId(req);
 
       if (!userId) {
         return res.status(401).json({ error: "Authentication required" });
@@ -569,7 +651,7 @@ export async function registerRoutes(
 
   app.post("/api/agents/resources/refresh", async (req: Request, res: Response) => {
     try {
-      const userId = req.headers['x-user-id'] as string;
+      const userId = getSessionUserId(req);
 
       if (!userId) {
         return res.status(401).json({ error: "Authentication required" });
@@ -631,7 +713,7 @@ export async function registerRoutes(
 
   app.post("/api/agents/compliance/refresh", async (req: Request, res: Response) => {
     try {
-      const userId = req.headers['x-user-id'] as string;
+      const userId = getSessionUserId(req);
 
       if (!userId) {
         return res.status(401).json({ error: "Authentication required" });
@@ -704,9 +786,7 @@ export async function registerRoutes(
 
       if (template.proOnly === "true") {
         let hasProAccess = false;
-        const authHeader = req.headers['authorization'] as string;
-        const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
-        const userId = token ? verifyAuthToken(token) : null;
+        const userId = getSessionUserId(req);
 
         if (userId) {
           const user = await getUserById(userId);
@@ -720,7 +800,6 @@ export async function registerRoutes(
                 }
               }
             } catch {
-              // Subscription check failed
             }
           }
         }

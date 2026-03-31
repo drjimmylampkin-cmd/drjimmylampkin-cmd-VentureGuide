@@ -52,10 +52,8 @@ export default function Checklist() {
   const [isPro, setIsPro] = useState(false);
 
   useEffect(() => {
-    const authToken = localStorage.getItem("ventureguide_auth_token");
-    if (!authToken) return;
     fetch("/api/auth/pro-status", {
-      headers: { Authorization: `Bearer ${authToken}` },
+      credentials: "include",
     })
       .then((res) => res.json())
       .then((data) => {

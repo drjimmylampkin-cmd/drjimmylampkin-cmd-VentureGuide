@@ -4,7 +4,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, LogIn, AlertCircle } from "lucide-react";
-import { useLocation } from "wouter";
+import { useLocation, Link } from "wouter";
+import { useAuth } from "@/lib/auth";
 
 export default function Login() {
   const [username, setUsername] = useState("");
@@ -12,39 +13,22 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [, setLocation] = useLocation();
+  const { login } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
 
-    try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
-      });
+    const result = await login(username, password);
 
-      const data = await res.json();
-
-      if (!res.ok) {
-        setError(data.error || "Login failed");
-        return;
-      }
-
-      if (data.authToken) {
-        localStorage.setItem("ventureguide_auth_token", data.authToken);
-      }
-      if (data.user) {
-        localStorage.setItem("ventureguide_user", JSON.stringify(data.user));
-      }
-
+    if (result.success) {
       setLocation("/");
-    } catch {
-      setError("Network error. Please try again.");
-    } finally {
-      setLoading(false);
+    } else {
+      setError(result.error || "Login failed");
     }
+
+    setLoading(false);
   };
 
   return (
@@ -101,6 +85,13 @@ export default function Login() {
                 )}
               </Button>
             </form>
+
+            <p className="text-center text-sm text-slate-500 mt-6">
+              Don't have an account?{" "}
+              <Link href="/register" className="text-brand-600 hover:text-brand-700 font-medium">
+                Create one
+              </Link>
+            </p>
           </CardContent>
         </Card>
       </div>

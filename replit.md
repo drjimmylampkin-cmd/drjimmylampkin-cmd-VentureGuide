@@ -109,12 +109,19 @@ Each step validates inputs before allowing progression to the next step.
 
 ## Changes (January 2026)
 
-- Added user authentication with role-based access control:
-  - Users table with username, email, password (hashed), and role
-  - Pre-assigned roles: admin, developer, user
-  - Role permission system (canManageUsers, canManageContent, etc.)
-  - Login API endpoint (/api/auth/login)
-  - Created initial users: jmlampkinjr (developer), Admin787 (admin), Admin187 (user)
+- Secure session-based authentication (replacing header-based auth):
+  - Server-side sessions using express-session with PostgreSQL session store (connect-pg-simple)
+  - httpOnly secure cookies (cookie name: `vg.sid`, 7-day expiry, sameSite: lax)
+  - All API endpoints use session-based auth instead of spoofable x-user-id/x-user-role headers
+  - Registration endpoint (`POST /api/auth/register`) with validation (unique username/email, password strength)
+  - Login (`POST /api/auth/login`), Logout (`POST /api/auth/logout`), Session check (`GET /api/auth/me`)
+  - React AuthProvider context (`client/src/lib/auth.tsx`) manages auth state across the app
+  - Registration page (`/register`) with username, email, password, confirm password fields
+  - Login page updated with link to registration
+  - Navbar shows username and logout button when authenticated, login/register when not
+  - Session persists across page refreshes via cookie
+  - Pro-only document generation and admin endpoints protected via session
+  - Key files: `server/index.ts`, `server/routes.ts`, `server/auth.ts`, `client/src/lib/auth.tsx`, `client/src/pages/register.tsx`, `client/src/pages/login.tsx`, `client/src/components/layout.tsx`
 
 - Created React Native mobile app (Expo SDK 51):
   - Cross-platform iOS and Android support
@@ -217,7 +224,7 @@ Preferred communication style: Simple, everyday language.
 - **UI Framework**: Radix UI primitives, Framer Motion, Lucide icons
 - **Data Fetching**: TanStack React Query
 - **Forms**: React Hook Form with Zod resolvers
-- **Session Management**: connect-pg-simple for PostgreSQL session storage (available but not currently active)
+- **Session Management**: express-session with connect-pg-simple for PostgreSQL session storage (active, httpOnly cookies)
 
 ### Build & Development
 - **Vite Plugins**: 

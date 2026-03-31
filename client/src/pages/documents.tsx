@@ -99,13 +99,10 @@ export default function Documents() {
     setProError(false);
 
     try {
-      const authToken = localStorage.getItem("ventureguide_auth_token");
-      const headers: Record<string, string> = { "Content-Type": "application/json" };
-      if (authToken) headers["Authorization"] = `Bearer ${authToken}`;
-
       const res = await fetch("/api/documents/generate", {
         method: "POST",
-        headers,
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           templateSlug: selectedTemplate.slug,
           inputs: formValues,
