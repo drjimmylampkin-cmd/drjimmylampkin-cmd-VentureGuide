@@ -58,11 +58,12 @@ function parseNextDueDate(dueDateStr: string | null): string | null {
 function getDeadlines(state: StateComplianceAPI, entityType: string) {
   const deadlines = [];
 
+  const formationFee = entityType === "LLC" ? state.formationFeeLlc : state.formationFeeCorp;
   deadlines.push({
     title: `${entityType} Formation Filing`,
-    fee: entityType === "LLC" ? state.formationFeeLlc : state.formationFeeCorp,
+    feeLabel: formatFee(formationFee),
     dueDate: "One-time at formation",
-    timeUntil: null as string | null,
+    timeUntil: "Complete before operating",
     filingUrl: state.sosUrl,
     icon: FileText,
     type: "formation" as const,
@@ -71,9 +72,9 @@ function getDeadlines(state: StateComplianceAPI, entityType: string) {
   if (state.annualReportFee !== null && state.annualReportFee !== undefined) {
     deadlines.push({
       title: "Annual Report",
-      fee: state.annualReportFee,
+      feeLabel: formatFee(state.annualReportFee),
       dueDate: state.annualReportDueDate || "Varies",
-      timeUntil: parseNextDueDate(state.annualReportDueDate),
+      timeUntil: parseNextDueDate(state.annualReportDueDate) || "Check your state's schedule",
       filingUrl: state.sosUrl,
       icon: Calendar,
       type: "recurring" as const,
@@ -83,9 +84,9 @@ function getDeadlines(state: StateComplianceAPI, entityType: string) {
   if (state.franchiseTaxInfo && state.franchiseTaxInfo !== "None") {
     deadlines.push({
       title: "Franchise / Business Tax",
-      fee: null,
+      feeLabel: "Varies by entity",
       dueDate: state.franchiseTaxInfo,
-      timeUntil: null as string | null,
+      timeUntil: parseNextDueDate(state.franchiseTaxInfo) || "Check with your state",
       filingUrl: state.sosUrl,
       icon: DollarSign,
       type: "tax" as const,
@@ -94,9 +95,11 @@ function getDeadlines(state: StateComplianceAPI, entityType: string) {
 
   deadlines.push({
     title: "Registered Agent Renewal",
-    fee: null,
+    feeLabel: state.registeredAgentCostMin
+      ? `$${state.registeredAgentCostMin}–$${state.registeredAgentCostMax}/yr`
+      : "Varies",
     dueDate: "Annual renewal required",
-    timeUntil: null as string | null,
+    timeUntil: "Renews annually",
     filingUrl: state.sosUrl,
     icon: Shield,
     type: "recurring" as const,
@@ -352,11 +355,9 @@ export default function Compliance() {
                                 </div>
                               </div>
                               <div className="flex items-center gap-3">
-                                {deadline.fee !== null && (
-                                  <Badge variant="outline" className={badgeColors[deadline.type]}>
-                                    {formatFee(deadline.fee)}
-                                  </Badge>
-                                )}
+                                <Badge variant="outline" className={badgeColors[deadline.type]}>
+                                  {deadline.feeLabel}
+                                </Badge>
                                 <Badge variant="outline" className={badgeColors[deadline.type]}>
                                   {deadline.type === "formation" ? "One-time" : "Recurring"}
                                 </Badge>
