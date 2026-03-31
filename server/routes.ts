@@ -4,9 +4,10 @@ import rateLimit from "express-rate-limit";
 import OpenAI from "openai";
 import { z } from "zod";
 import { db } from "./db";
-import { conversations, messages, users, fundingOptions } from "@shared/schema";
+import { conversations, messages, users, fundingOptions, resources } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
 import { runFundingAgent, seedFundingOptions } from "./fundingAgent";
+import { runResourceAgent, seedResources } from "./resourceAgent";
 import { stripeService } from "./stripeService";
 import { getStripePublishableKey } from "./stripeClient";
 import { authenticateUser, getUserById } from "./auth";
@@ -438,6 +439,7 @@ export async function registerRoutes(
   });
 
   seedFundingOptions().catch(err => console.error("Error seeding funding options:", err));
+  seedResources().catch(err => console.error("Error seeding resources:", err));
 
   app.get("/api/funding", async (_req: Request, res: Response) => {
     try {
@@ -480,6 +482,50 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error running funding agent:", error);
       res.status(500).json({ error: "Failed to refresh funding options" });
+    }
+  });
+
+  app.get("/api/resources", async (_req: Request, res: Response) => {
+    try {
+      const allResources = await db.select().from(resources)
+        .where(eq(resources.active, "true"))
+        .orderBy(resources.type, resources.title);
+      res.json({ data: allResources });
+    } catch (error) {
+      console.error("Error fetching resources:", error);
+      res.status(500).json({ error: "Failed to fetch resources" });
+    }
+  });
+
+  app.post("/api/agents/resources/refresh", async (req: Request, res: Response) => {
+    try {
+      const userId = req.headers['x-user-id'] as string;
+
+      if (!userId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const user = await getUserById(userId);
+      if (!user) {
+        return res.status(401).json({ error: "Invalid user" });
+      }
+
+      const role = user.role as "admin" | "developer" | "user";
+      if (!hasPermission(role, 'canManageContent')) {
+        return res.status(403).json({ error: "Insufficient permissions. Admin or developer role required." });
+      }
+
+      const result = await runResourceAgent();
+
+      res.json({
+        success: true,
+        message: `Resources refreshed. ${result.added} resources added.`,
+        added: result.added,
+        errors: result.errors,
+      });
+    } catch (error) {
+      console.error("Error running resource agent:", error);
+      res.status(500).json({ error: "Failed to refresh resources" });
     }
   });
 

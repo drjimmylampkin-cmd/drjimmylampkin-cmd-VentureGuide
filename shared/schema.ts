@@ -64,6 +64,28 @@ export const insertFundingOptionSchema = createInsertSchema(fundingOptions).omit
 export type FundingOption = typeof fundingOptions.$inferSelect;
 export type InsertFundingOption = z.infer<typeof insertFundingOptionSchema>;
 
+export const resources = pgTable("resources", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  type: text("type").notNull(),
+  format: text("format").notNull(),
+  description: text("description").notNull(),
+  url: text("url").notNull(),
+  sourceAuthority: text("source_authority"),
+  active: text("active").notNull().default("true"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const insertResourceSchema = createInsertSchema(resources).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type Resource = typeof resources.$inferSelect;
+export type InsertResource = z.infer<typeof insertResourceSchema>;
+
 export const insertConversationSchema = createInsertSchema(conversations).omit({
   id: true,
   createdAt: true,

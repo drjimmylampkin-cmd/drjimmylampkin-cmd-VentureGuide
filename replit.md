@@ -22,6 +22,17 @@ Each step validates inputs before allowing progression to the next step.
 
 ## Recent Changes (March 2026)
 
+- Added Resource AI Agent:
+  - `resources` database table stores all resource library entries
+  - AI agent service (`server/resourceAgent.ts`) uses OpenAI to research and curate resources
+  - Trusted domain validation (IRS, SBA, USPTO, SCORE, etc.)
+  - Strict Zod validation, duplicate filtering, type diversity checks
+  - `GET /api/resources` endpoint serves resources from database
+  - `POST /api/agents/resources/refresh` endpoint (admin/developer only) triggers AI refresh
+  - Resources page fetches from API with search/filter preserved
+  - 9 seed resources migrated from hardcoded data as baseline
+  - Key files: `server/resourceAgent.ts`, `shared/schema.ts`, `client/src/pages/resources.tsx`
+
 - Added Funding AI Agent:
   - `funding_options` database table stores all funding/banking/capital options
   - AI agent service (`server/fundingAgent.ts`) uses OpenAI to research and generate funding recommendations

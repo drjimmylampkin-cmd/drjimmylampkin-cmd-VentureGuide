@@ -3,87 +3,44 @@ import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { FileText, ExternalLink, Search } from "lucide-react";
+import { FileText, ExternalLink, Search, Loader2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 
-const RESOURCES = [
-  { 
-    title: "IRS Form SS-4 (EIN Application)", 
-    type: "Form", 
-    format: "PDF",
-    url: "https://www.irs.gov/pub/irs-pdf/fss4.pdf",
-    description: "Apply for an Employer Identification Number online"
-  },
-  { 
-    title: "IRS Form W-9", 
-    type: "Form", 
-    format: "PDF",
-    url: "https://www.irs.gov/pub/irs-pdf/fw9.pdf",
-    description: "Request for Taxpayer Identification Number"
-  },
-  { 
-    title: "SBA Business Plan Template", 
-    type: "Template", 
-    format: "PDF",
-    url: "https://www.sba.gov/business-guide/plan-your-business/write-your-business-plan",
-    description: "Free business plan guide from the Small Business Administration"
-  },
-  { 
-    title: "SCORE Operating Agreement Template", 
-    type: "Template", 
-    format: "DOCX",
-    url: "https://www.score.org/resource/operating-agreement-template",
-    description: "Free LLC operating agreement template from SCORE"
-  },
-  { 
-    title: "IRS Small Business Tax Guide", 
-    type: "Guide", 
-    format: "PDF",
-    url: "https://www.irs.gov/pub/irs-pdf/p583.pdf",
-    description: "Publication 583: Starting a Business and Keeping Records"
-  },
-  { 
-    title: "State Business Registration Links", 
-    type: "Guide", 
-    format: "Web",
-    url: "https://www.sba.gov/business-guide/launch-your-business/register-your-business",
-    description: "Find your state's Secretary of State business registration"
-  },
-  { 
-    title: "NAICS Code Lookup Tool", 
-    type: "Tool", 
-    format: "Web",
-    url: "https://www.naics.com/search/",
-    description: "Search and find the right industry code for your business"
-  },
-  { 
-    title: "USPTO Trademark Search", 
-    type: "Tool", 
-    format: "Web",
-    url: "https://www.uspto.gov/trademarks/search",
-    description: "Search registered trademarks before naming your business"
-  },
-  { 
-    title: "IRS Tax Calendar", 
-    type: "Tool", 
-    format: "Web",
-    url: "https://www.irs.gov/businesses/small-businesses-self-employed/tax-calendars",
-    description: "Never miss a tax deadline with the IRS tax calendar"
-  },
-];
+interface ResourceAPI {
+  id: number;
+  title: string;
+  type: string;
+  format: string;
+  description: string;
+  url: string;
+  sourceAuthority: string | null;
+  active: string;
+}
 
 export default function Resources() {
   const [searchQuery, setSearchQuery] = useState("");
 
+  const { data, isLoading, error } = useQuery<{ data: ResourceAPI[] }>({
+    queryKey: ["/api/resources"],
+    queryFn: async () => {
+      const res = await fetch("/api/resources");
+      if (!res.ok) throw new Error("Failed to load resources");
+      return res.json();
+    },
+  });
+
+  const allResources = data?.data || [];
+
   const filteredResources = useMemo(() => {
-    if (!searchQuery.trim()) return RESOURCES;
+    if (!searchQuery.trim()) return allResources;
     const query = searchQuery.toLowerCase();
-    return RESOURCES.filter(
+    return allResources.filter(
       (item) =>
         item.title.toLowerCase().includes(query) ||
         item.type.toLowerCase().includes(query) ||
         item.description.toLowerCase().includes(query)
     );
-  }, [searchQuery]);
+  }, [searchQuery, allResources]);
 
   return (
     <Layout>
@@ -108,14 +65,27 @@ export default function Resources() {
       </div>
 
       <div className="container mx-auto px-4 py-12">
-        {filteredResources.length === 0 ? (
+        {isLoading && (
+          <div className="flex items-center justify-center py-20">
+            <Loader2 className="h-8 w-8 animate-spin text-brand-500" />
+            <span className="ml-3 text-slate-500">Loading resources...</span>
+          </div>
+        )}
+
+        {error && (
+          <div className="text-center py-20">
+            <p className="text-red-500">Failed to load resources. Please try again later.</p>
+          </div>
+        )}
+
+        {!isLoading && !error && filteredResources.length === 0 ? (
           <div className="text-center py-12">
             <p className="text-slate-500 text-lg">No resources found matching "{searchQuery}"</p>
           </div>
-        ) : (
+        ) : !isLoading && !error && (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredResources.map((item, i) => (
-              <Card key={i} className="hover:shadow-md transition-shadow" data-testid={`card-resource-${i}`}>
+              <Card key={item.id} className="hover:shadow-md transition-shadow" data-testid={`card-resource-${i}`}>
                 <CardHeader className="pb-3">
                   <div className="flex justify-between items-start">
                     <div className="p-2 bg-slate-100 rounded-lg">
