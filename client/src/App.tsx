@@ -24,6 +24,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { NetworkStatus } from "@/components/ui-custom/network-status";
 import { ChatWidget } from "@/components/ui-custom/chat-widget";
 import { AuthProvider } from "@/lib/auth";
+import { ThemeProvider } from "@/lib/theme";
 import faviconLogo from "/favicon.png";
 
 function SplashScreen({ onComplete }: { onComplete: () => void }) {
@@ -149,6 +150,7 @@ function App() {
   };
 
   return (
+    <ThemeProvider>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <TooltipProvider>
@@ -168,6 +170,7 @@ function App() {
         </TooltipProvider>
       </AuthProvider>
     </QueryClientProvider>
+    </ThemeProvider>
   );
 }
 

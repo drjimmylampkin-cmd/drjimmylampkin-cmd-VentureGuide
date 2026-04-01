@@ -10,7 +10,8 @@ Preferred communication style: Simple, everyday language.
 
 ### Frontend Architecture
 - **Framework**: React 18 with TypeScript
-- **Styling**: Tailwind CSS v4 with custom themes and Shadcn/ui (New York style) built on Radix UI primitives
+- **Styling**: Tailwind CSS v4 with custom themes, dark/light mode toggle, and Shadcn/ui (New York style) built on Radix UI primitives
+- **Theming**: Dark/light mode with `ThemeProvider` context (`client/src/lib/theme.tsx`), persisted to localStorage, respects system preference. CSS variables in `client/src/index.css` define both light and `.dark` palettes.
 - **State Management**: TanStack React Query for server state
 - **Animations**: Framer Motion
 
