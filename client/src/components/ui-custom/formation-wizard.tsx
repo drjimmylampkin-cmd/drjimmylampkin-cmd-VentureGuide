@@ -130,8 +130,8 @@ const VIRTUAL_OFFICE_PROVIDERS = [
   { name: "Opus Virtual Offices", url: "https://www.opusvirtualoffices.com", price: "From $99/mo", description: "Full-service virtual office with dedicated phone number, mail, and meeting rooms." },
   { name: "LiquidSpace", url: "https://liquidspace.com", price: "Varies", description: "On-demand workspace marketplace for meeting rooms, desks, and private offices." },
   { name: "WeWork All Access", url: "https://www.wework.com", price: "From $299/mo", description: "Premium coworking with virtual address options and global workspace access." },
-  { name: "Anytime Mailbox", url: "https://www.anytimemailbox.com", price: "From $5.99/mo", description: "Virtual mailbox with real street address, mail scanning, and forwarding in 1,700+ locations." },
-  { name: "Earth Class Mail", url: "https://www.earthclassmail.com", price: "From $19/mo", description: "Cloud-based mail management with scanning, shredding, and check deposits." },
+  { name: "Servcorp", url: "https://www.servcorp.com", price: "From $95/mo", description: "Premium virtual offices in 150+ locations with dedicated receptionist, IT support, and boardrooms." },
+  { name: "Pacific Business Centers", url: "https://www.pacificbusinesscenters.com", price: "From $75/mo", description: "Virtual office with professional address, mail handling, phone answering, and day office access." },
   { name: "Intelligent Office", url: "https://www.intelligentoffice.com", price: "From $95/mo", description: "Virtual offices with live receptionist, dedicated phone, and day offices." },
 ];
 
