@@ -1810,7 +1810,7 @@ export function FormationWizard() {
             <Button
               onClick={nextStep}
               disabled={isNextDisabled()}
-              className="px-6 bg-brand-600 hover:bg-brand-700"
+              className="px-6 bg-brand-600 hover:bg-brand-700 text-white disabled:bg-slate-300 disabled:text-slate-500"
             >
               {getNextButtonLabel()}
               <ChevronRight className="h-4 w-4 ml-2" />
