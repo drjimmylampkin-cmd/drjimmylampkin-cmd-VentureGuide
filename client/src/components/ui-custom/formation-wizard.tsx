@@ -283,8 +283,36 @@ export function FormationWizard() {
 
   const fullBusinessName = businessName + (nameSuffix ? ` ${nameSuffix}` : "");
 
+  const getNextButtonLabel = () => {
+    const labels: Record<number, string> = {
+      1: "Continue to Name Search",
+      2: "Continue to State Selection",
+      3: "Continue to Business Address",
+      4: "Continue to NAICS Code",
+      5: "Continue to Professional Email",
+      6: "Continue to 411 Directory",
+      7: "Continue to Bank Account",
+      8: "Complete Formation Guide",
+    };
+    return labels[step] || "Next";
+  };
+
+  const isNextDisabled = () => {
+    const conditions: Record<number, boolean> = {
+      1: !businessName.trim(),
+      2: false,
+      3: !selectedState,
+      4: !addressType,
+      5: !naicsCode,
+      6: !emailProvider,
+      7: false,
+      8: !bankSelected,
+    };
+    return conditions[step] ?? false;
+  };
+
   return (
-    <div className="max-w-4xl mx-auto px-4 py-12">
+    <div className="max-w-4xl mx-auto px-4 py-12 pb-28">
       {step <= totalSteps && (
       <div className="mb-10">
         <div className="flex items-center justify-between mb-6">
@@ -1356,6 +1384,32 @@ export function FormationWizard() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {step <= totalSteps && (
+        <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-sm border-t border-slate-200 z-50 shadow-[0_-4px_12px_rgba(0,0,0,0.08)]">
+          <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
+            <Button
+              variant="outline"
+              onClick={prevStep}
+              className="px-6"
+            >
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              {step === 1 ? "Home" : "Back"}
+            </Button>
+            <span className="text-sm text-slate-500 font-medium hidden sm:block">
+              Step {step} of {totalSteps}
+            </span>
+            <Button
+              onClick={nextStep}
+              disabled={isNextDisabled()}
+              className="px-6 bg-brand-600 hover:bg-brand-700"
+            >
+              {getNextButtonLabel()}
+              <ChevronRight className="h-4 w-4 ml-2" />
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
