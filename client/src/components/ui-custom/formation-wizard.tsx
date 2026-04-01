@@ -1092,13 +1092,94 @@ export function FormationWizard() {
                 </div>
 
                 <div className="bg-slate-100 rounded-xl p-4">
-                  <p className="text-sm font-medium text-slate-700 mb-2">How to get listed:</p>
+                  <p className="text-sm font-medium text-slate-700 mb-2">How to get listed in 411:</p>
                   <ol className="text-sm text-slate-600 space-y-1 list-decimal list-inside">
                     <li>Contact your business phone provider</li>
                     <li>Request a 411 directory listing</li>
                     <li>Provide your business name and address</li>
                     <li>Verification typically takes 1-2 weeks</li>
                   </ol>
+                </div>
+
+                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                  <div className="bg-gradient-to-r from-brand-50 to-blue-50 px-4 py-3 border-b border-slate-200">
+                    <p className="font-semibold text-slate-900 flex items-center gap-2">
+                      <ShieldCheck className="h-4 w-4 text-brand-600" />
+                      5 More Directories to Build Business Legitimacy
+                    </p>
+                    <p className="text-xs text-slate-500 mt-0.5">Listing in multiple directories strengthens your business credibility with banks, vendors, and customers.</p>
+                  </div>
+                  <div className="divide-y divide-slate-100">
+                    <a href="https://www.google.com/business/" target="_blank" rel="noopener noreferrer" className="flex items-start gap-3 p-4 hover:bg-slate-50 transition-colors group">
+                      <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <MapPin className="h-4 w-4 text-blue-600" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-slate-900 group-hover:text-brand-600 transition-colors">Google Business Profile</span>
+                          <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]">Free</Badge>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">Appear in Google Search and Maps. Essential for local visibility and credibility.</p>
+                      </div>
+                      <ExternalLink className="h-4 w-4 text-slate-300 group-hover:text-brand-500 flex-shrink-0 mt-1" />
+                    </a>
+
+                    <a href="https://www.dnb.com/en-us/smb/duns/get-a-duns.html" target="_blank" rel="noopener noreferrer" className="flex items-start gap-3 p-4 hover:bg-slate-50 transition-colors group">
+                      <div className="w-8 h-8 rounded-lg bg-violet-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <Building2 className="h-4 w-4 text-violet-600" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-slate-900 group-hover:text-brand-600 transition-colors">Dun & Bradstreet (DUNS Number)</span>
+                          <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]">Free</Badge>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">Get a unique DUNS number used by lenders, suppliers, and government agencies to verify your business.</p>
+                      </div>
+                      <ExternalLink className="h-4 w-4 text-slate-300 group-hover:text-brand-500 flex-shrink-0 mt-1" />
+                    </a>
+
+                    <a href="https://www.bbb.org/get-accredited" target="_blank" rel="noopener noreferrer" className="flex items-start gap-3 p-4 hover:bg-slate-50 transition-colors group">
+                      <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <ShieldCheck className="h-4 w-4 text-amber-600" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-slate-900 group-hover:text-brand-600 transition-colors">Better Business Bureau (BBB)</span>
+                          <Badge variant="outline" className="bg-slate-50 text-slate-600 border-slate-200 text-[10px]">Paid</Badge>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">BBB accreditation signals trust and helps resolve customer disputes professionally.</p>
+                      </div>
+                      <ExternalLink className="h-4 w-4 text-slate-300 group-hover:text-brand-500 flex-shrink-0 mt-1" />
+                    </a>
+
+                    <a href="https://www.yelp.com/biz_claim" target="_blank" rel="noopener noreferrer" className="flex items-start gap-3 p-4 hover:bg-slate-50 transition-colors group">
+                      <div className="w-8 h-8 rounded-lg bg-rose-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <Star className="h-4 w-4 text-rose-600" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-slate-900 group-hover:text-brand-600 transition-colors">Yelp for Business</span>
+                          <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]">Free</Badge>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">Claim your Yelp page to manage reviews and build social proof with potential customers.</p>
+                      </div>
+                      <ExternalLink className="h-4 w-4 text-slate-300 group-hover:text-brand-500 flex-shrink-0 mt-1" />
+                    </a>
+
+                    <a href="https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&company=&CIK=&type=&dateb=&owner=include&count=40&search_text=&action=getcompany" target="_blank" rel="noopener noreferrer" className="flex items-start gap-3 p-4 hover:bg-slate-50 transition-colors group">
+                      <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <Landmark className="h-4 w-4 text-emerald-600" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-slate-900 group-hover:text-brand-600 transition-colors">Secretary of State Business Registry</span>
+                          <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]">Free</Badge>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">Your state filing is your official public record. Verify your listing after formation is complete.</p>
+                      </div>
+                      <ExternalLink className="h-4 w-4 text-slate-300 group-hover:text-brand-500 flex-shrink-0 mt-1" />
+                    </a>
+                  </div>
                 </div>
 
                 <Button 
