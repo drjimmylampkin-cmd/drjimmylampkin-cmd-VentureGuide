@@ -1,20 +1,45 @@
 import type { Express, Request, Response } from "express";
 import { db } from "../db";
 import { fundingOptions } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { eq, notInArray } from "drizzle-orm";
 import { runFundingAgent, seedFundingOptions } from "../fundingAgent";
 import { getUserById } from "../auth";
 import { hasPermission } from "../roleConfig";
+import { getSessionUserId } from "./auth";
+import { stripeService } from "../stripeService";
+
+const PRO_ONLY_CATEGORIES = ["minority", "international", "intl-alternative"];
+
+async function checkProStatus(req: Request): Promise<boolean> {
+  try {
+    const userId = getSessionUserId(req);
+    if (!userId) return false;
+    const user = await getUserById(userId);
+    if (!user) return false;
+    const customer = await stripeService.getCustomerByEmail(user.email);
+    if (!customer) return false;
+    const subscription = await stripeService.getActiveSubscriptionByCustomer(customer.id as string);
+    return !!subscription;
+  } catch {
+    return false;
+  }
+}
 
 export function registerFundingRoutes(app: Express): void {
   seedFundingOptions().catch(err => console.error("Error seeding funding options:", err));
 
-  app.get("/api/funding", async (_req: Request, res: Response) => {
+  app.get("/api/funding", async (req: Request, res: Response) => {
     try {
-      const options = await db.select().from(fundingOptions)
+      const isPro = await checkProStatus(req);
+      let query = db.select().from(fundingOptions)
         .where(eq(fundingOptions.active, "true"))
         .orderBy(fundingOptions.category, fundingOptions.name);
-      res.json({ data: options });
+
+      const options = await query;
+      const filtered = isPro
+        ? options
+        : options.filter(o => !PRO_ONLY_CATEGORIES.includes(o.category));
+      res.json({ data: filtered });
     } catch (error) {
       console.error("Error fetching funding options:", error);
       res.status(500).json({ error: "Failed to fetch funding options" });

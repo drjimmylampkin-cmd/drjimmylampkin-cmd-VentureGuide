@@ -38,7 +38,7 @@ Preferred communication style: Simple, everyday language.
 - **Operating Agreement & Document Generator**: Generates 15 business documents across 4 categories (Formation, Contracts, Operations, Finance) using OpenAI gpt-4.1, with dynamic input forms and Pro-gated premium documents. Free templates include LLC Operating Agreement, Client Service Agreement, Business Plan, Privacy Policy, Terms of Service, and Professional Invoice.
 - **Compliance Calendar & State Fee Calculator**: Provides state-specific compliance data, formation fees, and annual report information, maintained by an AI agent.
 - **Resource AI Agent**: Curates and maintains a library of business resources from trusted sources.
-- **Funding AI Agent**: Researches and recommends funding options.
+- **Funding Directory**: 103 funding options across 9 categories (Banking, Credit Cards, Loans, Grants & Mentorship, Fintech, Alternative Funding, Minority-Owned Banks, International Banks, Int'l Alternative Funding). Three categories are Pro-gated with server-side filtering and client-side locked preview UI.
 - **Authentication**: Secure session-based authentication with role-based access control (admin, developer, user).
 - **AI-powered Chatbot**: OpenAI (gpt-4.1) integration for real-time conversational guidance, context tracking, and human handoff.
 

@@ -23,9 +23,10 @@ const CATEGORY_CONFIG: Record<string, { label: string; icon: React.ComponentType
   alternative: { label: "Alternative Funding", icon: TrendingUp },
   minority: { label: "Minority-Owned Banks", icon: Users },
   international: { label: "International Banks", icon: Globe },
+  "intl-alternative": { label: "Int'l Alternative Funding", icon: Sparkles },
 };
 
-const CATEGORY_ORDER = ["banking", "credit", "loans", "grants", "fintech", "alternative", "minority", "international"];
+const CATEGORY_ORDER = ["banking", "credit", "loans", "grants", "fintech", "alternative", "minority", "international", "intl-alternative"];
 
 interface FundingOptionAPI {
   id: number;
@@ -83,7 +84,7 @@ function getAffiliateHref(item: FundingOptionAPI, partners: PartnerAPI[]): strin
   return item.url;
 }
 
-const PRO_ONLY_CATEGORIES = ["minority", "international"];
+const PRO_ONLY_CATEGORIES = ["minority", "international", "intl-alternative"];
 
 export default function Funding() {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
@@ -114,8 +115,36 @@ export default function Funding() {
     },
   });
 
-  const options = data?.data || [];
+  const apiOptions = data?.data || [];
   const allPartners = partnerData?.data || [];
+
+  const PRO_PLACEHOLDER_COUNTS: Record<string, number> = {
+    minority: 20,
+    international: 20,
+    "intl-alternative": 20,
+  };
+
+  const proPlaceholders: FundingOptionAPI[] = !isPro
+    ? PRO_ONLY_CATEGORIES.flatMap(cat => {
+        const existing = apiOptions.filter(o => o.category === cat);
+        if (existing.length > 0) return [];
+        const count = PRO_PLACEHOLDER_COUNTS[cat] || 10;
+        return Array.from({ length: count }, (_, i) => ({
+          id: -(Object.keys(PRO_PLACEHOLDER_COUNTS).indexOf(cat) * 100 + i + 1),
+          name: `${CATEGORY_CONFIG[cat]?.label || cat} Option ${i + 1}`,
+          category: cat,
+          iconType: "dollar",
+          description: "Upgrade to Pro to unlock this funding option.",
+          features: ["Premium funding option", "Pro subscribers only", "Exclusive access"],
+          ctaText: "Unlock",
+          url: "",
+          sourceAuthority: "",
+          active: "true",
+        }));
+      })
+    : [];
+
+  const options = [...apiOptions, ...proPlaceholders];
 
   const filtered = activeCategory
     ? options.filter(o => o.category === activeCategory)
@@ -261,7 +290,9 @@ export default function Funding() {
                           <p className="text-slate-500 text-sm mb-6">
                             {category === "minority"
                               ? "Access curated minority-owned banks including Black-owned, Asian American, Hispanic, and Native American financial institutions with community-focused lending."
-                              : "Access 20 international banks and global payment platforms for cross-border business, multi-currency accounts, and worldwide trade finance."}
+                              : category === "international"
+                              ? "Access 20 international banks and global payment platforms for cross-border business, multi-currency accounts, and worldwide trade finance."
+                              : "Access global crowdfunding, international venture capital, revenue-based financing, and alternative funding sources from around the world."}
                           </p>
                           <Link href="/pricing">
                             <Button className="bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white gap-2 px-8">
