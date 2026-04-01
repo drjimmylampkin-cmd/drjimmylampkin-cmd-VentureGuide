@@ -2,6 +2,14 @@ import Stripe from 'stripe';
 
 let connectionSettings: any;
 
+const SANDBOX_REAUTH_MESSAGE =
+  'Stripe sandbox connection expired. Re-authorize Stripe in your Replit account by clicking "Claim your sandbox", then try again.';
+
+function isExpiredClaimTokenError(payload: unknown): boolean {
+  const asText = JSON.stringify(payload ?? '').toLowerCase();
+  return asText.includes('expired claim token') || asText.includes('claim your sandbox');
+}
+
 async function getCredentials() {
   const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
   const xReplitToken = process.env.REPL_IDENTITY
@@ -31,6 +39,20 @@ async function getCredentials() {
   });
 
   const data = await response.json();
+
+  if (!response.ok) {
+    if (isExpiredClaimTokenError(data)) {
+      throw new Error(SANDBOX_REAUTH_MESSAGE);
+    }
+
+    throw new Error(
+      `Failed to fetch Stripe ${targetEnvironment} connection settings (status ${response.status})`
+    );
+  }
+
+  if (isExpiredClaimTokenError(data)) {
+    throw new Error(SANDBOX_REAUTH_MESSAGE);
+  }
   
   connectionSettings = data.items?.[0];
 

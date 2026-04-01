@@ -5,13 +5,20 @@ import { getUserById } from "../auth";
 import { getSessionUserId } from "./auth";
 
 export function registerStripeRoutes(app: Express): void {
+  const getStripeErrorMessage = (error: unknown, fallback: string): string => {
+    if (error instanceof Error && error.message.toLowerCase().includes("claim your sandbox")) {
+      return error.message;
+    }
+    return fallback;
+  };
+
   app.get("/api/stripe/config", async (_req: Request, res: Response) => {
     try {
       const publishableKey = await getStripePublishableKey();
       res.json({ publishableKey });
     } catch (error) {
       console.error("Error getting Stripe config:", error);
-      res.status(500).json({ error: "Failed to get Stripe configuration" });
+      res.status(500).json({ error: getStripeErrorMessage(error, "Failed to get Stripe configuration") });
     }
   });
 
@@ -95,7 +102,7 @@ export function registerStripeRoutes(app: Express): void {
       res.json({ url: session.url });
     } catch (error) {
       console.error("Error creating checkout session:", error);
-      res.status(500).json({ error: "Failed to create checkout session" });
+      res.status(500).json({ error: getStripeErrorMessage(error, "Failed to create checkout session") });
     }
   });
 
@@ -126,7 +133,7 @@ export function registerStripeRoutes(app: Express): void {
       res.json({ url: session.url });
     } catch (error) {
       console.error("Error creating customer portal session:", error);
-      res.status(500).json({ error: "Failed to create customer portal session" });
+      res.status(500).json({ error: getStripeErrorMessage(error, "Failed to create customer portal session") });
     }
   });
 
@@ -154,7 +161,7 @@ export function registerStripeRoutes(app: Express): void {
       });
     } catch (error) {
       console.error("Error checking subscription status:", error);
-      res.status(500).json({ error: "Failed to check subscription status" });
+      res.status(500).json({ error: getStripeErrorMessage(error, "Failed to check subscription status") });
     }
   });
 }
