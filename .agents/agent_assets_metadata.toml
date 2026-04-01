@@ -1,0 +1,68 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "7ZQRBj9CPmWEX1Ze1BYYq"
+uri = "file://screenshots/step1-business-name.jpg"
+type = "image"
+title = "Step 1: Choose Your Business Name"
+
+[[outputs]]
+id = "yUtsa3aLusO64vigk0b8X"
+uri = "file://screenshots/step2-name-search.jpg"
+type = "image"
+title = "Step 2: Search for Name Availability"
+
+[[outputs]]
+id = "abLLsdsGp4zLOVj3EieDA"
+uri = "file://screenshots/step3-pick-state.jpg"
+type = "image"
+title = "Step 3: Pick Your State"
+
+[[outputs]]
+id = "JXODuIyW3m5hK6zxNdwyk"
+uri = "file://screenshots/step4-business-address.jpg"
+type = "image"
+title = "Step 4: Choose Your Business Address"
+
+[[outputs]]
+id = "PIDVyE2d8hzdvg8qTq-GK"
+uri = "file://screenshots/step5-naics-code.jpg"
+type = "image"
+title = "Step 5: Choose Your NAICS Code"
+
+[[outputs]]
+id = "rotfa_IdI1QX6FBgweWDg"
+uri = "file://screenshots/step6-ein-tax-id.jpg"
+type = "image"
+title = "Step 6: Get Your EIN (Tax ID)"
+
+[[outputs]]
+id = "MP73M-B7U8HXzGSUKoSGr"
+uri = "file://screenshots/step7-professional-email.jpg"
+type = "image"
+title = "Step 7: Get a Professional Email"
+
+[[outputs]]
+id = "tNCdoiBZBoq-ld9KpSBuD"
+uri = "file://screenshots/step8-business-website.jpg"
+type = "image"
+title = "Step 8: Build Your Business Website"
+
+[[outputs]]
+id = "JDfN7FTiv6VgPvLt_q4ns"
+uri = "file://screenshots/step9-411-directory.jpg"
+type = "image"
+title = "Step 9: List in 411 Directory"
+
+[[outputs]]
+id = "rcApm9HhaG7vU7nRIeYAn"
+uri = "file://screenshots/step10-bank-account.jpg"
+type = "image"
+title = "Step 10: Open Your Business Bank Account"
+
+[[outputs]]
+id = "B1FKnPc_TB_fFgX_CMlpT"
+uri = "file://screenshots/step11-completion.jpg"
+type = "image"
+title = "Completion: Congratulations Screen"
