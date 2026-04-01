@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useLocation, Link } from "wouter";
 import { useAuth } from "@/lib/auth";
 import { US_STATES } from "@/lib/data";
+import { BUSINESS_DIRECTORIES, DIRECTORY_CATEGORIES } from "@/lib/directories-data";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import { 
@@ -9,6 +10,7 @@ import {
   Search as SearchIcon, MapPin, Hash, Mail, Phone, Landmark,
   Lightbulb, AlertTriangle, ExternalLink, Sparkles, Loader2, ShieldCheck,
   PartyPopper, ClipboardList, Shield, DollarSign, Settings, TrendingUp, Star, Handshake,
+  Globe, Filter,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -123,6 +125,7 @@ export function FormationWizard() {
   const [naicsCode, setNaicsCode] = useState("");
   const [emailProvider, setEmailProvider] = useState("");
   const [directoryListed, setDirectoryListed] = useState(false);
+  const [directoryFilter, setDirectoryFilter] = useState<string>("All");
   const [bankSelected, setBankSelected] = useState("");
   const [nameGenIndustry, setNameGenIndustry] = useState("");
   const [nameGenKeywords, setNameGenKeywords] = useState("");
@@ -1104,81 +1107,78 @@ export function FormationWizard() {
                 <div className="border border-slate-200 rounded-xl overflow-hidden">
                   <div className="bg-gradient-to-r from-brand-50 to-blue-50 px-4 py-3 border-b border-slate-200">
                     <p className="font-semibold text-slate-900 flex items-center gap-2">
-                      <ShieldCheck className="h-4 w-4 text-brand-600" />
-                      5 More Directories to Build Business Legitimacy
+                      <Globe className="h-4 w-4 text-brand-600" />
+                      {BUSINESS_DIRECTORIES.length} Directories to Build Business Legitimacy
                     </p>
-                    <p className="text-xs text-slate-500 mt-0.5">Listing in multiple directories strengthens your business credibility with banks, vendors, and customers.</p>
+                    <p className="text-xs text-slate-500 mt-0.5">Listing in multiple directories strengthens your credibility with banks, vendors, and customers worldwide.</p>
                   </div>
-                  <div className="divide-y divide-slate-100">
-                    <a href="https://www.google.com/business/" target="_blank" rel="noopener noreferrer" className="flex items-start gap-3 p-4 hover:bg-slate-50 transition-colors group">
-                      <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <MapPin className="h-4 w-4 text-blue-600" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-slate-900 group-hover:text-brand-600 transition-colors">Google Business Profile</span>
-                          <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]">Free</Badge>
-                        </div>
-                        <p className="text-xs text-slate-500 mt-0.5">Appear in Google Search and Maps. Essential for local visibility and credibility.</p>
-                      </div>
-                      <ExternalLink className="h-4 w-4 text-slate-300 group-hover:text-brand-500 flex-shrink-0 mt-1" />
-                    </a>
 
-                    <a href="https://www.dnb.com/en-us/smb/duns/get-a-duns.html" target="_blank" rel="noopener noreferrer" className="flex items-start gap-3 p-4 hover:bg-slate-50 transition-colors group">
-                      <div className="w-8 h-8 rounded-lg bg-violet-100 flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <Building2 className="h-4 w-4 text-violet-600" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-slate-900 group-hover:text-brand-600 transition-colors">Dun & Bradstreet (DUNS Number)</span>
-                          <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]">Free</Badge>
-                        </div>
-                        <p className="text-xs text-slate-500 mt-0.5">Get a unique DUNS number used by lenders, suppliers, and government agencies to verify your business.</p>
-                      </div>
-                      <ExternalLink className="h-4 w-4 text-slate-300 group-hover:text-brand-500 flex-shrink-0 mt-1" />
-                    </a>
+                  <div className="px-3 py-2 border-b border-slate-100 bg-slate-50/50 flex flex-wrap gap-1.5">
+                    {DIRECTORY_CATEGORIES.map((cat) => {
+                      const count = cat === "All" ? BUSINESS_DIRECTORIES.length : BUSINESS_DIRECTORIES.filter(d => d.category === cat).length;
+                      return (
+                        <button
+                          key={cat}
+                          onClick={() => setDirectoryFilter(cat)}
+                          className={`text-[11px] px-2.5 py-1 rounded-full font-medium transition-all ${
+                            directoryFilter === cat
+                              ? "bg-brand-600 text-white shadow-sm"
+                              : "bg-white text-slate-600 border border-slate-200 hover:border-brand-300 hover:text-brand-600"
+                          }`}
+                        >
+                          {cat} ({count})
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                    <a href="https://www.bbb.org/get-accredited" target="_blank" rel="noopener noreferrer" className="flex items-start gap-3 p-4 hover:bg-slate-50 transition-colors group">
-                      <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <ShieldCheck className="h-4 w-4 text-amber-600" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-slate-900 group-hover:text-brand-600 transition-colors">Better Business Bureau (BBB)</span>
-                          <Badge variant="outline" className="bg-slate-50 text-slate-600 border-slate-200 text-[10px]">Paid</Badge>
-                        </div>
-                        <p className="text-xs text-slate-500 mt-0.5">BBB accreditation signals trust and helps resolve customer disputes professionally.</p>
-                      </div>
-                      <ExternalLink className="h-4 w-4 text-slate-300 group-hover:text-brand-500 flex-shrink-0 mt-1" />
-                    </a>
-
-                    <a href="https://www.yelp.com/biz_claim" target="_blank" rel="noopener noreferrer" className="flex items-start gap-3 p-4 hover:bg-slate-50 transition-colors group">
-                      <div className="w-8 h-8 rounded-lg bg-rose-100 flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <Star className="h-4 w-4 text-rose-600" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-slate-900 group-hover:text-brand-600 transition-colors">Yelp for Business</span>
-                          <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]">Free</Badge>
-                        </div>
-                        <p className="text-xs text-slate-500 mt-0.5">Claim your Yelp page to manage reviews and build social proof with potential customers.</p>
-                      </div>
-                      <ExternalLink className="h-4 w-4 text-slate-300 group-hover:text-brand-500 flex-shrink-0 mt-1" />
-                    </a>
-
-                    <a href="https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&company=&CIK=&type=&dateb=&owner=include&count=40&search_text=&action=getcompany" target="_blank" rel="noopener noreferrer" className="flex items-start gap-3 p-4 hover:bg-slate-50 transition-colors group">
-                      <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0 mt-0.5">
-                        <Landmark className="h-4 w-4 text-emerald-600" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-slate-900 group-hover:text-brand-600 transition-colors">Secretary of State Business Registry</span>
-                          <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]">Free</Badge>
-                        </div>
-                        <p className="text-xs text-slate-500 mt-0.5">Your state filing is your official public record. Verify your listing after formation is complete.</p>
-                      </div>
-                      <ExternalLink className="h-4 w-4 text-slate-300 group-hover:text-brand-500 flex-shrink-0 mt-1" />
-                    </a>
+                  <div className="max-h-[400px] overflow-y-auto divide-y divide-slate-100">
+                    {BUSINESS_DIRECTORIES
+                      .filter(d => directoryFilter === "All" || d.category === directoryFilter)
+                      .map((dir, idx) => (
+                        <a
+                          key={idx}
+                          href={dir.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 transition-colors group"
+                        >
+                          <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5 ${
+                            dir.category === "Essential" ? "bg-brand-100" :
+                            dir.category === "Search & Maps" ? "bg-blue-100" :
+                            dir.category === "Reviews & Ratings" ? "bg-amber-100" :
+                            dir.category === "Social & Professional" ? "bg-violet-100" :
+                            dir.category === "Industry & B2B" ? "bg-emerald-100" :
+                            dir.category === "Government & Compliance" ? "bg-rose-100" :
+                            dir.category === "Data Aggregators" ? "bg-cyan-100" :
+                            "bg-indigo-100"
+                          }`}>
+                            {dir.category === "Essential" ? <ShieldCheck className={`h-3.5 w-3.5 text-brand-600`} /> :
+                             dir.category === "Search & Maps" ? <MapPin className={`h-3.5 w-3.5 text-blue-600`} /> :
+                             dir.category === "Reviews & Ratings" ? <Star className={`h-3.5 w-3.5 text-amber-600`} /> :
+                             dir.category === "Social & Professional" ? <Handshake className={`h-3.5 w-3.5 text-violet-600`} /> :
+                             dir.category === "Industry & B2B" ? <Building2 className={`h-3.5 w-3.5 text-emerald-600`} /> :
+                             dir.category === "Government & Compliance" ? <Landmark className={`h-3.5 w-3.5 text-rose-600`} /> :
+                             dir.category === "Data Aggregators" ? <Settings className={`h-3.5 w-3.5 text-cyan-600`} /> :
+                             <Globe className={`h-3.5 w-3.5 text-indigo-600`} />}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-medium text-sm text-slate-900 group-hover:text-brand-600 transition-colors">{dir.name}</span>
+                              <Badge variant="outline" className={`text-[10px] leading-none py-0.5 ${
+                                dir.cost === "Free" ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
+                                dir.cost === "Freemium" ? "bg-blue-50 text-blue-700 border-blue-200" :
+                                "bg-slate-50 text-slate-600 border-slate-200"
+                              }`}>{dir.cost}</Badge>
+                              {directoryFilter === "All" && (
+                                <span className="text-[10px] text-slate-400">{dir.category}</span>
+                              )}
+                            </div>
+                            <p className="text-xs text-slate-500 mt-0.5 line-clamp-2">{dir.description}</p>
+                          </div>
+                          <ExternalLink className="h-3.5 w-3.5 text-slate-300 group-hover:text-brand-500 flex-shrink-0 mt-1.5" />
+                        </a>
+                      ))}
                   </div>
                 </div>
 
