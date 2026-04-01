@@ -7,6 +7,7 @@ import { getUserById } from "../auth";
 import { hasPermission } from "../roleConfig";
 import { getSessionUserId } from "./auth";
 import { stripeService } from "../stripeService";
+import { runStartupTask } from "../startupTasks";
 
 const PRO_ONLY_CATEGORIES = ["minority", "international", "intl-alternative"];
 
@@ -26,7 +27,9 @@ async function checkProStatus(req: Request): Promise<boolean> {
 }
 
 export function registerFundingRoutes(app: Express): void {
-  seedFundingOptions().catch(err => console.error("Error seeding funding options:", err));
+  void runStartupTask("seed funding options", async () => {
+    await seedFundingOptions();
+  });
 
   app.get("/api/funding", async (req: Request, res: Response) => {
     try {

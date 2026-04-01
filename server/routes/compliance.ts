@@ -5,9 +5,12 @@ import { eq, and } from "drizzle-orm";
 import { runComplianceAgent, seedStateCompliance } from "../complianceAgent";
 import { getUserById } from "../auth";
 import { hasPermission } from "../roleConfig";
+import { runStartupTask } from "../startupTasks";
 
 export function registerComplianceRoutes(app: Express): void {
-  seedStateCompliance().catch(err => console.error("Error seeding state compliance:", err));
+  void runStartupTask("seed state compliance", async () => {
+    await seedStateCompliance();
+  });
 
   app.get("/api/compliance/states", async (_req: Request, res: Response) => {
     try {

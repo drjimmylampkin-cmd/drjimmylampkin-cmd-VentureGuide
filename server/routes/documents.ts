@@ -7,9 +7,12 @@ import { generateDocument, seedDocumentTemplates } from "../documentGenerator";
 import { getUserById } from "../auth";
 import { stripeService } from "../stripeService";
 import { getSessionUserId } from "./auth";
+import { runStartupTask } from "../startupTasks";
 
 export function registerDocumentRoutes(app: Express): void {
-  seedDocumentTemplates().catch(err => console.error("Error seeding document templates:", err));
+  void runStartupTask("seed document templates", async () => {
+    await seedDocumentTemplates();
+  });
 
   app.get("/api/documents/types", async (_req: Request, res: Response) => {
     try {

@@ -1,6 +1,6 @@
 import type { Express, Request, Response } from "express";
 import { z } from "zod";
-import { openai } from "./conversations";
+import { getOpenAIClient } from "./conversations";
 
 const nameGeneratorSchema = z.object({
   industry: z.string().min(1, "Industry is required"),
@@ -40,6 +40,13 @@ export function registerToolRoutes(app: Express): void {
       }
 
       const { industry, keywords, state, entityType } = parsed.data;
+      const openai = getOpenAIClient();
+      if (!openai) {
+        return res.status(503).json({
+          error: "AI service unavailable",
+          details: "OPENAI_API_KEY (or AI_INTEGRATIONS_OPENAI_API_KEY) is not configured.",
+        });
+      }
 
       let userPrompt = `Generate 8 business name suggestions for someone in the ${industry} industry.`;
       if (keywords) userPrompt += ` They want to incorporate these keywords or themes: ${keywords}.`;

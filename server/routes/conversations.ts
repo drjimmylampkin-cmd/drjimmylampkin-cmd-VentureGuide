@@ -19,10 +19,25 @@ const sendMessageSchema = z.object({
   }).optional(),
 });
 
-const openai = new OpenAI({
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-});
+let openaiClient: OpenAI | null = null;
+
+function getOpenAIClient(): OpenAI | null {
+  if (openaiClient) {
+    return openaiClient;
+  }
+
+  const apiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY;
+  if (!apiKey) {
+    return null;
+  }
+
+  openaiClient = new OpenAI({
+    apiKey,
+    baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+  });
+
+  return openaiClient;
+}
 
 const SYSTEM_PROMPT = `You are VentureGuide Assistant, a helpful AI that guides entrepreneurs through business formation. You help with:
 
@@ -47,7 +62,7 @@ If the user needs human help or you can't answer, offer to connect them with a l
 
 Use quick reply suggestions when helpful by including them in your response as: [QUICK_REPLIES: option1 | option2 | option3]`;
 
-export { openai };
+export { getOpenAIClient };
 
 export function registerConversationRoutes(app: Express): void {
   app.get("/api/conversations", async (_req: Request, res: Response) => {
@@ -131,6 +146,14 @@ export function registerConversationRoutes(app: Express): void {
       res.setHeader("Content-Type", "text/event-stream");
       res.setHeader("Cache-Control", "no-cache");
       res.setHeader("Connection", "keep-alive");
+
+      const openai = getOpenAIClient();
+      if (!openai) {
+        return res.status(503).json({
+          error: "AI service unavailable",
+          details: "OPENAI_API_KEY (or AI_INTEGRATIONS_OPENAI_API_KEY) is not configured.",
+        });
+      }
 
       const stream = await openai.chat.completions.create({
         model: "gpt-4.1",

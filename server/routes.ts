@@ -12,6 +12,8 @@ import { registerToolRoutes } from "./routes/tools";
 import { registerPartnerRoutes } from "./routes/partners";
 import { registerEmailLeadRoutes } from "./routes/email-leads";
 import { registerWizardRoutes } from "./routes/wizard";
+import { hasDatabaseConfig, hasOpenAIConfig } from "./startupTasks";
+import { getMetricsSnapshot } from "./observability";
 
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -31,8 +33,16 @@ export async function registerRoutes(
     res.json({
       status: "ok",
       timestamp: new Date().toISOString(),
-      uptime: process.uptime()
+      uptime: process.uptime(),
+      dependencies: {
+        databaseConfigured: hasDatabaseConfig(),
+        openaiConfigured: hasOpenAIConfig(),
+      },
     });
+  });
+
+  app.get("/api/metrics", (_req: Request, res: Response) => {
+    res.json(getMetricsSnapshot());
   });
 
   registerAuthRoutes(app);

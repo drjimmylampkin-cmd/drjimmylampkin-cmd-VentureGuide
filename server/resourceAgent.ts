@@ -4,10 +4,22 @@ import { resources } from "@shared/schema";
 import { sql, eq } from "drizzle-orm";
 import { z } from "zod";
 
-const openai = new OpenAI({
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-});
+let openaiClient: OpenAI | null = null;
+
+function getOpenAIClient(): OpenAI {
+  if (openaiClient) return openaiClient;
+
+  const apiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY;
+  if (!apiKey) {
+    throw new Error("OPENAI_API_KEY (or AI_INTEGRATIONS_OPENAI_API_KEY) is required to run resource agent");
+  }
+
+  openaiClient = new OpenAI({
+    apiKey,
+    baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+  });
+  return openaiClient;
+}
 
 const RESOURCE_AGENT_PROMPT = `You are a business resource research AI agent for VentureGuide, a business formation platform. Your job is to curate a comprehensive library of official forms, templates, guides, and tools that help entrepreneurs start and manage businesses in the United States.
 
@@ -70,6 +82,7 @@ function isFromTrustedSource(url: string): boolean {
 export async function runResourceAgent(): Promise<{ added: number; errors: string[] }> {
   const errors: string[] = [];
 
+  const openai = getOpenAIClient();
   const response = await openai.chat.completions.create({
     model: "gpt-4.1",
     messages: [

@@ -4,10 +4,22 @@ import { stateCompliance } from "@shared/schema";
 import { sql, eq } from "drizzle-orm";
 import { z } from "zod";
 
-const openai = new OpenAI({
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-});
+let openaiClient: OpenAI | null = null;
+
+function getOpenAIClient(): OpenAI {
+  if (openaiClient) return openaiClient;
+
+  const apiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY;
+  if (!apiKey) {
+    throw new Error("OPENAI_API_KEY (or AI_INTEGRATIONS_OPENAI_API_KEY) is required to run compliance agent");
+  }
+
+  openaiClient = new OpenAI({
+    apiKey,
+    baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+  });
+  return openaiClient;
+}
 
 const US_STATE_ABBRS = [
   "AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA",
@@ -88,6 +100,7 @@ type StateComplianceData = z.infer<typeof stateComplianceSchema>;
 export async function runComplianceAgent(): Promise<{ added: number; errors: string[] }> {
   const errors: string[] = [];
 
+  const openai = getOpenAIClient();
   const response = await openai.chat.completions.create({
     model: "gpt-4.1",
     messages: [

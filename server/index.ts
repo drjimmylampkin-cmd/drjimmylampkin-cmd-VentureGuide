@@ -8,6 +8,7 @@ import { runMigrations } from 'stripe-replit-sync';
 import { getStripeSync } from './stripeClient';
 import { WebhookHandlers } from './webhookHandlers';
 import crypto from "crypto";
+import { observabilityMiddleware } from "./observability";
 
 const app = express();
 const httpServer = createServer(app);
@@ -241,6 +242,7 @@ const validateBody = (req: Request, res: Response, next: NextFunction) => {
 };
 
 app.use(validateBody);
+app.use(observabilityMiddleware);
 
 export function log(message: string, source = "express") {
   const formattedTime = new Date().toLocaleTimeString("en-US", {
@@ -286,8 +288,8 @@ app.use((req, res, next) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";
 
+    console.error("Unhandled route error:", err);
     res.status(status).json({ message });
-    throw err;
   });
 
   // importantly only setup vite in development and after

@@ -56,7 +56,6 @@ export default function Pricing() {
   const [checkoutLoading, setCheckoutLoading] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
   const { toast } = useToast();
-  const [location] = useLocation();
   const { user } = useAuth();
   const { isPro } = useSubscription();
 

@@ -5,9 +5,12 @@ import { eq } from "drizzle-orm";
 import { runResourceAgent, seedResources } from "../resourceAgent";
 import { getUserById } from "../auth";
 import { hasPermission } from "../roleConfig";
+import { runStartupTask } from "../startupTasks";
 
 export function registerResourceRoutes(app: Express): void {
-  seedResources().catch(err => console.error("Error seeding resources:", err));
+  void runStartupTask("seed resources", async () => {
+    await seedResources();
+  });
 
   app.get("/api/resources", async (_req: Request, res: Response) => {
     try {
