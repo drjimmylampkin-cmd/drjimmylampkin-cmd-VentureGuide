@@ -1794,17 +1794,17 @@ export function FormationWizard() {
       </AnimatePresence>
 
       {step <= totalSteps && (
-        <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-sm border-t border-slate-200 z-50 shadow-[0_-4px_12px_rgba(0,0,0,0.08)]">
+        <div className="fixed bottom-0 left-0 right-0 bg-slate-900 backdrop-blur-sm border-t border-slate-700 z-50 shadow-[0_-4px_12px_rgba(0,0,0,0.15)]">
           <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
             <Button
               variant="outline"
               onClick={prevStep}
-              className="px-6"
+              className="px-6 border-slate-600 text-white hover:bg-slate-800 bg-transparent!"
             >
               <ArrowLeft className="h-4 w-4 mr-2" />
               {step === 1 ? "Home" : "Back"}
             </Button>
-            <span className="text-sm text-slate-500 font-medium hidden sm:block">
+            <span className="text-sm text-slate-300 font-medium hidden sm:block">
               Step {step} of {totalSteps}
             </span>
             <Button
