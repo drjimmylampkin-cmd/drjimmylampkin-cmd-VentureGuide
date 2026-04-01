@@ -10,7 +10,7 @@ import {
   Search as SearchIcon, MapPin, Hash, Mail, Phone, Landmark,
   Lightbulb, AlertTriangle, ExternalLink, Sparkles, Loader2, ShieldCheck,
   PartyPopper, ClipboardList, Shield, DollarSign, Settings, TrendingUp, Star, Handshake,
-  Globe, Filter,
+  Globe, Filter, FileText, MonitorSmartphone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -76,18 +76,30 @@ const STEP_INFO = [
   },
   { 
     num: 6, 
+    title: "EIN (Tax ID)", 
+    icon: FileText,
+    desc: "Get your Employer ID Number"
+  },
+  { 
+    num: 7, 
     title: "Professional Email", 
     icon: Mail,
     desc: "Get a business email address"
   },
   { 
-    num: 7, 
+    num: 8, 
+    title: "Business Website", 
+    icon: MonitorSmartphone,
+    desc: "Build your online presence"
+  },
+  { 
+    num: 9, 
     title: "411 Directory", 
     icon: Phone,
     desc: "List your business publicly"
   },
   { 
-    num: 8, 
+    num: 10, 
     title: "Bank Account", 
     icon: Landmark,
     desc: "Open your business bank account"
@@ -127,6 +139,8 @@ export function FormationWizard() {
   const [directoryListed, setDirectoryListed] = useState(false);
   const [directoryFilter, setDirectoryFilter] = useState<string>("All");
   const [bankSelected, setBankSelected] = useState("");
+  const [einConfirmed, setEinConfirmed] = useState(false);
+  const [websiteBuilder, setWebsiteBuilder] = useState("");
   const [nameGenIndustry, setNameGenIndustry] = useState("");
   const [nameGenKeywords, setNameGenKeywords] = useState("");
   const [nameGenLoading, setNameGenLoading] = useState(false);
@@ -147,14 +161,16 @@ export function FormationWizard() {
           const params = new URLSearchParams(window.location.search);
           const hasNameParam = params.has("name");
           if (!hasNameParam) {
-            setStep(p.completed === "true" ? 9 : p.currentStep);
+            setStep(p.completed === "true" ? 11 : p.currentStep);
           }
           if (p.data?.businessName) setBusinessName(p.data.businessName as string);
           if (p.data?.nameSuffix) setNameSuffix(p.data.nameSuffix as string);
           if (p.data?.selectedState) setSelectedState(p.data.selectedState as State);
           if (p.data?.addressType) setAddressType(p.data.addressType as string);
           if (p.data?.naicsCode) setNaicsCode(p.data.naicsCode as string);
+          if (p.data?.einConfirmed) setEinConfirmed(p.data.einConfirmed as boolean);
           if (p.data?.emailProvider) setEmailProvider(p.data.emailProvider as string);
+          if (p.data?.websiteBuilder) setWebsiteBuilder(p.data.websiteBuilder as string);
           if (p.data?.directoryListed) setDirectoryListed(p.data.directoryListed as boolean);
           if (p.data?.bankSelected) setBankSelected(p.data.bankSelected as string);
         }
@@ -171,7 +187,9 @@ export function FormationWizard() {
       selectedState,
       addressType,
       naicsCode,
+      einConfirmed,
       emailProvider,
+      websiteBuilder,
       directoryListed,
       bankSelected,
       ...extraData,
@@ -199,10 +217,10 @@ export function FormationWizard() {
     },
   });
 
-  const { data: step8Partners } = useQuery<{ data: WizardPartner[] }>({
-    queryKey: ["/api/partners", "wizardStep", 8],
+  const { data: step10Partners } = useQuery<{ data: WizardPartner[] }>({
+    queryKey: ["/api/partners", "wizardStep", 10],
     queryFn: async () => {
-      const res = await fetch("/api/partners?wizardStep=8");
+      const res = await fetch("/api/partners?wizardStep=10");
       if (!res.ok) throw new Error("Failed to load partners");
       return res.json();
     },
@@ -229,7 +247,7 @@ export function FormationWizard() {
     }
   }, []);
 
-  const totalSteps = 8;
+  const totalSteps = 10;
   const progress = Math.min(step, totalSteps);
   const progressPercent = (progress / totalSteps) * 100;
 
@@ -276,6 +294,9 @@ export function FormationWizard() {
       const next = step + 1;
       setStep(next);
       saveProgress(next);
+    } else if (step === totalSteps) {
+      setStep(11);
+      saveProgress(11, { bankSelected }, "true");
     }
   };
 
@@ -292,10 +313,12 @@ export function FormationWizard() {
       2: "Continue to State Selection",
       3: "Continue to Business Address",
       4: "Continue to NAICS Code",
-      5: "Continue to Professional Email",
-      6: "Continue to 411 Directory",
-      7: "Continue to Bank Account",
-      8: "Complete Formation Guide",
+      5: "Continue to EIN Application",
+      6: "Continue to Professional Email",
+      7: "Continue to Business Website",
+      8: "Continue to 411 Directory",
+      9: "Continue to Bank Account",
+      10: "Complete Formation Guide",
     };
     return labels[step] || "Next";
   };
@@ -307,9 +330,11 @@ export function FormationWizard() {
       3: !selectedState,
       4: !addressType,
       5: !naicsCode,
-      6: !emailProvider,
-      7: false,
-      8: !bankSelected,
+      6: false,
+      7: !emailProvider,
+      8: false,
+      9: false,
+      10: !bankSelected,
     };
     return conditions[step] ?? false;
   };
@@ -950,6 +975,145 @@ export function FormationWizard() {
                   className="w-full h-12 bg-brand-600 hover:bg-brand-700"
                   data-testid="button-next-step-5"
                 >
+                  Continue to EIN Application
+                  <ChevronRight className="h-4 w-4 ml-2" />
+                </Button>
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
+
+        {/* Step 6: EIN (SS-4) */}
+        {step === 6 && (
+          <motion.div
+            key="step6"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+          >
+            <Card className="border-slate-100 shadow-lg">
+              <CardHeader className="text-center pb-2">
+                <div className="mx-auto w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center mb-4">
+                  <FileText className="h-7 w-7 text-brand-600" />
+                </div>
+                <CardTitle className="text-2xl">Get Your EIN (Employer Identification Number)</CardTitle>
+                <CardDescription className="text-base">
+                  Your EIN is like a Social Security Number for your business — required for taxes, hiring, and banking.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
+                  <div className="flex gap-3">
+                    <ShieldCheck className="h-5 w-5 text-emerald-600 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold text-emerald-800 mb-1">It's Free from the IRS</p>
+                      <p className="text-sm text-emerald-700">
+                        Apply directly on the IRS website at no cost. Avoid paid services that charge for what the IRS offers for free.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                  <p className="font-semibold text-slate-900 mb-3">Information You'll Need for Form SS-4</p>
+                  <div className="space-y-2 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Legal Business Name:</span>
+                      <span className="font-medium text-slate-900">{fullBusinessName || "Not set"}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">State of Formation:</span>
+                      <span className="font-medium text-slate-900">{selectedState?.name || "Not set"}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">Business Address:</span>
+                      <span className="font-medium text-slate-900 capitalize">{addressType || "Not set"}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">NAICS/Industry Code:</span>
+                      <span className="font-medium text-slate-900">{naicsCode || "Not set"}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
+                  <div className="p-4">
+                    <p className="font-semibold text-slate-900 mb-2">How to Apply for Your EIN</p>
+                  </div>
+                  <div className="p-4 flex gap-3">
+                    <div className="w-7 h-7 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0 text-xs font-bold text-brand-700">1</div>
+                    <div>
+                      <p className="font-medium text-slate-900 text-sm">Visit the IRS EIN Online Application</p>
+                      <p className="text-xs text-slate-500 mt-0.5">Available Monday–Friday, 7am–10pm Eastern Time</p>
+                    </div>
+                  </div>
+                  <div className="p-4 flex gap-3">
+                    <div className="w-7 h-7 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0 text-xs font-bold text-brand-700">2</div>
+                    <div>
+                      <p className="font-medium text-slate-900 text-sm">Select your entity type (LLC, Corporation, etc.)</p>
+                      <p className="text-xs text-slate-500 mt-0.5">Choose the structure that matches your Articles of Organization</p>
+                    </div>
+                  </div>
+                  <div className="p-4 flex gap-3">
+                    <div className="w-7 h-7 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0 text-xs font-bold text-brand-700">3</div>
+                    <div>
+                      <p className="font-medium text-slate-900 text-sm">Enter your business details from the steps above</p>
+                      <p className="text-xs text-slate-500 mt-0.5">Business name, address, responsible party, and activity</p>
+                    </div>
+                  </div>
+                  <div className="p-4 flex gap-3">
+                    <div className="w-7 h-7 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0 text-xs font-bold text-emerald-700">4</div>
+                    <div>
+                      <p className="font-medium text-slate-900 text-sm">Receive your EIN immediately</p>
+                      <p className="text-xs text-slate-500 mt-0.5">Save your confirmation letter — you'll need this for banking</p>
+                    </div>
+                  </div>
+                </div>
+
+                <a
+                  href="https://www.irs.gov/businesses/small-businesses-self-employed/apply-for-an-employer-identification-number-ein-online"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block"
+                >
+                  <Button variant="outline" className="w-full h-12 gap-2 border-brand-200 text-brand-700 hover:bg-brand-50">
+                    <ExternalLink className="h-4 w-4" />
+                    Open IRS EIN Application (Free)
+                  </Button>
+                </a>
+
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+                  <div className="flex gap-3">
+                    <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold text-amber-800 mb-1">Watch Out for Scams</p>
+                      <p className="text-sm text-amber-700">
+                        Many websites charge $50–$300+ to file your SS-4. The IRS application is always free at irs.gov. Never pay a third party for an EIN.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className={`flex items-start space-x-3 p-4 rounded-xl border-2 transition-all ${
+                  einConfirmed ? "border-emerald-500 bg-emerald-50" : "border-slate-200"
+                }`}>
+                  <Checkbox 
+                    id="ein-confirmed"
+                    checked={einConfirmed}
+                    onCheckedChange={(checked) => setEinConfirmed(checked === true)}
+                    className="mt-1"
+                  />
+                  <Label htmlFor="ein-confirmed" className="flex-1 cursor-pointer">
+                    <span className="font-semibold text-slate-900">I have applied for or already have my EIN</span>
+                    <p className="text-sm text-slate-500">You can continue and come back to this step later</p>
+                  </Label>
+                </div>
+
+                <Button 
+                  onClick={nextStep}
+                  className="w-full h-12 bg-brand-600 hover:bg-brand-700"
+                  data-testid="button-next-step-6"
+                >
                   Continue to Professional Email
                   <ChevronRight className="h-4 w-4 ml-2" />
                 </Button>
@@ -958,10 +1122,10 @@ export function FormationWizard() {
           </motion.div>
         )}
 
-        {/* Step 6: Professional Email */}
-        {step === 6 && (
+        {/* Step 7: Professional Email */}
+        {step === 7 && (
           <motion.div
-            key="step6"
+            key="step7"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
@@ -1025,6 +1189,169 @@ export function FormationWizard() {
                   className="w-full h-12 bg-brand-600 hover:bg-brand-700"
                   data-testid="button-next-step-6"
                 >
+                  Continue to Business Website
+                  <ChevronRight className="h-4 w-4 ml-2" />
+                </Button>
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
+
+        {/* Step 8: Business Website */}
+        {step === 8 && (
+          <motion.div
+            key="step8"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -10 }}
+          >
+            <Card className="border-slate-100 shadow-lg">
+              <CardHeader className="text-center pb-2">
+                <div className="mx-auto w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center mb-4">
+                  <MonitorSmartphone className="h-7 w-7 text-brand-600" />
+                </div>
+                <CardTitle className="text-2xl">Build Your Business Website</CardTitle>
+                <CardDescription className="text-base">
+                  A professional website increases visibility, builds credibility, and helps customers find you.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+                  <div className="flex gap-3">
+                    <Lightbulb className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold text-blue-800 mb-1">Why You Need a Website</p>
+                      <p className="text-sm text-blue-700">
+                        81% of consumers research a business online before making a purchase. A website makes you discoverable and legitimate.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
+                  <div className="px-4 py-3 bg-gradient-to-r from-brand-50 to-blue-50">
+                    <p className="font-semibold text-slate-900">Essential Pages & Content for Visibility</p>
+                    <p className="text-xs text-slate-500 mt-0.5">Include these to maximize search rankings and customer trust</p>
+                  </div>
+
+                  <div className="p-4 flex gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                      <Building2 className="h-4 w-4 text-emerald-700" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-slate-900 text-sm">About Page</p>
+                      <p className="text-xs text-slate-500 mt-0.5">Your story, mission, team bios, and photos. Humanizes your brand and builds trust with potential customers.</p>
+                    </div>
+                  </div>
+
+                  <div className="p-4 flex gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center flex-shrink-0">
+                      <MapPin className="h-4 w-4 text-blue-700" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-slate-900 text-sm">Contact Page with NAP</p>
+                      <p className="text-xs text-slate-500 mt-0.5">Name, Address, Phone number — consistent across all listings. Add a contact form, email, and embedded Google Map.</p>
+                    </div>
+                  </div>
+
+                  <div className="p-4 flex gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-violet-100 flex items-center justify-center flex-shrink-0">
+                      <ClipboardList className="h-4 w-4 text-violet-700" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-slate-900 text-sm">Services / Products Page</p>
+                      <p className="text-xs text-slate-500 mt-0.5">Clearly describe what you offer with pricing if applicable. Use keywords your customers are searching for.</p>
+                    </div>
+                  </div>
+
+                  <div className="p-4 flex gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center flex-shrink-0">
+                      <Star className="h-4 w-4 text-amber-700" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-slate-900 text-sm">Testimonials & Reviews</p>
+                      <p className="text-xs text-slate-500 mt-0.5">Social proof from real customers. Link to Google Reviews and display ratings to build immediate credibility.</p>
+                    </div>
+                  </div>
+
+                  <div className="p-4 flex gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-rose-100 flex items-center justify-center flex-shrink-0">
+                      <Shield className="h-4 w-4 text-rose-700" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-slate-900 text-sm">Trust Signals</p>
+                      <p className="text-xs text-slate-500 mt-0.5">Privacy policy, terms of service, SSL certificate badge, BBB accreditation, industry certifications, and licenses.</p>
+                    </div>
+                  </div>
+
+                  <div className="p-4 flex gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-cyan-100 flex items-center justify-center flex-shrink-0">
+                      <TrendingUp className="h-4 w-4 text-cyan-700" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-slate-900 text-sm">SEO Essentials</p>
+                      <p className="text-xs text-slate-500 mt-0.5">Title tags, meta descriptions, H1 headings with keywords, alt text on images, and a Google Business Profile link.</p>
+                    </div>
+                  </div>
+
+                  <div className="p-4 flex gap-3">
+                    <div className="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center flex-shrink-0">
+                      <Globe className="h-4 w-4 text-indigo-700" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-slate-900 text-sm">Blog / Content Section</p>
+                      <p className="text-xs text-slate-500 mt-0.5">Regular content boosts search rankings. Write about industry topics, how-tos, and local community involvement.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <Label className="text-sm font-medium text-slate-700 mb-3 block">Choose a Website Platform</Label>
+                  <RadioGroup value={websiteBuilder} onValueChange={setWebsiteBuilder} className="space-y-3">
+                    {[
+                      { id: "wordpress", name: "WordPress", desc: "wordpress.org — Most flexible, powers 40%+ of the web", best: "Best for blogs & custom sites" },
+                      { id: "squarespace", name: "Squarespace", desc: "squarespace.com — Beautiful templates, all-in-one", best: "Best for visual businesses" },
+                      { id: "wix", name: "Wix", desc: "wix.com — Drag-and-drop, easy for beginners", best: "Best for getting started fast" },
+                      { id: "shopify", name: "Shopify", desc: "shopify.com — Built for e-commerce businesses", best: "Best for selling products" },
+                      { id: "godaddy-web", name: "GoDaddy Website Builder", desc: "godaddy.com — Domain + hosting + website bundle", best: "Best for simplicity" },
+                    ].map((builder) => (
+                      <label 
+                        key={builder.id}
+                        htmlFor={`builder-${builder.id}`}
+                        className={`flex items-center space-x-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                          websiteBuilder === builder.id ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:border-slate-300"
+                        }`}
+                      >
+                        <RadioGroupItem value={builder.id} id={`builder-${builder.id}`} />
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-slate-900">{builder.name}</span>
+                            <Badge variant="outline" className="text-[10px] bg-brand-50 text-brand-700 border-brand-200">{builder.best}</Badge>
+                          </div>
+                          <p className="text-sm text-slate-500">{builder.desc}</p>
+                        </div>
+                      </label>
+                    ))}
+                  </RadioGroup>
+                </div>
+
+                <div className="bg-slate-100 rounded-xl p-4">
+                  <p className="text-sm font-medium text-slate-700 mb-2">Quick Launch Checklist</p>
+                  <div className="grid grid-cols-2 gap-2 text-xs text-slate-600">
+                    <div className="flex items-center gap-1.5"><Check className="h-3 w-3 text-emerald-500" /> Custom domain name</div>
+                    <div className="flex items-center gap-1.5"><Check className="h-3 w-3 text-emerald-500" /> SSL certificate (HTTPS)</div>
+                    <div className="flex items-center gap-1.5"><Check className="h-3 w-3 text-emerald-500" /> Mobile-responsive design</div>
+                    <div className="flex items-center gap-1.5"><Check className="h-3 w-3 text-emerald-500" /> Google Analytics installed</div>
+                    <div className="flex items-center gap-1.5"><Check className="h-3 w-3 text-emerald-500" /> Fast page load speed</div>
+                    <div className="flex items-center gap-1.5"><Check className="h-3 w-3 text-emerald-500" /> Clear call-to-action buttons</div>
+                  </div>
+                </div>
+
+                <Button 
+                  onClick={nextStep}
+                  className="w-full h-12 bg-brand-600 hover:bg-brand-700"
+                  data-testid="button-next-step-8"
+                >
                   Continue to 411 Directory
                   <ChevronRight className="h-4 w-4 ml-2" />
                 </Button>
@@ -1033,10 +1360,10 @@ export function FormationWizard() {
           </motion.div>
         )}
 
-        {/* Step 7: 411 Directory */}
-        {step === 7 && (
+        {/* Step 9: 411 Directory */}
+        {step === 9 && (
           <motion.div
-            key="step7"
+            key="step9"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
@@ -1185,7 +1512,7 @@ export function FormationWizard() {
                 <Button 
                   onClick={nextStep}
                   className="w-full h-12 bg-brand-600 hover:bg-brand-700"
-                  data-testid="button-next-step-7"
+                  data-testid="button-next-step-9"
                 >
                   Continue to Bank Account
                   <ChevronRight className="h-4 w-4 ml-2" />
@@ -1195,10 +1522,10 @@ export function FormationWizard() {
           </motion.div>
         )}
 
-        {/* Step 8: Bank Account */}
-        {step === 8 && (
+        {/* Step 10: Bank Account */}
+        {step === 10 && (
           <motion.div
-            key="step8"
+            key="step10"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
@@ -1275,14 +1602,14 @@ export function FormationWizard() {
                   </RadioGroup>
                 </div>
 
-                {step8Partners?.data && step8Partners.data.length > 0 && (
+                {step10Partners?.data && step10Partners.data.length > 0 && (
                   <div className="border-t border-slate-100 pt-6">
                     <div className="flex items-center gap-2 mb-4">
                       <Handshake className="h-5 w-5 text-brand-600" />
                       <p className="font-semibold text-slate-900">Recommended Banking Partners</p>
                     </div>
                     <div className="space-y-3">
-                      {step8Partners.data.map((partner) => (
+                      {step10Partners.data.map((partner) => (
                         <div key={partner.id} className={`p-4 rounded-xl border-2 ${partner.recommended === "true" ? "border-brand-200 bg-brand-50/50" : "border-slate-200"}`}>
                           <div className="flex items-center gap-2 mb-1">
                             <span className="font-semibold text-slate-900">{partner.name}</span>
@@ -1308,7 +1635,7 @@ export function FormationWizard() {
                             </ul>
                           )}
                           <a
-                            href={`/api/partners/${partner.id}/redirect?ref=wizard-step8`}
+                            href={`/api/partners/${partner.id}/redirect?ref=wizard-step10`}
                             target="_blank"
                             rel="noopener noreferrer"
                           >
@@ -1337,8 +1664,8 @@ export function FormationWizard() {
 
                 <Button 
                   onClick={() => {
-                    setStep(9);
-                    saveProgress(9, { bankSelected }, "true");
+                    setStep(11);
+                    saveProgress(11, { bankSelected }, "true");
                   }}
                   disabled={!bankSelected}
                   className="w-full h-12 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300"
@@ -1352,7 +1679,7 @@ export function FormationWizard() {
           </motion.div>
         )}
 
-        {step === 9 && (
+        {step === 11 && (
           <motion.div
             key="step-complete"
             initial={{ opacity: 0, scale: 0.95 }}
@@ -1371,7 +1698,7 @@ export function FormationWizard() {
                 </motion.div>
                 <h2 className="text-3xl font-heading font-bold mb-2">Congratulations!</h2>
                 <p className="text-emerald-100 text-lg">
-                  You've completed the 8-step business formation guide.
+                  You've completed the 10-step business formation guide.
                 </p>
               </div>
 

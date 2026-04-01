@@ -31,7 +31,7 @@ async function upsertMissingPartners() {
         regularUrl: "https://www.lili.co",
         commissionType: "referral",
         recommended: "false",
-        wizardSteps: [8],
+        wizardSteps: [10],
         features: ["No monthly fees", "Automatic tax savings bucket", "Built-in invoicing", "Expense tracking"],
         active: "true",
       },
@@ -52,16 +52,66 @@ async function upsertMissingPartners() {
         active: "true",
       },
     },
+    {
+      name: "Mercury",
+      data: {
+        name: "Mercury",
+        category: "Banking",
+        description: "Modern banking built for startups. No monthly fees, FDIC insured, free wires.",
+        affiliateUrl: "https://mercury.com",
+        regularUrl: "https://mercury.com",
+        commissionType: "referral",
+        recommended: "true",
+        recommendedReason: "Best online business bank for startups with no fees, fast account opening, and excellent integrations.",
+        wizardSteps: [10],
+        features: ["No monthly fees or minimums", "FDIC insured up to $5M", "Free domestic wires", "API and integrations"],
+        active: "true",
+      },
+    },
+    {
+      name: "Relay",
+      data: {
+        name: "Relay",
+        category: "Banking",
+        description: "Free business banking with up to 20 checking accounts and profit-first budgeting.",
+        affiliateUrl: "https://www.relayfi.com",
+        regularUrl: "https://www.relayfi.com",
+        commissionType: "referral",
+        recommended: "true",
+        recommendedReason: "Great for profit-first budgeting with multiple free checking accounts and no hidden fees.",
+        wizardSteps: [10],
+        features: ["No monthly fees", "Up to 20 checking accounts", "Profit-first budgeting", "Automatic savings rules"],
+        active: "true",
+      },
+    },
+    {
+      name: "Bluevine",
+      data: {
+        name: "Bluevine",
+        category: "Banking",
+        description: "High-yield business checking with 2.0% APY and no monthly fees.",
+        affiliateUrl: "https://www.bluevine.com",
+        regularUrl: "https://www.bluevine.com",
+        commissionType: "referral",
+        recommended: "false",
+        wizardSteps: [10],
+        features: ["2.0% APY on balances up to $250K", "No monthly fees", "No minimum balance", "Free standard checkbooks"],
+        active: "true",
+      },
+    },
   ];
 
   for (const entry of expectedPartners) {
-    const [existing] = await db.select({ id: partners.id })
+    const [existing] = await db.select({ id: partners.id, wizardSteps: partners.wizardSteps })
       .from(partners)
       .where(eq(partners.name, entry.name))
       .limit(1);
     if (!existing) {
       await db.insert(partners).values(entry.data);
       console.log(`Upserted missing partner: ${entry.name}`);
+    } else if (entry.data.wizardSteps && JSON.stringify(existing.wizardSteps) !== JSON.stringify(entry.data.wizardSteps)) {
+      await db.update(partners).set({ wizardSteps: entry.data.wizardSteps }).where(eq(partners.name, entry.name));
+      console.log(`Updated wizardSteps for partner: ${entry.name}`);
     }
   }
 }
@@ -108,7 +158,7 @@ async function seedPartners() {
       commissionType: "referral",
       recommended: "true",
       recommendedReason: "Best online business bank for startups with no fees, fast account opening, and excellent integrations.",
-      wizardSteps: [8],
+      wizardSteps: [10],
       features: ["No monthly fees or minimums", "FDIC insured up to $5M", "Free domestic wires", "API and integrations"],
       active: "true",
     },
@@ -121,7 +171,7 @@ async function seedPartners() {
       commissionType: "referral",
       recommended: "true",
       recommendedReason: "Great for profit-first budgeting with multiple free checking accounts and no hidden fees.",
-      wizardSteps: [8],
+      wizardSteps: [10],
       features: ["No monthly fees", "Up to 20 checking accounts", "Profit-first budgeting", "Automatic savings rules"],
       active: "true",
     },
@@ -133,7 +183,7 @@ async function seedPartners() {
       regularUrl: "https://www.bluevine.com",
       commissionType: "referral",
       recommended: "false",
-      wizardSteps: [8],
+      wizardSteps: [10],
       features: ["2.0% APY on balances up to $250K", "No monthly fees", "No minimum balance", "Free standard checkbooks"],
       active: "true",
     },
@@ -245,7 +295,7 @@ async function seedPartners() {
       regularUrl: "https://www.lili.co",
       commissionType: "referral",
       recommended: "false",
-      wizardSteps: [8],
+      wizardSteps: [10],
       features: ["No monthly fees", "Automatic tax savings bucket", "Built-in invoicing", "Expense tracking"],
       active: "true",
     },

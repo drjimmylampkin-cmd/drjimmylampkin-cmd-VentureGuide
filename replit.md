@@ -30,7 +30,7 @@ Preferred communication style: Simple, everyday language.
 - **Features**: Cross-platform iOS/Android support, adapted 8-step formation wizard, AI chat with streaming responses, push notifications.
 
 ### Core Features
-- **Business Formation Wizard**: An 8-step guided process covering business name, state selection, address, NAICS code, professional email, 411 directory listing, and bank account setup.
+- **Business Formation Wizard**: A 10-step guided process covering business name, name search, state selection, address, NAICS code, EIN/SS-4 application, professional email, business website (visibility & credibility guidance), 411 directory listing, and bank account setup.
 - **User Dashboard & Saved Progress**: Tracks user progress in the wizard and saves generated documents.
 - **Partnership & Affiliate Integration**: Recommends services (e.g., registered agents, banking) relevant to wizard steps and on a dedicated partners page, with affiliate click tracking.
 - **Post-Formation Checklist**: Provides 18 actionable items across legal, financial, operational, and growth categories, with progress tracking and Pro-gated AI tips.
