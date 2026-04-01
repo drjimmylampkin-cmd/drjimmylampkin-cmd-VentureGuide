@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Check, CreditCard, DollarSign, PieChart, Landmark, ExternalLink, Loader2, Sparkles, TrendingUp, Gift, Zap } from "lucide-react";
+import { Check, CreditCard, DollarSign, PieChart, Landmark, ExternalLink, Loader2, Sparkles, TrendingUp, Gift, Zap, Users, Globe } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -19,9 +19,11 @@ const CATEGORY_CONFIG: Record<string, { label: string; icon: React.ComponentType
   grants: { label: "Grants & Mentorship", icon: Gift },
   fintech: { label: "Fintech", icon: Zap },
   alternative: { label: "Alternative Funding", icon: TrendingUp },
+  minority: { label: "Minority-Owned Banks", icon: Users },
+  international: { label: "International Banks", icon: Globe },
 };
 
-const CATEGORY_ORDER = ["banking", "credit", "loans", "grants", "fintech", "alternative"];
+const CATEGORY_ORDER = ["banking", "credit", "loans", "grants", "fintech", "alternative", "minority", "international"];
 
 interface FundingOptionAPI {
   id: number;
