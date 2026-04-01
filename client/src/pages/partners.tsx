@@ -113,7 +113,7 @@ export default function Partners() {
         {isLoading && (
           <div className="flex items-center justify-center py-20">
             <Loader2 className="h-8 w-8 animate-spin text-brand-500" />
-            <span className="ml-3 text-slate-500">Loading partners...</span>
+            <span className="ml-3 text-slate-500 dark:text-slate-400">Loading partners...</span>
           </div>
         )}
 
@@ -128,18 +128,18 @@ export default function Partners() {
           return (
             <div key={category} className="mb-12">
               <div className="flex items-center gap-3 mb-6">
-                <div className="w-10 h-10 bg-brand-50 rounded-xl flex items-center justify-center text-brand-600">
+                <div className="w-10 h-10 bg-brand-50 dark:bg-brand-900/30 rounded-xl flex items-center justify-center text-brand-600 dark:text-brand-400">
                   <Icon className="h-5 w-5" />
                 </div>
-                <h2 className="text-2xl font-heading font-bold text-slate-900">{category}</h2>
+                <h2 className="text-2xl font-heading font-bold text-slate-900 dark:text-white">{category}</h2>
               </div>
 
               <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {catPartners.map((partner) => (
-                  <Card key={partner.id} className={`shadow-lg relative ${partner.recommended === "true" ? "border-t-4 border-t-brand-500" : ""}`}>
+                  <Card key={partner.id} className={`shadow-lg relative dark:bg-slate-800/50 dark:border-slate-700 ${partner.recommended === "true" ? "border-t-4 border-t-brand-500" : ""}`}>
                     {partner.recommended === "true" && (
                       <div className="absolute top-3 right-3">
-                        <Badge className="bg-brand-100 text-brand-700 border-brand-200 gap-1">
+                        <Badge className="bg-brand-100 text-brand-700 border-brand-200 dark:bg-brand-900/50 dark:text-brand-300 dark:border-brand-700 gap-1">
                           <Star className="h-3 w-3 fill-brand-500" /> Recommended
                         </Badge>
                       </div>
@@ -150,8 +150,8 @@ export default function Partners() {
                     </CardHeader>
                     <CardContent>
                       {partner.recommendedReason && partner.recommended === "true" && (
-                        <div className="bg-brand-50 border border-brand-100 rounded-lg p-3 mb-4">
-                          <p className="text-xs font-medium text-brand-700">
+                        <div className="bg-brand-50 dark:bg-brand-900/30 border border-brand-100 dark:border-brand-800 rounded-lg p-3 mb-4">
+                          <p className="text-xs font-medium text-brand-700 dark:text-brand-300">
                             Why we recommend: {partner.recommendedReason}
                           </p>
                         </div>
@@ -160,7 +160,7 @@ export default function Partners() {
                       {partner.features && partner.features.length > 0 && (
                         <ul className="space-y-2 mb-6">
                           {partner.features.map((feat, j) => (
-                            <li key={j} className="flex items-start gap-2 text-sm text-slate-600">
+                            <li key={j} className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-400">
                               <Check className="h-4 w-4 text-emerald-500 mt-0.5 flex-shrink-0" />
                               {feat}
                             </li>
@@ -186,8 +186,8 @@ export default function Partners() {
           );
         })}
 
-        <div className="mt-16 bg-slate-50 border border-slate-200 rounded-xl p-6 text-center">
-          <p className="text-sm text-slate-500 max-w-3xl mx-auto">
+        <div className="mt-16 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-xl p-6 text-center">
+          <p className="text-sm text-slate-500 dark:text-slate-400 max-w-3xl mx-auto">
             <strong>Affiliate Disclosure:</strong> Some links on this page may be affiliate links. 
             This means VentureGuide may earn a small commission if you sign up through our links, 
             at no additional cost to you. We only recommend services we have vetted and believe 

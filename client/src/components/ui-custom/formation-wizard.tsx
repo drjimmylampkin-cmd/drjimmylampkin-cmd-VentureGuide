@@ -390,7 +390,7 @@ export function FormationWizard() {
             variant="ghost" 
             size="sm"
             onClick={prevStep}
-            className="text-slate-500 hover:text-slate-900 -ml-2"
+            className="text-slate-500 hover:text-slate-900 dark:hover:text-white -ml-2"
             data-testid="button-back"
           >
             <ArrowLeft className="h-4 w-4 mr-2" />
@@ -400,7 +400,7 @@ export function FormationWizard() {
             Step {step} of {totalSteps}
           </div>
         </div>
-        <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+        <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
           <motion.div 
             initial={{ width: 0 }} 
             animate={{ width: `${progressPercent}%` }} 
@@ -423,7 +423,7 @@ export function FormationWizard() {
                   ? 'border-brand-600 bg-brand-50' 
                   : s.num < step 
                     ? 'border-emerald-500 bg-emerald-50' 
-                    : 'border-slate-200 bg-white'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800'
               }`}>
                 {s.num < step ? <Check className="h-4 w-4" /> : s.num}
               </div>
@@ -443,7 +443,7 @@ export function FormationWizard() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
           >
-            <Card className="border-slate-100 shadow-lg">
+            <Card className="border-slate-100 dark:border-slate-700 dark:bg-slate-800/50 shadow-lg">
               <CardHeader className="text-center pb-2">
                 <div className="mx-auto w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center mb-4">
                   <Building2 className="h-7 w-7 text-brand-600" />
@@ -520,14 +520,14 @@ export function FormationWizard() {
                   </div>
 
                   {fullBusinessName.trim() && (
-                    <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                    <div className="p-4 bg-slate-50 dark:bg-slate-700/50 rounded-xl border border-slate-200 dark:border-slate-600">
                       <p className="text-xs text-slate-500 mb-1">Preview</p>
-                      <p className="text-xl font-bold text-slate-900" data-testid="text-name-preview">{fullBusinessName}</p>
+                      <p className="text-xl font-bold text-slate-900 dark:text-white" data-testid="text-name-preview">{fullBusinessName}</p>
                     </div>
                   )}
                 </div>
 
-                <div className="border-t border-slate-100 pt-6">
+                <div className="border-t border-slate-100 dark:border-slate-700 pt-6">
                   <button
                     type="button"
                     onClick={() => setShowNameGen(!showNameGen)}
@@ -562,7 +562,7 @@ export function FormationWizard() {
                         placeholder="Optional keywords (e.g. summit, peak, river)"
                         value={nameGenKeywords}
                         onChange={(e) => setNameGenKeywords(e.target.value)}
-                        className="bg-white"
+                        className="bg-white dark:bg-slate-800"
                       />
 
                       {nameGenLoading && (
@@ -586,7 +586,7 @@ export function FormationWizard() {
                               className="w-full text-left p-3 rounded-lg border border-slate-200 hover:border-brand-300 hover:bg-brand-50 transition-all group"
                             >
                               <div className="flex items-center justify-between mb-1">
-                                <span className="font-semibold text-slate-900 group-hover:text-brand-700">{s.name}</span>
+                                <span className="font-semibold text-slate-900 dark:text-white group-hover:text-brand-700">{s.name}</span>
                                 <Badge
                                   variant="outline"
                                   className={s.risk === "low"
@@ -628,7 +628,7 @@ export function FormationWizard() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
           >
-            <Card className="border-slate-100 shadow-lg">
+            <Card className="border-slate-100 dark:border-slate-700 dark:bg-slate-800/50 shadow-lg">
               <CardHeader className="text-center pb-2">
                 <div className="mx-auto w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center mb-4">
                   <SearchIcon className="h-7 w-7 text-brand-600" />
@@ -639,9 +639,9 @@ export function FormationWizard() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                <div className="p-4 bg-slate-50 dark:bg-slate-700/50 rounded-xl border border-slate-200 dark:border-slate-600">
                   <p className="text-xs text-slate-500 mb-1">Your Business Name</p>
-                  <p className="text-xl font-bold text-slate-900">{fullBusinessName || "Not set"}</p>
+                  <p className="text-xl font-bold text-slate-900 dark:text-white">{fullBusinessName || "Not set"}</p>
                 </div>
 
                 <div className="space-y-3">
@@ -728,7 +728,7 @@ export function FormationWizard() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
           >
-            <Card className="border-slate-100 shadow-lg">
+            <Card className="border-slate-100 dark:border-slate-700 dark:bg-slate-800/50 shadow-lg">
               <CardHeader className="text-center pb-2">
                 <div className="mx-auto w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center mb-4">
                   <MapPin className="h-7 w-7 text-brand-600" />
@@ -818,7 +818,7 @@ export function FormationWizard() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
           >
-            <Card className="border-slate-100 shadow-lg">
+            <Card className="border-slate-100 dark:border-slate-700 dark:bg-slate-800/50 shadow-lg">
               <CardHeader className="text-center pb-2">
                 <div className="mx-auto w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center mb-4">
                   <Building2 className="h-7 w-7 text-brand-600" />
@@ -856,33 +856,33 @@ export function FormationWizard() {
                   </div>
                 </div>
 
-                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setShowVirtualOffices(!showVirtualOffices)}
-                    className="w-full flex items-center justify-between px-4 py-3 bg-gradient-to-r from-brand-50 to-blue-50 border-b border-slate-200 text-left"
+                    className="w-full flex items-center justify-between px-4 py-3 bg-gradient-to-r from-brand-50 to-blue-50 dark:from-brand-900/30 dark:to-blue-900/30 border-b border-slate-200 dark:border-slate-700 text-left"
                   >
                     <div className="flex items-center gap-2">
                       <Building2 className="h-4 w-4 text-brand-600" />
-                      <span className="font-semibold text-slate-900">Virtual Office Providers</span>
+                      <span className="font-semibold text-slate-900 dark:text-white">Virtual Office Providers</span>
                       <Badge variant="secondary" className="text-[10px]">10 Options</Badge>
                     </div>
                     <ChevronRight className={`h-4 w-4 text-slate-400 transition-transform ${showVirtualOffices ? "rotate-90" : ""}`} />
                   </button>
                   {showVirtualOffices && (
-                    <div className="max-h-[320px] overflow-y-auto divide-y divide-slate-100">
+                    <div className="max-h-[320px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700">
                       {VIRTUAL_OFFICE_PROVIDERS.map((p, i) => (
                         <a key={i} href={p.url} target="_blank" rel="noopener noreferrer"
-                          className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 transition-colors group">
+                          className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors group">
                           <div className="w-7 h-7 rounded-lg bg-brand-100 flex items-center justify-center flex-shrink-0 mt-0.5">
                             <Building2 className="h-3.5 w-3.5 text-brand-600" />
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-medium text-sm text-slate-900 group-hover:text-brand-600 transition-colors">{p.name}</span>
+                              <span className="font-medium text-sm text-slate-900 dark:text-white group-hover:text-brand-600 transition-colors">{p.name}</span>
                               <Badge variant="outline" className={`text-[10px] leading-none py-0.5 ${
                                 p.price === "From $49/mo" || p.price.startsWith("From") ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
-                                "bg-slate-50 text-slate-600 border-slate-200"
+                                "bg-slate-50 dark:bg-slate-700 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-600"
                               }`}>{p.price}</Badge>
                             </div>
                             <p className="text-xs text-slate-500 mt-0.5">{p.description}</p>
@@ -894,33 +894,33 @@ export function FormationWizard() {
                   )}
                 </div>
 
-                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setShowRegisteredAgents(!showRegisteredAgents)}
-                    className="w-full flex items-center justify-between px-4 py-3 bg-gradient-to-r from-emerald-50 to-teal-50 border-b border-slate-200 text-left"
+                    className="w-full flex items-center justify-between px-4 py-3 bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-900/30 dark:to-teal-900/30 border-b border-slate-200 dark:border-slate-700 text-left"
                   >
                     <div className="flex items-center gap-2">
                       <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                      <span className="font-semibold text-slate-900">Registered Agent Services</span>
+                      <span className="font-semibold text-slate-900 dark:text-white">Registered Agent Services</span>
                       <Badge variant="secondary" className="text-[10px]">10 Options</Badge>
                     </div>
                     <ChevronRight className={`h-4 w-4 text-slate-400 transition-transform ${showRegisteredAgents ? "rotate-90" : ""}`} />
                   </button>
                   {showRegisteredAgents && (
-                    <div className="max-h-[320px] overflow-y-auto divide-y divide-slate-100">
+                    <div className="max-h-[320px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700">
                       {REGISTERED_AGENT_SERVICES.map((p, i) => (
                         <a key={i} href={p.url} target="_blank" rel="noopener noreferrer"
-                          className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 transition-colors group">
+                          className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors group">
                           <div className="w-7 h-7 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0 mt-0.5">
                             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-medium text-sm text-slate-900 group-hover:text-brand-600 transition-colors">{p.name}</span>
+                              <span className="font-medium text-sm text-slate-900 dark:text-white group-hover:text-brand-600 transition-colors">{p.name}</span>
                               <Badge variant="outline" className={`text-[10px] leading-none py-0.5 ${
                                 p.price.includes("Free") ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
-                                "bg-slate-50 text-slate-600 border-slate-200"
+                                "bg-slate-50 dark:bg-slate-700 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-600"
                               }`}>{p.price}</Badge>
                             </div>
                             <p className="text-xs text-slate-500 mt-0.5">{p.description}</p>
@@ -932,33 +932,33 @@ export function FormationWizard() {
                   )}
                 </div>
 
-                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setShowPhoneProviders(!showPhoneProviders)}
-                    className="w-full flex items-center justify-between px-4 py-3 bg-gradient-to-r from-violet-50 to-purple-50 border-b border-slate-200 text-left"
+                    className="w-full flex items-center justify-between px-4 py-3 bg-gradient-to-r from-violet-50 to-purple-50 dark:from-violet-900/30 dark:to-purple-900/30 border-b border-slate-200 dark:border-slate-700 text-left"
                   >
                     <div className="flex items-center gap-2">
                       <Phone className="h-4 w-4 text-violet-600" />
-                      <span className="font-semibold text-slate-900">Business Phone Number</span>
+                      <span className="font-semibold text-slate-900 dark:text-white">Business Phone Number</span>
                       <Badge variant="secondary" className="text-[10px]">10 Options</Badge>
                     </div>
                     <ChevronRight className={`h-4 w-4 text-slate-400 transition-transform ${showPhoneProviders ? "rotate-90" : ""}`} />
                   </button>
                   {showPhoneProviders && (
-                    <div className="max-h-[320px] overflow-y-auto divide-y divide-slate-100">
+                    <div className="max-h-[320px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700">
                       {BUSINESS_PHONE_PROVIDERS.map((p, i) => (
                         <a key={i} href={p.url} target="_blank" rel="noopener noreferrer"
-                          className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 transition-colors group">
+                          className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors group">
                           <div className="w-7 h-7 rounded-lg bg-violet-100 flex items-center justify-center flex-shrink-0 mt-0.5">
                             <Phone className="h-3.5 w-3.5 text-violet-600" />
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-medium text-sm text-slate-900 group-hover:text-brand-600 transition-colors">{p.name}</span>
+                              <span className="font-medium text-sm text-slate-900 dark:text-white group-hover:text-brand-600 transition-colors">{p.name}</span>
                               <Badge variant="outline" className={`text-[10px] leading-none py-0.5 ${
                                 p.price.includes("Free") ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
-                                "bg-slate-50 text-slate-600 border-slate-200"
+                                "bg-slate-50 dark:bg-slate-700 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-600"
                               }`}>{p.price}</Badge>
                             </div>
                             <p className="text-xs text-slate-500 mt-0.5">{p.description}</p>
@@ -972,48 +972,48 @@ export function FormationWizard() {
 
                 <RadioGroup value={addressType} onValueChange={setAddressType} className="space-y-3">
                   <label htmlFor="virtual" className={`flex items-center space-x-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                    addressType === "virtual" ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:border-slate-300"
+                    addressType === "virtual" ? "border-brand-500 bg-brand-50" : "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
                   }`}>
                     <RadioGroupItem value="virtual" id="virtual" data-testid="radio-virtual" />
                     <div className="flex-1">
-                      <span className="font-semibold text-slate-900">Virtual Office Space</span>
+                      <span className="font-semibold text-slate-900 dark:text-white">Virtual Office Space</span>
                       <p className="text-sm text-slate-500">Professional address without physical presence</p>
                     </div>
                     <Badge variant="secondary" className="bg-emerald-100 text-emerald-700">Recommended</Badge>
                   </label>
                   <label htmlFor="agent" className={`flex items-center space-x-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                    addressType === "agent" ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:border-slate-300"
+                    addressType === "agent" ? "border-brand-500 bg-brand-50" : "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
                   }`}>
                     <RadioGroupItem value="agent" id="agent" data-testid="radio-agent" />
                     <div className="flex-1">
-                      <span className="font-semibold text-slate-900">Registered Agent Address</span>
+                      <span className="font-semibold text-slate-900 dark:text-white">Registered Agent Address</span>
                       <p className="text-sm text-slate-500">Use your registered agent's address</p>
                     </div>
                   </label>
                   <label htmlFor="commercial" className={`flex items-center space-x-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                    addressType === "commercial" ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:border-slate-300"
+                    addressType === "commercial" ? "border-brand-500 bg-brand-50" : "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
                   }`}>
                     <RadioGroupItem value="commercial" id="commercial" data-testid="radio-commercial" />
                     <div className="flex-1">
-                      <span className="font-semibold text-slate-900">Commercial Office</span>
+                      <span className="font-semibold text-slate-900 dark:text-white">Commercial Office</span>
                       <p className="text-sm text-slate-500">Physical office or coworking space</p>
                     </div>
                   </label>
                 </RadioGroup>
 
                 {step4Partners?.data && step4Partners.data.length > 0 && (
-                  <div className="border-t border-slate-100 pt-6">
+                  <div className="border-t border-slate-100 dark:border-slate-700 pt-6">
                     <div className="flex items-center gap-2 mb-4">
                       <Handshake className="h-5 w-5 text-brand-600" />
-                      <p className="font-semibold text-slate-900">Recommended Registered Agents</p>
+                      <p className="font-semibold text-slate-900 dark:text-white">Recommended Registered Agents</p>
                     </div>
                     <div className="space-y-3">
                       {step4Partners.data.map((partner) => (
-                        <div key={partner.id} className={`p-4 rounded-xl border-2 ${partner.recommended === "true" ? "border-brand-200 bg-brand-50/50" : "border-slate-200"}`}>
+                        <div key={partner.id} className={`p-4 rounded-xl border-2 ${partner.recommended === "true" ? "border-brand-200 bg-brand-50/50 dark:bg-brand-900/20" : "border-slate-200 dark:border-slate-700"}`}>
                           <div className="flex items-start justify-between mb-2">
                             <div>
                               <div className="flex items-center gap-2">
-                                <span className="font-semibold text-slate-900">{partner.name}</span>
+                                <span className="font-semibold text-slate-900 dark:text-white">{partner.name}</span>
                                 {partner.recommended === "true" && (
                                   <Badge className="bg-brand-100 text-brand-700 border-brand-200 text-xs gap-1">
                                     <Star className="h-3 w-3 fill-brand-500" /> Recommended
@@ -1024,14 +1024,14 @@ export function FormationWizard() {
                             </div>
                           </div>
                           {partner.recommended === "true" && partner.recommendedReason && (
-                            <p className="text-xs text-brand-700 bg-brand-50 rounded-lg px-3 py-2 mt-2">
+                            <p className="text-xs text-brand-700 bg-brand-50 dark:bg-brand-900/20 rounded-lg px-3 py-2 mt-2">
                               {partner.recommendedReason}
                             </p>
                           )}
                           {partner.features && (
                             <ul className="flex flex-wrap gap-x-4 gap-y-1 mt-2 mb-3">
                               {partner.features.slice(0, 3).map((f, i) => (
-                                <li key={i} className="flex items-center gap-1 text-xs text-slate-600">
+                                <li key={i} className="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400">
                                   <Check className="h-3 w-3 text-emerald-500" /> {f}
                                 </li>
                               ))}
@@ -1077,7 +1077,7 @@ export function FormationWizard() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
           >
-            <Card className="border-slate-100 shadow-lg">
+            <Card className="border-slate-100 dark:border-slate-700 dark:bg-slate-800/50 shadow-lg">
               <CardHeader className="text-center pb-2">
                 <div className="mx-auto w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center mb-4">
                   <Hash className="h-7 w-7 text-brand-600" />
@@ -1147,7 +1147,7 @@ export function FormationWizard() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
           >
-            <Card className="border-slate-100 shadow-lg">
+            <Card className="border-slate-100 dark:border-slate-700 dark:bg-slate-800/50 shadow-lg">
               <CardHeader className="text-center pb-2">
                 <div className="mx-auto w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center mb-4">
                   <FileText className="h-7 w-7 text-brand-600" />
@@ -1170,57 +1170,57 @@ export function FormationWizard() {
                   </div>
                 </div>
 
-                <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
-                  <p className="font-semibold text-slate-900 mb-3">Information You'll Need for Form SS-4</p>
+                <div className="p-4 bg-slate-50 dark:bg-slate-700/50 rounded-xl border border-slate-200 dark:border-slate-600">
+                  <p className="font-semibold text-slate-900 dark:text-white mb-3">Information You'll Need for Form SS-4</p>
                   <div className="space-y-2 text-sm">
                     <div className="flex justify-between">
                       <span className="text-slate-500">Legal Business Name:</span>
-                      <span className="font-medium text-slate-900">{fullBusinessName || "Not set"}</span>
+                      <span className="font-medium text-slate-900 dark:text-white">{fullBusinessName || "Not set"}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">State of Formation:</span>
-                      <span className="font-medium text-slate-900">{selectedState?.name || "Not set"}</span>
+                      <span className="font-medium text-slate-900 dark:text-white">{selectedState?.name || "Not set"}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">Business Address:</span>
-                      <span className="font-medium text-slate-900 capitalize">{addressType || "Not set"}</span>
+                      <span className="font-medium text-slate-900 dark:text-white capitalize">{addressType || "Not set"}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">NAICS/Industry Code:</span>
-                      <span className="font-medium text-slate-900">{naicsCode || "Not set"}</span>
+                      <span className="font-medium text-slate-900 dark:text-white">{naicsCode || "Not set"}</span>
                     </div>
                   </div>
                 </div>
 
-                <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
+                <div className="border border-slate-200 dark:border-slate-700 rounded-xl divide-y divide-slate-100 dark:divide-slate-700">
                   <div className="p-4">
-                    <p className="font-semibold text-slate-900 mb-2">How to Apply for Your EIN</p>
+                    <p className="font-semibold text-slate-900 dark:text-white mb-2">How to Apply for Your EIN</p>
                   </div>
                   <div className="p-4 flex gap-3">
                     <div className="w-7 h-7 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0 text-xs font-bold text-brand-700">1</div>
                     <div>
-                      <p className="font-medium text-slate-900 text-sm">Visit the IRS EIN Online Application</p>
+                      <p className="font-medium text-slate-900 dark:text-white text-sm">Visit the IRS EIN Online Application</p>
                       <p className="text-xs text-slate-500 mt-0.5">Available Monday–Friday, 7am–10pm Eastern Time</p>
                     </div>
                   </div>
                   <div className="p-4 flex gap-3">
                     <div className="w-7 h-7 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0 text-xs font-bold text-brand-700">2</div>
                     <div>
-                      <p className="font-medium text-slate-900 text-sm">Select your entity type (LLC, Corporation, etc.)</p>
+                      <p className="font-medium text-slate-900 dark:text-white text-sm">Select your entity type (LLC, Corporation, etc.)</p>
                       <p className="text-xs text-slate-500 mt-0.5">Choose the structure that matches your Articles of Organization</p>
                     </div>
                   </div>
                   <div className="p-4 flex gap-3">
                     <div className="w-7 h-7 rounded-full bg-brand-100 flex items-center justify-center flex-shrink-0 text-xs font-bold text-brand-700">3</div>
                     <div>
-                      <p className="font-medium text-slate-900 text-sm">Enter your business details from the steps above</p>
+                      <p className="font-medium text-slate-900 dark:text-white text-sm">Enter your business details from the steps above</p>
                       <p className="text-xs text-slate-500 mt-0.5">Business name, address, responsible party, and activity</p>
                     </div>
                   </div>
                   <div className="p-4 flex gap-3">
                     <div className="w-7 h-7 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0 text-xs font-bold text-emerald-700">4</div>
                     <div>
-                      <p className="font-medium text-slate-900 text-sm">Receive your EIN immediately</p>
+                      <p className="font-medium text-slate-900 dark:text-white text-sm">Receive your EIN immediately</p>
                       <p className="text-xs text-slate-500 mt-0.5">Save your confirmation letter — you'll need this for banking</p>
                     </div>
                   </div>
@@ -1260,7 +1260,7 @@ export function FormationWizard() {
                     className="mt-1"
                   />
                   <Label htmlFor="ein-confirmed" className="flex-1 cursor-pointer">
-                    <span className="font-semibold text-slate-900">I have applied for or already have my EIN</span>
+                    <span className="font-semibold text-slate-900 dark:text-white">I have applied for or already have my EIN</span>
                     <p className="text-sm text-slate-500">You can continue and come back to this step later</p>
                   </Label>
                 </div>
@@ -1286,7 +1286,7 @@ export function FormationWizard() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
           >
-            <Card className="border-slate-100 shadow-lg">
+            <Card className="border-slate-100 dark:border-slate-700 dark:bg-slate-800/50 shadow-lg">
               <CardHeader className="text-center pb-2">
                 <div className="mx-auto w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center mb-4">
                   <Mail className="h-7 w-7 text-brand-600" />
@@ -1297,7 +1297,7 @@ export function FormationWizard() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
+                <div className="p-4 bg-slate-50 dark:bg-slate-700/50 rounded-xl border border-slate-200 dark:border-slate-600">
                   <p className="text-xs text-slate-500 mb-1">Your email should look like:</p>
                   <p className="text-xl font-bold text-slate-900 font-mono">
                     info@{businessName.toLowerCase().replace(/\s+/g, '') || 'mybusiness'}.com
@@ -1311,29 +1311,29 @@ export function FormationWizard() {
 
                 <RadioGroup value={emailProvider} onValueChange={setEmailProvider} className="space-y-3">
                   <label htmlFor="google" className={`flex items-center space-x-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                    emailProvider === "google" ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:border-slate-300"
+                    emailProvider === "google" ? "border-brand-500 bg-brand-50" : "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
                   }`}>
                     <RadioGroupItem value="google" id="google" data-testid="radio-google" />
                     <div className="flex-1">
-                      <span className="font-semibold text-slate-900">Google Workspace</span>
+                      <span className="font-semibold text-slate-900 dark:text-white">Google Workspace</span>
                       <p className="text-sm text-slate-500">workspace.google.com - Professional Gmail with your domain</p>
                     </div>
                   </label>
                   <label htmlFor="godaddy" className={`flex items-center space-x-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                    emailProvider === "godaddy" ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:border-slate-300"
+                    emailProvider === "godaddy" ? "border-brand-500 bg-brand-50" : "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
                   }`}>
                     <RadioGroupItem value="godaddy" id="godaddy" data-testid="radio-godaddy" />
                     <div className="flex-1">
-                      <span className="font-semibold text-slate-900">GoDaddy</span>
+                      <span className="font-semibold text-slate-900 dark:text-white">GoDaddy</span>
                       <p className="text-sm text-slate-500">godaddy.com - Domain + email bundle available</p>
                     </div>
                   </label>
                   <label htmlFor="microsoft" className={`flex items-center space-x-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                    emailProvider === "microsoft" ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:border-slate-300"
+                    emailProvider === "microsoft" ? "border-brand-500 bg-brand-50" : "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
                   }`}>
                     <RadioGroupItem value="microsoft" id="microsoft" data-testid="radio-microsoft" />
                     <div className="flex-1">
-                      <span className="font-semibold text-slate-900">Microsoft 365</span>
+                      <span className="font-semibold text-slate-900 dark:text-white">Microsoft 365</span>
                       <p className="text-sm text-slate-500">microsoft.com - Outlook email with Office apps</p>
                     </div>
                   </label>
@@ -1361,7 +1361,7 @@ export function FormationWizard() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
           >
-            <Card className="border-slate-100 shadow-lg">
+            <Card className="border-slate-100 dark:border-slate-700 dark:bg-slate-800/50 shadow-lg">
               <CardHeader className="text-center pb-2">
                 <div className="mx-auto w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center mb-4">
                   <MonitorSmartphone className="h-7 w-7 text-brand-600" />
@@ -1384,9 +1384,9 @@ export function FormationWizard() {
                   </div>
                 </div>
 
-                <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
-                  <div className="px-4 py-3 bg-gradient-to-r from-brand-50 to-blue-50">
-                    <p className="font-semibold text-slate-900">Essential Pages & Content for Visibility</p>
+                <div className="border border-slate-200 dark:border-slate-700 rounded-xl divide-y divide-slate-100 dark:divide-slate-700">
+                  <div className="px-4 py-3 bg-gradient-to-r from-brand-50 to-blue-50 dark:from-brand-900/30 dark:to-blue-900/30">
+                    <p className="font-semibold text-slate-900 dark:text-white">Essential Pages & Content for Visibility</p>
                     <p className="text-xs text-slate-500 mt-0.5">Include these to maximize search rankings and customer trust</p>
                   </div>
 
@@ -1395,7 +1395,7 @@ export function FormationWizard() {
                       <Building2 className="h-4 w-4 text-emerald-700" />
                     </div>
                     <div>
-                      <p className="font-medium text-slate-900 text-sm">About Page</p>
+                      <p className="font-medium text-slate-900 dark:text-white text-sm">About Page</p>
                       <p className="text-xs text-slate-500 mt-0.5">Your story, mission, team bios, and photos. Humanizes your brand and builds trust with potential customers.</p>
                     </div>
                   </div>
@@ -1405,7 +1405,7 @@ export function FormationWizard() {
                       <MapPin className="h-4 w-4 text-blue-700" />
                     </div>
                     <div>
-                      <p className="font-medium text-slate-900 text-sm">Contact Page with NAP</p>
+                      <p className="font-medium text-slate-900 dark:text-white text-sm">Contact Page with NAP</p>
                       <p className="text-xs text-slate-500 mt-0.5">Name, Address, Phone number — consistent across all listings. Add a contact form, email, and embedded Google Map.</p>
                     </div>
                   </div>
@@ -1415,7 +1415,7 @@ export function FormationWizard() {
                       <ClipboardList className="h-4 w-4 text-violet-700" />
                     </div>
                     <div>
-                      <p className="font-medium text-slate-900 text-sm">Services / Products Page</p>
+                      <p className="font-medium text-slate-900 dark:text-white text-sm">Services / Products Page</p>
                       <p className="text-xs text-slate-500 mt-0.5">Clearly describe what you offer with pricing if applicable. Use keywords your customers are searching for.</p>
                     </div>
                   </div>
@@ -1425,7 +1425,7 @@ export function FormationWizard() {
                       <Star className="h-4 w-4 text-amber-700" />
                     </div>
                     <div>
-                      <p className="font-medium text-slate-900 text-sm">Testimonials & Reviews</p>
+                      <p className="font-medium text-slate-900 dark:text-white text-sm">Testimonials & Reviews</p>
                       <p className="text-xs text-slate-500 mt-0.5">Social proof from real customers. Link to Google Reviews and display ratings to build immediate credibility.</p>
                     </div>
                   </div>
@@ -1435,7 +1435,7 @@ export function FormationWizard() {
                       <Shield className="h-4 w-4 text-rose-700" />
                     </div>
                     <div>
-                      <p className="font-medium text-slate-900 text-sm">Trust Signals</p>
+                      <p className="font-medium text-slate-900 dark:text-white text-sm">Trust Signals</p>
                       <p className="text-xs text-slate-500 mt-0.5">Privacy policy, terms of service, SSL certificate badge, BBB accreditation, industry certifications, and licenses.</p>
                     </div>
                   </div>
@@ -1445,7 +1445,7 @@ export function FormationWizard() {
                       <TrendingUp className="h-4 w-4 text-cyan-700" />
                     </div>
                     <div>
-                      <p className="font-medium text-slate-900 text-sm">SEO Essentials</p>
+                      <p className="font-medium text-slate-900 dark:text-white text-sm">SEO Essentials</p>
                       <p className="text-xs text-slate-500 mt-0.5">Title tags, meta descriptions, H1 headings with keywords, alt text on images, and a Google Business Profile link.</p>
                     </div>
                   </div>
@@ -1455,7 +1455,7 @@ export function FormationWizard() {
                       <Globe className="h-4 w-4 text-indigo-700" />
                     </div>
                     <div>
-                      <p className="font-medium text-slate-900 text-sm">Blog / Content Section</p>
+                      <p className="font-medium text-slate-900 dark:text-white text-sm">Blog / Content Section</p>
                       <p className="text-xs text-slate-500 mt-0.5">Regular content boosts search rankings. Write about industry topics, how-tos, and local community involvement.</p>
                     </div>
                   </div>
@@ -1475,13 +1475,13 @@ export function FormationWizard() {
                         key={builder.id}
                         htmlFor={`builder-${builder.id}`}
                         className={`flex items-center space-x-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                          websiteBuilder === builder.id ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:border-slate-300"
+                          websiteBuilder === builder.id ? "border-brand-500 bg-brand-50" : "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
                         }`}
                       >
                         <RadioGroupItem value={builder.id} id={`builder-${builder.id}`} />
                         <div className="flex-1">
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-slate-900">{builder.name}</span>
+                            <span className="font-semibold text-slate-900 dark:text-white">{builder.name}</span>
                             <Badge variant="outline" className="text-[10px] bg-brand-50 text-brand-700 border-brand-200">{builder.best}</Badge>
                           </div>
                           <p className="text-sm text-slate-500">{builder.desc}</p>
@@ -1524,7 +1524,7 @@ export function FormationWizard() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
           >
-            <Card className="border-slate-100 shadow-lg">
+            <Card className="border-slate-100 dark:border-slate-700 dark:bg-slate-800/50 shadow-lg">
               <CardHeader className="text-center pb-2">
                 <div className="mx-auto w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center mb-4">
                   <Phone className="h-7 w-7 text-brand-600" />
@@ -1547,16 +1547,16 @@ export function FormationWizard() {
                   </div>
                 </div>
 
-                <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
-                  <p className="font-semibold text-slate-900 mb-3">Your Business Details</p>
+                <div className="p-4 bg-slate-50 dark:bg-slate-700/50 rounded-xl border border-slate-200 dark:border-slate-600">
+                  <p className="font-semibold text-slate-900 dark:text-white mb-3">Your Business Details</p>
                   <div className="space-y-2 text-sm">
                     <div className="flex justify-between">
                       <span className="text-slate-500">Business Name:</span>
-                      <span className="font-medium text-slate-900">{fullBusinessName || "Not set"}</span>
+                      <span className="font-medium text-slate-900 dark:text-white">{fullBusinessName || "Not set"}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">State:</span>
-                      <span className="font-medium text-slate-900">{selectedState?.name || "Not set"}</span>
+                      <span className="font-medium text-slate-900 dark:text-white">{selectedState?.name || "Not set"}</span>
                     </div>
                   </div>
                 </div>
@@ -1572,7 +1572,7 @@ export function FormationWizard() {
                     className="mt-1"
                   />
                   <Label htmlFor="directory-listed" className="flex-1 cursor-pointer">
-                    <span className="font-semibold text-slate-900">I will list my business in the 411 directory</span>
+                    <span className="font-semibold text-slate-900 dark:text-white">I will list my business in the 411 directory</span>
                     <p className="text-sm text-slate-500">You can do this through your phone carrier or online services</p>
                   </Label>
                 </div>
@@ -1587,16 +1587,16 @@ export function FormationWizard() {
                   </ol>
                 </div>
 
-                <div className="border border-slate-200 rounded-xl overflow-hidden">
-                  <div className="bg-gradient-to-r from-brand-50 to-blue-50 px-4 py-3 border-b border-slate-200">
-                    <p className="font-semibold text-slate-900 flex items-center gap-2">
+                <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
+                  <div className="bg-gradient-to-r from-brand-50 to-blue-50 dark:from-brand-900/30 dark:to-blue-900/30 px-4 py-3 border-b border-slate-200 dark:border-slate-700">
+                    <p className="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
                       <Globe className="h-4 w-4 text-brand-600" />
                       {BUSINESS_DIRECTORIES.length} Directories to Build Business Legitimacy
                     </p>
                     <p className="text-xs text-slate-500 mt-0.5">Listing in multiple directories strengthens your credibility with banks, vendors, and customers worldwide.</p>
                   </div>
 
-                  <div className="px-3 py-2 border-b border-slate-100 bg-slate-50/50 flex flex-wrap gap-1.5">
+                  <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-700/30 flex flex-wrap gap-1.5">
                     {DIRECTORY_CATEGORIES.map((cat) => {
                       const count = cat === "All" ? BUSINESS_DIRECTORIES.length : BUSINESS_DIRECTORIES.filter(d => d.category === cat).length;
                       return (
@@ -1606,7 +1606,7 @@ export function FormationWizard() {
                           className={`text-[11px] px-2.5 py-1 rounded-full font-medium transition-all ${
                             directoryFilter === cat
                               ? "bg-brand-600 text-white shadow-sm"
-                              : "bg-white text-slate-600 border border-slate-200 hover:border-brand-300 hover:text-brand-600"
+                              : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:border-brand-300 hover:text-brand-600"
                           }`}
                         >
                           {cat} ({count})
@@ -1624,7 +1624,7 @@ export function FormationWizard() {
                           href={dir.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 transition-colors group"
+                          className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors group"
                         >
                           <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5 ${
                             dir.category === "Essential" ? "bg-brand-100" :
@@ -1647,11 +1647,11 @@ export function FormationWizard() {
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-medium text-sm text-slate-900 group-hover:text-brand-600 transition-colors">{dir.name}</span>
+                              <span className="font-medium text-sm text-slate-900 dark:text-white group-hover:text-brand-600 transition-colors">{dir.name}</span>
                               <Badge variant="outline" className={`text-[10px] leading-none py-0.5 ${
                                 dir.cost === "Free" ? "bg-emerald-50 text-emerald-700 border-emerald-200" :
                                 dir.cost === "Freemium" ? "bg-blue-50 text-blue-700 border-blue-200" :
-                                "bg-slate-50 text-slate-600 border-slate-200"
+                                "bg-slate-50 dark:bg-slate-700 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-600"
                               }`}>{dir.cost}</Badge>
                               {directoryFilter === "All" && (
                                 <span className="text-[10px] text-slate-400">{dir.category}</span>
@@ -1686,7 +1686,7 @@ export function FormationWizard() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
           >
-            <Card className="border-slate-100 shadow-lg">
+            <Card className="border-slate-100 dark:border-slate-700 dark:bg-slate-800/50 shadow-lg">
               <CardHeader className="text-center pb-2">
                 <div className="mx-auto w-14 h-14 rounded-2xl bg-emerald-50 flex items-center justify-center mb-4">
                   <Landmark className="h-7 w-7 text-emerald-600" />
@@ -1709,24 +1709,24 @@ export function FormationWizard() {
                   </div>
                 </div>
 
-                <div className="p-4 bg-slate-50 rounded-xl border border-slate-200">
-                  <p className="font-semibold text-slate-900 mb-3">Summary of Your Business</p>
+                <div className="p-4 bg-slate-50 dark:bg-slate-700/50 rounded-xl border border-slate-200 dark:border-slate-600">
+                  <p className="font-semibold text-slate-900 dark:text-white mb-3">Summary of Your Business</p>
                   <div className="space-y-2 text-sm">
                     <div className="flex justify-between">
                       <span className="text-slate-500">Business Name:</span>
-                      <span className="font-medium text-slate-900">{fullBusinessName || "Not set"}</span>
+                      <span className="font-medium text-slate-900 dark:text-white">{fullBusinessName || "Not set"}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">State:</span>
-                      <span className="font-medium text-slate-900">{selectedState?.name || "Not set"}</span>
+                      <span className="font-medium text-slate-900 dark:text-white">{selectedState?.name || "Not set"}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">Address Type:</span>
-                      <span className="font-medium text-slate-900 capitalize">{addressType || "Not set"}</span>
+                      <span className="font-medium text-slate-900 dark:text-white capitalize">{addressType || "Not set"}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">NAICS Code:</span>
-                      <span className="font-medium text-slate-900">{naicsCode || "Not set"}</span>
+                      <span className="font-medium text-slate-900 dark:text-white">{naicsCode || "Not set"}</span>
                     </div>
                   </div>
                 </div>
@@ -1745,12 +1745,12 @@ export function FormationWizard() {
                         key={bank.id}
                         htmlFor={bank.id}
                         className={`flex items-center space-x-3 p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                          bankSelected === bank.id ? "border-brand-500 bg-brand-50" : "border-slate-200 hover:border-slate-300"
+                          bankSelected === bank.id ? "border-brand-500 bg-brand-50" : "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
                         }`}
                       >
                         <RadioGroupItem value={bank.id} id={bank.id} data-testid={`radio-bank-${bank.id}`} />
                         <div className="flex-1">
-                          <span className="font-semibold text-slate-900">{bank.name}</span>
+                          <span className="font-semibold text-slate-900 dark:text-white">{bank.name}</span>
                           <p className="text-sm text-slate-500">{bank.desc}</p>
                         </div>
                       </label>
@@ -1759,16 +1759,16 @@ export function FormationWizard() {
                 </div>
 
                 {step10Partners?.data && step10Partners.data.length > 0 && (
-                  <div className="border-t border-slate-100 pt-6">
+                  <div className="border-t border-slate-100 dark:border-slate-700 pt-6">
                     <div className="flex items-center gap-2 mb-4">
                       <Handshake className="h-5 w-5 text-brand-600" />
-                      <p className="font-semibold text-slate-900">Recommended Banking Partners</p>
+                      <p className="font-semibold text-slate-900 dark:text-white">Recommended Banking Partners</p>
                     </div>
                     <div className="space-y-3">
                       {step10Partners.data.map((partner) => (
-                        <div key={partner.id} className={`p-4 rounded-xl border-2 ${partner.recommended === "true" ? "border-brand-200 bg-brand-50/50" : "border-slate-200"}`}>
+                        <div key={partner.id} className={`p-4 rounded-xl border-2 ${partner.recommended === "true" ? "border-brand-200 bg-brand-50/50 dark:bg-brand-900/20" : "border-slate-200 dark:border-slate-700"}`}>
                           <div className="flex items-center gap-2 mb-1">
-                            <span className="font-semibold text-slate-900">{partner.name}</span>
+                            <span className="font-semibold text-slate-900 dark:text-white">{partner.name}</span>
                             {partner.recommended === "true" && (
                               <Badge className="bg-brand-100 text-brand-700 border-brand-200 text-xs gap-1">
                                 <Star className="h-3 w-3 fill-brand-500" /> Recommended
@@ -1777,14 +1777,14 @@ export function FormationWizard() {
                           </div>
                           <p className="text-sm text-slate-500 mb-2">{partner.description}</p>
                           {partner.recommended === "true" && partner.recommendedReason && (
-                            <p className="text-xs text-brand-700 bg-brand-50 rounded-lg px-3 py-2 mb-2">
+                            <p className="text-xs text-brand-700 bg-brand-50 dark:bg-brand-900/20 rounded-lg px-3 py-2 mb-2">
                               {partner.recommendedReason}
                             </p>
                           )}
                           {partner.features && (
                             <ul className="flex flex-wrap gap-x-4 gap-y-1 mb-3">
                               {partner.features.slice(0, 3).map((f, i) => (
-                                <li key={i} className="flex items-center gap-1 text-xs text-slate-600">
+                                <li key={i} className="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400">
                                   <Check className="h-3 w-3 text-emerald-500" /> {f}
                                 </li>
                               ))}
@@ -1859,29 +1859,29 @@ export function FormationWizard() {
               </div>
 
               <CardContent className="py-8 space-y-6">
-                <div className="bg-slate-50 border border-slate-200 rounded-xl p-5">
-                  <p className="font-semibold text-slate-900 mb-4">Your Formation Summary</p>
+                <div className="bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl p-5">
+                  <p className="font-semibold text-slate-900 dark:text-white mb-4">Your Formation Summary</p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                    <div className="flex justify-between p-2 bg-white rounded-lg">
+                    <div className="flex justify-between p-2 bg-white dark:bg-slate-800 rounded-lg">
                       <span className="text-slate-500">Business Name</span>
-                      <span className="font-medium text-slate-900">{fullBusinessName || "Not set"}</span>
+                      <span className="font-medium text-slate-900 dark:text-white">{fullBusinessName || "Not set"}</span>
                     </div>
-                    <div className="flex justify-between p-2 bg-white rounded-lg">
+                    <div className="flex justify-between p-2 bg-white dark:bg-slate-800 rounded-lg">
                       <span className="text-slate-500">State</span>
-                      <span className="font-medium text-slate-900">{selectedState?.name || "Not set"}</span>
+                      <span className="font-medium text-slate-900 dark:text-white">{selectedState?.name || "Not set"}</span>
                     </div>
-                    <div className="flex justify-between p-2 bg-white rounded-lg">
+                    <div className="flex justify-between p-2 bg-white dark:bg-slate-800 rounded-lg">
                       <span className="text-slate-500">Address Type</span>
-                      <span className="font-medium text-slate-900 capitalize">{addressType || "Not set"}</span>
+                      <span className="font-medium text-slate-900 dark:text-white capitalize">{addressType || "Not set"}</span>
                     </div>
-                    <div className="flex justify-between p-2 bg-white rounded-lg">
+                    <div className="flex justify-between p-2 bg-white dark:bg-slate-800 rounded-lg">
                       <span className="text-slate-500">NAICS Code</span>
-                      <span className="font-medium text-slate-900">{naicsCode || "Not set"}</span>
+                      <span className="font-medium text-slate-900 dark:text-white">{naicsCode || "Not set"}</span>
                     </div>
                   </div>
                 </div>
 
-                <div className="border-t border-slate-100 pt-6">
+                <div className="border-t border-slate-100 dark:border-slate-700 pt-6">
                   <EmailCapture
                     source="wizard-completion"
                     context={{
@@ -1896,7 +1896,7 @@ export function FormationWizard() {
                   />
                 </div>
 
-                <div className="border-t border-slate-100 pt-6">
+                <div className="border-t border-slate-100 dark:border-slate-700 pt-6">
                   <div className="flex items-center gap-3 mb-4">
                     <ClipboardList className="h-6 w-6 text-brand-600" />
                     <div>
@@ -1912,10 +1912,10 @@ export function FormationWizard() {
                       { icon: Settings, label: "Operations", desc: "Website, Google Business", color: "violet" },
                       { icon: TrendingUp, label: "Growth & Marketing", desc: "First clients, networking", color: "amber" },
                     ].map((cat) => (
-                      <div key={cat.label} className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 bg-white">
+                      <div key={cat.label} className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
                         <cat.icon className="h-5 w-5 text-slate-500 flex-shrink-0" />
                         <div>
-                          <p className="text-sm font-semibold text-slate-900">{cat.label}</p>
+                          <p className="text-sm font-semibold text-slate-900 dark:text-white">{cat.label}</p>
                           <p className="text-xs text-slate-500">{cat.desc}</p>
                         </div>
                       </div>

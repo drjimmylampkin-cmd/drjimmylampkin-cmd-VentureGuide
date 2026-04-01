@@ -171,7 +171,7 @@ export default function Funding() {
         {isLoading && (
           <div className="flex items-center justify-center py-20">
             <Loader2 className="h-8 w-8 animate-spin text-brand-500" />
-            <span className="ml-3 text-slate-500">Loading funding options...</span>
+            <span className="ml-3 text-slate-500 dark:text-slate-400">Loading funding options...</span>
           </div>
         )}
 
@@ -228,10 +228,10 @@ export default function Funding() {
               return (
                 <div key={category} className="mb-14">
                   <div className="flex items-center gap-3 mb-6">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isProCat ? "bg-gradient-to-br from-amber-50 to-orange-50 text-amber-600" : "bg-brand-50 text-brand-600"}`}>
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${isProCat ? "bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-900/30 dark:to-orange-900/30 text-amber-600 dark:text-amber-400" : "bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400"}`}>
                       <SectionIcon className="h-5 w-5" />
                     </div>
-                    <h2 className="text-2xl font-heading font-bold text-slate-900">
+                    <h2 className="text-2xl font-heading font-bold text-slate-900 dark:text-white">
                       {config?.label || category}
                     </h2>
                     {isProCat && (
@@ -259,8 +259,8 @@ export default function Funding() {
                               <CardContent>
                                 <ul className="space-y-3 mb-6">
                                   {item.features.map((feat, j) => (
-                                    <li key={j} className="flex items-start gap-2 text-sm text-slate-600">
-                                      <Check className="h-4 w-4 text-slate-400 mt-0.5" />
+                                    <li key={j} className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-400">
+                                      <Check className="h-4 w-4 text-slate-400 dark:text-slate-500 mt-0.5" />
                                       {feat}
                                     </li>
                                   ))}
@@ -274,11 +274,11 @@ export default function Funding() {
                         })}
                       </div>
                       <div className="absolute inset-0 flex items-center justify-center">
-                        <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-8 text-center max-w-md mx-4">
-                          <div className="w-14 h-14 bg-gradient-to-br from-amber-100 to-orange-100 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                            <Lock className="h-7 w-7 text-amber-600" />
+                        <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-8 text-center max-w-md mx-4">
+                          <div className="w-14 h-14 bg-gradient-to-br from-amber-100 to-orange-100 dark:from-amber-900/30 dark:to-orange-900/30 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                            <Lock className="h-7 w-7 text-amber-600 dark:text-amber-400" />
                           </div>
-                          <h3 className="text-xl font-heading font-bold text-slate-900 mb-2">
+                          <h3 className="text-xl font-heading font-bold text-slate-900 dark:text-white mb-2">
                             Unlock {items.length} {config?.label || category}
                           </h3>
                           <p className="text-slate-500 text-sm mb-6">
@@ -314,7 +314,7 @@ export default function Funding() {
                             <CardContent>
                               <ul className="space-y-3 mb-6">
                                 {item.features.map((feat, j) => (
-                                  <li key={j} className="flex items-start gap-2 text-sm text-slate-600">
+                                  <li key={j} className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-400">
                                     <Check className="h-4 w-4 text-success-500 mt-0.5" />
                                     {feat}
                                   </li>

@@ -40,12 +40,12 @@ const CATEGORY_ICONS: Record<GrowthRecommendation["category"], typeof TrendingUp
 };
 
 const CATEGORY_COLORS: Record<GrowthRecommendation["category"], string> = {
-  marketing: "bg-purple-100 text-purple-700",
-  operations: "bg-blue-100 text-blue-700",
-  finance: "bg-emerald-100 text-emerald-700",
-  legal: "bg-amber-100 text-amber-700",
-  team: "bg-rose-100 text-rose-700",
-  technology: "bg-cyan-100 text-cyan-700",
+  marketing: "bg-purple-100 text-purple-700 dark:bg-purple-900/50 dark:text-purple-300",
+  operations: "bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300",
+  finance: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300",
+  legal: "bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300",
+  team: "bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300",
+  technology: "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/50 dark:text-cyan-300",
 };
 
 const PRIORITY_COLORS: Record<GrowthRecommendation["priority"], string> = {
@@ -65,7 +65,7 @@ function RecommendationCard({ recommendation, index }: { recommendation: GrowthR
       transition={{ delay: index * 0.1 }}
     >
       <Card 
-        className="border-slate-200 hover:shadow-lg transition-all cursor-pointer"
+        className="border-slate-200 dark:border-slate-700 dark:bg-slate-800/50 hover:shadow-lg transition-all cursor-pointer"
         onClick={() => setExpanded(!expanded)}
         data-testid={`card-recommendation-${recommendation.id}`}
       >
@@ -81,7 +81,7 @@ function RecommendationCard({ recommendation, index }: { recommendation: GrowthR
                   <Badge variant="outline" className="text-xs capitalize">
                     {recommendation.category}
                   </Badge>
-                  <div className="flex items-center gap-1 text-xs text-slate-500">
+                  <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
                     <Clock className="h-3 w-3" />
                     {recommendation.timeframe}
                   </div>
@@ -108,14 +108,14 @@ function RecommendationCard({ recommendation, index }: { recommendation: GrowthR
               exit={{ height: 0, opacity: 0 }}
               transition={{ duration: 0.2 }}
             >
-              <CardContent className="pt-0 border-t border-slate-100">
+              <CardContent className="pt-0 border-t border-slate-100 dark:border-slate-700">
                 <div className="pt-4 space-y-4">
                   <div>
-                    <h4 className="font-semibold text-slate-900 mb-2 text-sm">Action Items:</h4>
+                    <h4 className="font-semibold text-slate-900 dark:text-white mb-2 text-sm">Action Items:</h4>
                     <ul className="space-y-2">
                       {recommendation.actionItems.map((item, i) => (
-                        <li key={i} className="flex items-start gap-2 text-sm text-slate-600">
-                          <div className="w-5 h-5 rounded-full bg-brand-100 text-brand-600 flex items-center justify-center text-xs font-medium flex-shrink-0 mt-0.5">
+                        <li key={i} className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-400">
+                          <div className="w-5 h-5 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-600 dark:text-brand-400 flex items-center justify-center text-xs font-medium flex-shrink-0 mt-0.5">
                             {i + 1}
                           </div>
                           {item}
@@ -126,7 +126,7 @@ function RecommendationCard({ recommendation, index }: { recommendation: GrowthR
                   
                   {recommendation.resources.length > 0 && (
                     <div>
-                      <h4 className="font-semibold text-slate-900 mb-2 text-sm">Helpful Resources:</h4>
+                      <h4 className="font-semibold text-slate-900 dark:text-white mb-2 text-sm">Helpful Resources:</h4>
                       <div className="flex flex-wrap gap-2">
                         {recommendation.resources.map((resource, i) => (
                           <a
@@ -134,7 +134,7 @@ function RecommendationCard({ recommendation, index }: { recommendation: GrowthR
                             href={resource.url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-sm text-slate-700 transition-colors"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg text-sm text-slate-700 dark:text-slate-300 transition-colors"
                             onClick={(e) => e.stopPropagation()}
                             data-testid={`link-resource-${recommendation.id}-${i}`}
                           >
@@ -172,26 +172,26 @@ export function GrowthRecommendations() {
   };
 
   return (
-    <section className="py-24 bg-gradient-to-b from-white to-slate-50" id="recommendations">
+    <section className="py-24 bg-gradient-to-b from-white to-slate-50 dark:from-slate-900 dark:to-slate-800/50" id="recommendations">
       <div className="container mx-auto px-4">
         <div className="text-center max-w-3xl mx-auto mb-12">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-50 text-brand-600 text-sm font-medium mb-4 border border-brand-100">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 text-sm font-medium mb-4 border border-brand-100 dark:border-brand-800">
             <Sparkles className="h-4 w-4" />
             Personalized for You
           </div>
-          <h2 className="text-3xl font-heading font-bold text-slate-900 mb-4">
+          <h2 className="text-3xl font-heading font-bold text-slate-900 dark:text-white mb-4">
             Your Business Growth Roadmap
           </h2>
-          <p className="text-slate-600 text-lg">
+          <p className="text-slate-600 dark:text-slate-400 text-lg">
             Tell us about your business and goals, and we'll recommend the next steps to accelerate your growth.
           </p>
         </div>
 
         <div className="max-w-4xl mx-auto mb-12">
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 shadow-sm">
             <div className="space-y-6">
               <div>
-                <label className="block text-sm font-semibold text-slate-900 mb-3">
+                <label className="block text-sm font-semibold text-slate-900 dark:text-white mb-3">
                   Where is your business right now?
                 </label>
                 <div className="flex flex-wrap gap-2">
@@ -202,7 +202,7 @@ export function GrowthRecommendations() {
                       className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${
                         stage === option.value
                           ? "bg-brand-600 text-white shadow-md"
-                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                          : "bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600"
                       }`}
                       data-testid={`button-stage-${option.value}`}
                     >
@@ -213,7 +213,7 @@ export function GrowthRecommendations() {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-slate-900 mb-3">
+                <label className="block text-sm font-semibold text-slate-900 dark:text-white mb-3">
                   What are your main goals? (Select one or more)
                 </label>
                 <div className="flex flex-wrap gap-2">
@@ -227,7 +227,7 @@ export function GrowthRecommendations() {
                         className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all ${
                           isSelected
                             ? "bg-brand-600 text-white shadow-md"
-                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                            : "bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600"
                         }`}
                         data-testid={`button-goal-${option.value}`}
                       >
@@ -244,10 +244,10 @@ export function GrowthRecommendations() {
 
         <div className="max-w-4xl mx-auto">
           <div className="flex items-center justify-between mb-6">
-            <h3 className="text-xl font-heading font-bold text-slate-900">
+            <h3 className="text-xl font-heading font-bold text-slate-900 dark:text-white">
               Recommended Next Steps
             </h3>
-            <Badge variant="outline" className="text-brand-600 border-brand-200">
+            <Badge variant="outline" className="text-brand-600 dark:text-brand-400 border-brand-200 dark:border-brand-700">
               {recommendations.length} recommendations
             </Badge>
           </div>
@@ -259,9 +259,9 @@ export function GrowthRecommendations() {
               ))}
             </div>
           ) : (
-            <div className="text-center py-12 bg-white rounded-2xl border border-slate-200">
-              <Target className="h-12 w-12 text-slate-300 mx-auto mb-4" />
-              <p className="text-slate-600">
+            <div className="text-center py-12 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700">
+              <Target className="h-12 w-12 text-slate-300 dark:text-slate-600 mx-auto mb-4" />
+              <p className="text-slate-600 dark:text-slate-400">
                 No recommendations match your current criteria. Try adjusting your stage or goals.
               </p>
             </div>

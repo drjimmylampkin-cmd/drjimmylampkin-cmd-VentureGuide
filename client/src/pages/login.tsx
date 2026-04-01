@@ -34,26 +34,26 @@ export default function Login() {
   return (
     <Layout>
       <div className="container mx-auto px-4 max-w-md py-20">
-        <Card className="border-slate-200 shadow-lg">
+        <Card className="border-slate-200 dark:border-slate-700 shadow-lg dark:bg-slate-800/50">
           <CardContent className="p-8">
             <div className="text-center mb-8">
-              <div className="w-12 h-12 bg-brand-100 rounded-xl flex items-center justify-center mx-auto mb-4">
-                <LogIn className="h-6 w-6 text-brand-600" />
+              <div className="w-12 h-12 bg-brand-100 dark:bg-brand-900/50 rounded-xl flex items-center justify-center mx-auto mb-4">
+                <LogIn className="h-6 w-6 text-brand-600 dark:text-brand-400" />
               </div>
-              <h1 className="text-2xl font-bold text-slate-900">Welcome back</h1>
-              <p className="text-slate-500 mt-2">Sign in to your VentureGuide account</p>
+              <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Welcome back</h1>
+              <p className="text-slate-500 dark:text-slate-400 mt-2">Sign in to your VentureGuide account</p>
             </div>
 
             {error && (
-              <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-6 flex items-center gap-2">
+              <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg p-3 mb-6 flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 text-red-500 flex-shrink-0" />
-                <p className="text-sm text-red-700">{error}</p>
+                <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
               </div>
             )}
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Username</label>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Username</label>
                 <Input
                   type="text"
                   value={username}
@@ -64,7 +64,7 @@ export default function Login() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Password</label>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Password</label>
                 <Input
                   type="password"
                   value={password}
@@ -74,7 +74,7 @@ export default function Login() {
                   disabled={loading}
                 />
               </div>
-              <Button type="submit" className="w-full bg-slate-900 hover:bg-slate-800 text-white" disabled={loading}>
+              <Button type="submit" className="w-full bg-slate-900 hover:bg-slate-800 dark:bg-brand-600 dark:hover:bg-brand-700 text-white" disabled={loading}>
                 {loading ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin mr-2" />
@@ -86,9 +86,9 @@ export default function Login() {
               </Button>
             </form>
 
-            <p className="text-center text-sm text-slate-500 mt-6">
+            <p className="text-center text-sm text-slate-500 dark:text-slate-400 mt-6">
               Don't have an account?{" "}
-              <Link href="/register" className="text-brand-600 hover:text-brand-700 font-medium">
+              <Link href="/register" className="text-brand-600 dark:text-brand-400 hover:text-brand-700 font-medium">
                 Create one
               </Link>
             </p>

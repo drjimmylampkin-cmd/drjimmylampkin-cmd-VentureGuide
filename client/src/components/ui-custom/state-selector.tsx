@@ -30,19 +30,19 @@ export function StateSelector({ onStateSelect }: StateSelectorProps) {
   };
 
   return (
-    <section className="py-24 bg-white relative" id="select-state">
+    <section className="py-24 bg-white dark:bg-slate-900 relative" id="select-state">
       <div className="container mx-auto px-4">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-12 max-w-6xl mx-auto">
           <div className="max-w-xl">
             <div className="flex items-center gap-3 mb-4">
-              <div className="p-2 bg-brand-100 rounded-lg">
-                <MapPin className="h-6 w-6 text-brand-600" />
+              <div className="p-2 bg-brand-100 dark:bg-brand-900/50 rounded-lg">
+                <MapPin className="h-6 w-6 text-brand-600 dark:text-brand-400" />
               </div>
-              <h2 className="text-3xl font-heading font-bold text-slate-900">
+              <h2 className="text-3xl font-heading font-bold text-slate-900 dark:text-white">
                 Select your Jurisdiction
               </h2>
             </div>
-            <p className="text-slate-600">
+            <p className="text-slate-600 dark:text-slate-400">
               Choose from all 50 states. Each has unique filing fees, tax structures, and compliance requirements.
             </p>
           </div>
@@ -51,7 +51,7 @@ export function StateSelector({ onStateSelect }: StateSelectorProps) {
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400 h-4 w-4" />
             <Input 
               data-testid="input-state-search"
-              className="pl-9 bg-slate-50 border-slate-200 focus:bg-white transition-all rounded-xl" 
+              className="pl-9 bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 focus:bg-white dark:focus:bg-slate-700 transition-all rounded-xl" 
               placeholder="Search states..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -67,13 +67,13 @@ export function StateSelector({ onStateSelect }: StateSelectorProps) {
               whileHover={{ scale: 1.02, y: -1 }}
               whileTap={{ scale: 0.98 }}
               onClick={() => handleStateClick(state)}
-              className="group flex items-center justify-between p-3 bg-white rounded-lg border border-slate-100 hover:border-brand-200 hover:shadow-sm transition-all text-left"
+              className="group flex items-center justify-between p-3 bg-white dark:bg-slate-800 rounded-lg border border-slate-100 dark:border-slate-700 hover:border-brand-200 dark:hover:border-brand-600 hover:shadow-sm transition-all text-left"
             >
               <div className="flex items-center gap-2 overflow-hidden">
-                <div className="w-6 h-6 rounded bg-slate-50 text-slate-500 font-bold text-[10px] flex items-center justify-center group-hover:bg-brand-50 group-hover:text-brand-600 transition-colors flex-shrink-0">
+                <div className="w-6 h-6 rounded bg-slate-50 dark:bg-slate-700 text-slate-500 dark:text-slate-400 font-bold text-[10px] flex items-center justify-center group-hover:bg-brand-50 dark:group-hover:bg-brand-900/30 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors flex-shrink-0">
                   {state.abbr}
                 </div>
-                <span className="font-medium text-slate-600 group-hover:text-slate-900 text-sm truncate">
+                <span className="font-medium text-slate-600 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white text-sm truncate">
                   {state.name}
                 </span>
               </div>
@@ -82,7 +82,7 @@ export function StateSelector({ onStateSelect }: StateSelectorProps) {
         </div>
         
         {filteredStates.length === 0 && (
-          <div className="text-center py-12 text-slate-500" data-testid="text-no-results">
+          <div className="text-center py-12 text-slate-500 dark:text-slate-400" data-testid="text-no-results">
             No states found matching "{search}"
           </div>
         )}

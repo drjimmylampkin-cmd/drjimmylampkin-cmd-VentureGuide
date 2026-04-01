@@ -46,7 +46,9 @@ const STEP_LABELS = [
   "Pick a State",
   "Business Address",
   "NAICS Code",
+  "EIN / SS-4",
   "Professional Email",
+  "Business Website",
   "411 Directory",
   "Bank Account",
 ];
@@ -127,18 +129,18 @@ export default function Dashboard() {
 
   return (
     <Layout>
-      <div className="bg-gradient-to-b from-brand-50/50 to-white py-12 border-b border-slate-100">
+      <div className="bg-gradient-to-b from-brand-50/50 to-white dark:from-slate-900 dark:to-slate-950 py-12 border-b border-slate-100 dark:border-slate-800">
         <div className="container mx-auto px-4 max-w-6xl">
           <div className="flex items-center gap-3 mb-2">
-            <Badge variant="secondary" className="bg-brand-100 text-brand-700 border-0">
+            <Badge variant="secondary" className="bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300 border-0">
               <LayoutDashboard className="h-3 w-3 mr-1" />
               Dashboard
             </Badge>
           </div>
-          <h1 className="text-4xl font-heading font-bold text-slate-900 mb-2">
+          <h1 className="text-4xl font-heading font-bold text-slate-900 dark:text-white mb-2">
             Welcome back, {user.username}
           </h1>
-          <p className="text-slate-600 text-lg">
+          <p className="text-slate-600 dark:text-slate-400 text-lg">
             Track your business formation progress and access your documents.
           </p>
         </div>
@@ -147,24 +149,24 @@ export default function Dashboard() {
       <div className="container mx-auto px-4 max-w-6xl py-10 space-y-8">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 space-y-8">
-            <Card className="border-slate-200 shadow-sm">
+            <Card className="border-slate-200 dark:border-slate-700 shadow-sm dark:bg-slate-800/50">
               <CardContent className="p-6">
                 <div className="flex items-center justify-between mb-6">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-brand-100 flex items-center justify-center">
-                      <ClipboardList className="h-5 w-5 text-brand-600" />
+                    <div className="w-10 h-10 rounded-xl bg-brand-100 dark:bg-brand-900/50 flex items-center justify-center">
+                      <ClipboardList className="h-5 w-5 text-brand-600 dark:text-brand-400" />
                     </div>
                     <div>
-                      <h2 className="text-lg font-heading font-bold text-slate-900">Formation Wizard</h2>
-                      <p className="text-sm text-slate-500">8-step business formation guide</p>
+                      <h2 className="text-lg font-heading font-bold text-slate-900 dark:text-white">Formation Wizard</h2>
+                      <p className="text-sm text-slate-500 dark:text-slate-400">10-step business formation guide</p>
                     </div>
                   </div>
                   {progress?.completed === "true" ? (
-                    <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200">
+                    <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/50 dark:text-emerald-300 dark:border-emerald-800">
                       <CheckCircle2 className="h-3 w-3 mr-1" /> Completed
                     </Badge>
                   ) : progress ? (
-                    <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
+                    <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800">
                       <Clock className="h-3 w-3 mr-1" /> In Progress
                     </Badge>
                   ) : null}
@@ -177,18 +179,18 @@ export default function Dashboard() {
                 ) : progress ? (
                   <div className="space-y-4">
                     <div className="flex items-center gap-3 mb-2">
-                      <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div className="flex-1 h-2 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
                         <div
                           className="h-full bg-brand-600 rounded-full transition-all"
-                          style={{ width: `${(progress.currentStep / 8) * 100}%` }}
+                          style={{ width: `${(progress.currentStep / 10) * 100}%` }}
                         />
                       </div>
-                      <span className="text-sm font-medium text-slate-600">
-                        {progress.completed === "true" ? "8" : progress.currentStep}/8
+                      <span className="text-sm font-medium text-slate-600 dark:text-slate-400">
+                        {progress.completed === "true" ? "10" : progress.currentStep}/10
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-4 gap-2">
+                    <div className="grid grid-cols-5 gap-2">
                       {STEP_LABELS.map((label, i) => {
                         const stepNum = i + 1;
                         const isDone = progress.completed === "true" || stepNum < progress.currentStep;
@@ -198,10 +200,10 @@ export default function Dashboard() {
                             key={label}
                             className={`text-center p-2 rounded-lg text-xs font-medium ${
                               isDone
-                                ? "bg-emerald-50 text-emerald-700"
+                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
                                 : isCurrent
-                                  ? "bg-brand-50 text-brand-700 ring-1 ring-brand-200"
-                                  : "bg-slate-50 text-slate-400"
+                                  ? "bg-brand-50 text-brand-700 ring-1 ring-brand-200 dark:bg-brand-900/30 dark:text-brand-300 dark:ring-brand-700"
+                                  : "bg-slate-50 text-slate-400 dark:bg-slate-700 dark:text-slate-500"
                             }`}
                           >
                             {isDone ? <CheckCircle2 className="h-3.5 w-3.5 mx-auto mb-1" /> : null}
@@ -213,13 +215,13 @@ export default function Dashboard() {
 
                     {progress.data?.businessName && (
                       <div className="flex flex-wrap gap-3 mt-2">
-                        <div className="flex items-center gap-1.5 text-sm text-slate-600 bg-slate-50 rounded-lg px-3 py-1.5">
+                        <div className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-700 rounded-lg px-3 py-1.5">
                           <Building2 className="h-3.5 w-3.5" />
                           {progress.data.businessName as string}
                           {progress.data.nameSuffix ? ` ${progress.data.nameSuffix}` : ""}
                         </div>
                         {(progress.data.selectedState as { name: string } | undefined)?.name && (
-                          <div className="flex items-center gap-1.5 text-sm text-slate-600 bg-slate-50 rounded-lg px-3 py-1.5">
+                          <div className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-700 rounded-lg px-3 py-1.5">
                             <MapPin className="h-3.5 w-3.5" />
                             {(progress.data.selectedState as { name: string }).name}
                           </div>
@@ -236,7 +238,7 @@ export default function Dashboard() {
                   </div>
                 ) : (
                   <div className="text-center py-6">
-                    <p className="text-slate-500 mb-4">You haven't started the formation wizard yet.</p>
+                    <p className="text-slate-500 dark:text-slate-400 mb-4">You haven't started the formation wizard yet.</p>
                     <Link href="/guide">
                       <Button className="bg-brand-600 hover:bg-brand-700">
                         <Play className="h-4 w-4 mr-2" />
@@ -248,16 +250,16 @@ export default function Dashboard() {
               </CardContent>
             </Card>
 
-            <Card className="border-slate-200 shadow-sm">
+            <Card className="border-slate-200 dark:border-slate-700 shadow-sm dark:bg-slate-800/50">
               <CardContent className="p-6">
                 <div className="flex items-center justify-between mb-6">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-blue-100 flex items-center justify-center">
-                      <FileText className="h-5 w-5 text-blue-600" />
+                    <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center">
+                      <FileText className="h-5 w-5 text-blue-600 dark:text-blue-400" />
                     </div>
                     <div>
-                      <h2 className="text-lg font-heading font-bold text-slate-900">Saved Documents</h2>
-                      <p className="text-sm text-slate-500">Previously generated documents</p>
+                      <h2 className="text-lg font-heading font-bold text-slate-900 dark:text-white">Saved Documents</h2>
+                      <p className="text-sm text-slate-500 dark:text-slate-400">Previously generated documents</p>
                     </div>
                   </div>
                   <Link href="/documents">
@@ -276,13 +278,13 @@ export default function Dashboard() {
                     {documents.map((doc) => (
                       <div
                         key={doc.id}
-                        className="flex items-center justify-between p-4 rounded-xl border border-slate-200 hover:border-slate-300 transition-colors"
+                        className="flex items-center justify-between p-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 transition-colors"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <FileText className="h-5 w-5 text-blue-500 flex-shrink-0" />
                           <div className="min-w-0">
-                            <p className="font-medium text-slate-900 truncate">{doc.title}</p>
-                            <p className="text-xs text-slate-500">
+                            <p className="font-medium text-slate-900 dark:text-white truncate">{doc.title}</p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
                               {doc.category} &middot; {new Date(doc.createdAt).toLocaleDateString()}
                             </p>
                           </div>
@@ -311,7 +313,7 @@ export default function Dashboard() {
                   </div>
                 ) : (
                   <div className="text-center py-6">
-                    <p className="text-slate-500 mb-4">No documents generated yet.</p>
+                    <p className="text-slate-500 dark:text-slate-400 mb-4">No documents generated yet.</p>
                     <Link href="/documents">
                       <Button variant="outline">
                         <FileText className="h-4 w-4 mr-2" />
@@ -325,36 +327,36 @@ export default function Dashboard() {
           </div>
 
           <div className="space-y-8">
-            <Card className="border-slate-200 shadow-sm">
+            <Card className="border-slate-200 dark:border-slate-700 shadow-sm dark:bg-slate-800/50">
               <CardContent className="p-6">
                 <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center">
-                    <Calendar className="h-5 w-5 text-amber-600" />
+                  <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/50 flex items-center justify-center">
+                    <Calendar className="h-5 w-5 text-amber-600 dark:text-amber-400" />
                   </div>
-                  <h2 className="text-lg font-heading font-bold text-slate-900">Compliance Deadlines</h2>
+                  <h2 className="text-lg font-heading font-bold text-slate-900 dark:text-white">Compliance Deadlines</h2>
                 </div>
 
                 {compliance ? (
                   <div className="space-y-4">
                     <div className="flex items-center gap-2 mb-3">
-                      <MapPin className="h-4 w-4 text-slate-500" />
-                      <span className="text-sm font-medium text-slate-700">{compliance.stateName}</span>
+                      <MapPin className="h-4 w-4 text-slate-500 dark:text-slate-400" />
+                      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{compliance.stateName}</span>
                     </div>
 
                     {compliance.annualReportDueDate && (
-                      <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                        <p className="text-xs font-medium text-amber-700 mb-1">Annual Report Due</p>
-                        <p className="text-sm font-semibold text-amber-900">{compliance.annualReportDueDate}</p>
+                      <div className="p-3 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-lg">
+                        <p className="text-xs font-medium text-amber-700 dark:text-amber-300 mb-1">Annual Report Due</p>
+                        <p className="text-sm font-semibold text-amber-900 dark:text-amber-200">{compliance.annualReportDueDate}</p>
                         {compliance.annualReportFee && (
-                          <p className="text-xs text-amber-600 mt-1">Fee: ${compliance.annualReportFee}</p>
+                          <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">Fee: ${compliance.annualReportFee}</p>
                         )}
                       </div>
                     )}
 
                     {compliance.franchiseTaxInfo && (
-                      <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg">
-                        <p className="text-xs font-medium text-slate-600 mb-1">Franchise Tax</p>
-                        <p className="text-sm text-slate-700">{compliance.franchiseTaxInfo}</p>
+                      <div className="p-3 bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg">
+                        <p className="text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Franchise Tax</p>
+                        <p className="text-sm text-slate-700 dark:text-slate-300">{compliance.franchiseTaxInfo}</p>
                       </div>
                     )}
 
@@ -368,12 +370,12 @@ export default function Dashboard() {
                 ) : progress?.data?.selectedState ? (
                   <div className="text-center py-4">
                     <Loader2 className="h-5 w-5 animate-spin text-amber-500 mx-auto mb-2" />
-                    <p className="text-sm text-slate-500">Loading compliance data...</p>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">Loading compliance data...</p>
                   </div>
                 ) : (
                   <div className="text-center py-4">
-                    <AlertCircle className="h-8 w-8 text-slate-300 mx-auto mb-3" />
-                    <p className="text-sm text-slate-500">
+                    <AlertCircle className="h-8 w-8 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
+                    <p className="text-sm text-slate-500 dark:text-slate-400">
                       Select a state in the formation wizard to see compliance deadlines.
                     </p>
                     <Link href="/guide">
@@ -386,9 +388,9 @@ export default function Dashboard() {
               </CardContent>
             </Card>
 
-            <Card className="border-slate-200 shadow-sm">
+            <Card className="border-slate-200 dark:border-slate-700 shadow-sm dark:bg-slate-800/50">
               <CardContent className="p-6">
-                <h3 className="font-semibold text-slate-900 mb-3">Quick Links</h3>
+                <h3 className="font-semibold text-slate-900 dark:text-white mb-3">Quick Links</h3>
                 <div className="space-y-2">
                   {[
                     { name: "Formation Wizard", href: "/guide", icon: ClipboardList },
@@ -396,10 +398,10 @@ export default function Dashboard() {
                     { name: "State Compliance", href: "/compliance", icon: MapPin },
                   ].map((link) => (
                     <Link key={link.name} href={link.href}>
-                      <div className="flex items-center justify-between p-3 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer">
+                      <div className="flex items-center justify-between p-3 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer">
                         <div className="flex items-center gap-2.5">
-                          <link.icon className="h-4 w-4 text-brand-600" />
-                          <span className="text-sm font-medium text-slate-700">{link.name}</span>
+                          <link.icon className="h-4 w-4 text-brand-600 dark:text-brand-400" />
+                          <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{link.name}</span>
                         </div>
                         <ChevronRight className="h-4 w-4 text-slate-400" />
                       </div>

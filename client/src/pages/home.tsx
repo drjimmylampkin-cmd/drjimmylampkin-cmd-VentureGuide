@@ -16,13 +16,13 @@ export default function Home() {
       <Hero />
       <StateSelector />
       
-      <section className="py-24 bg-white">
+      <section className="py-24 bg-white dark:bg-slate-900">
         <div className="container mx-auto px-4">
           <div className="text-center max-w-3xl mx-auto mb-16">
-            <h2 className="text-3xl font-heading font-bold text-slate-900 mb-4">
+            <h2 className="text-3xl font-heading font-bold text-slate-900 dark:text-white mb-4">
               Everything you need to launch
             </h2>
-            <p className="text-slate-600 text-lg">
+            <p className="text-slate-600 dark:text-slate-400 text-lg">
               We simplify the complex legal requirements so you can focus on building your business.
             </p>
           </div>
@@ -56,67 +56,63 @@ export default function Home() {
                 whileInView={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.1 }}
                 viewport={{ once: true }}
-                className="p-6 rounded-2xl bg-slate-50 border border-slate-100 hover:shadow-lg hover:border-brand-200 transition-all group"
+                className="p-6 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 hover:shadow-lg hover:border-brand-200 dark:hover:border-brand-600 transition-all group"
               >
-                <div className="w-12 h-12 bg-white rounded-xl shadow-sm flex items-center justify-center text-brand-600 mb-4 group-hover:scale-110 transition-transform">
+                <div className="w-12 h-12 bg-white dark:bg-slate-700 rounded-xl shadow-sm flex items-center justify-center text-brand-600 dark:text-brand-400 mb-4 group-hover:scale-110 transition-transform">
                   <feature.icon className="h-6 w-6" />
                 </div>
-                <h3 className="font-bold text-slate-900 text-lg mb-2">{feature.title}</h3>
-                <p className="text-slate-600 leading-relaxed">{feature.desc}</p>
+                <h3 className="font-bold text-slate-900 dark:text-white text-lg mb-2">{feature.title}</h3>
+                <p className="text-slate-600 dark:text-slate-400 leading-relaxed">{feature.desc}</p>
               </motion.div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Personalized Growth Recommendations */}
       <GrowthRecommendations />
 
-      {/* Competitor Comparison Section */}
-      <section className="py-24 bg-slate-50" id="compare">
+      <section className="py-24 bg-slate-50 dark:bg-slate-800/50" id="compare">
         <div className="container mx-auto px-4">
           <div className="text-center max-w-3xl mx-auto mb-16">
-            <Badge variant="outline" className="mb-4 px-3 py-1 border-brand-200 text-brand-600">
+            <Badge variant="outline" className="mb-4 px-3 py-1 border-brand-200 text-brand-600 dark:text-brand-400 dark:border-brand-700">
               Compare Services
             </Badge>
-            <h2 className="text-3xl font-heading font-bold text-slate-900 mb-4">
+            <h2 className="text-3xl font-heading font-bold text-slate-900 dark:text-white mb-4">
               How We Compare to the Competition
             </h2>
-            <p className="text-slate-600 text-lg">
+            <p className="text-slate-600 dark:text-slate-400 text-lg">
               See how VentureGuide stacks up against the major business formation services.
             </p>
           </div>
 
-          {/* Feature Comparison Table */}
           <div className="max-w-4xl mx-auto mb-16">
-            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-              <div className="grid grid-cols-3 bg-slate-100 border-b border-slate-200">
-                <div className="p-4 font-semibold text-slate-700">Feature</div>
-                <div className="p-4 font-semibold text-brand-600 text-center bg-brand-50">VentureGuide</div>
-                <div className="p-4 font-semibold text-slate-500 text-center">Others</div>
+            <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
+              <div className="grid grid-cols-3 bg-slate-100 dark:bg-slate-700 border-b border-slate-200 dark:border-slate-600">
+                <div className="p-4 font-semibold text-slate-700 dark:text-slate-300">Feature</div>
+                <div className="p-4 font-semibold text-brand-600 dark:text-brand-400 text-center bg-brand-50 dark:bg-brand-900/30">VentureGuide</div>
+                <div className="p-4 font-semibold text-slate-500 dark:text-slate-400 text-center">Others</div>
               </div>
               {VENTUREGUIDE_FEATURES.map((item, i) => (
-                <div key={i} className="grid grid-cols-3 border-b border-slate-100 last:border-0">
-                  <div className="p-4 text-slate-700">{item.feature}</div>
-                  <div className="p-4 text-center bg-brand-50/50">
+                <div key={i} className="grid grid-cols-3 border-b border-slate-100 dark:border-slate-700 last:border-0">
+                  <div className="p-4 text-slate-700 dark:text-slate-300">{item.feature}</div>
+                  <div className="p-4 text-center bg-brand-50/50 dark:bg-brand-900/10">
                     {item.ventureguide ? (
                       <Check className="h-5 w-5 text-emerald-600 mx-auto" />
                     ) : (
-                      <X className="h-5 w-5 text-slate-300 mx-auto" />
+                      <X className="h-5 w-5 text-slate-300 dark:text-slate-600 mx-auto" />
                     )}
                   </div>
-                  <div className="p-4 text-center text-slate-500 text-sm">{item.competitors}</div>
+                  <div className="p-4 text-center text-slate-500 dark:text-slate-400 text-sm">{item.competitors}</div>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Competitor Cards */}
           <div className="text-center mb-8">
-            <h3 className="text-xl font-heading font-bold text-slate-900">
+            <h3 className="text-xl font-heading font-bold text-slate-900 dark:text-white">
               Top Business Formation Services Compared
             </h3>
-            <p className="text-slate-500 mt-2">Compare pricing, features, and processing times across {COMPETITORS.length} leading services</p>
+            <p className="text-slate-500 dark:text-slate-400 mt-2">Compare pricing, features, and processing times across {COMPETITORS.length} leading services</p>
           </div>
           
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-7xl mx-auto">
@@ -126,46 +122,45 @@ export default function Home() {
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
-                className="bg-white rounded-2xl border border-slate-200 p-6 hover:shadow-lg transition-shadow"
+                className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 p-6 hover:shadow-lg transition-shadow"
                 data-testid={`card-competitor-${competitor.id}`}
               >
                 <div className="flex items-center justify-between mb-4">
-                  <div className="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center font-bold text-slate-600">
+                  <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-700 flex items-center justify-center font-bold text-slate-600 dark:text-slate-300">
                     {competitor.logo}
                   </div>
                   <div className="flex items-center gap-1 text-amber-500">
                     <Star className="h-4 w-4 fill-current" />
-                    <span className="text-sm font-medium text-slate-700">{competitor.rating}</span>
+                    <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{competitor.rating}</span>
                   </div>
                 </div>
                 
-                <h4 className="font-bold text-lg text-slate-900 mb-1">{competitor.name}</h4>
-                <p className="text-xs text-slate-500 mb-4">Founded {competitor.founded} • {competitor.companiesFormed} formed</p>
+                <h4 className="font-bold text-lg text-slate-900 dark:text-white mb-1">{competitor.name}</h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Founded {competitor.founded} • {competitor.companiesFormed} formed</p>
                 
                 <div className="space-y-2 mb-4">
                   <div className="flex items-center gap-2 text-sm">
                     <DollarSign className="h-4 w-4 text-slate-400" />
-                    <span className="text-slate-600">Basic: {competitor.basicPrice} + state fees</span>
+                    <span className="text-slate-600 dark:text-slate-400">Basic: {competitor.basicPrice} + state fees</span>
                   </div>
                   <div className="flex items-center gap-2 text-sm">
                     <Clock className="h-4 w-4 text-slate-400" />
-                    <span className="text-slate-600">Processing: {competitor.processingTime}</span>
+                    <span className="text-slate-600 dark:text-slate-400">Processing: {competitor.processingTime}</span>
                   </div>
                   <div className="flex items-center gap-2 text-sm">
                     <Users className="h-4 w-4 text-slate-400" />
-                    <span className="text-slate-600">Registered Agent: {competitor.registeredAgent}</span>
+                    <span className="text-slate-600 dark:text-slate-400">Registered Agent: {competitor.registeredAgent}</span>
                   </div>
                 </div>
                 
-                <div className="border-t border-slate-100 pt-4">
-                  <p className="text-xs font-semibold text-emerald-600 mb-2">Best for:</p>
-                  <p className="text-sm text-slate-600">{competitor.bestFor}</p>
+                <div className="border-t border-slate-100 dark:border-slate-700 pt-4">
+                  <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 mb-2">Best for:</p>
+                  <p className="text-sm text-slate-600 dark:text-slate-400">{competitor.bestFor}</p>
                 </div>
               </motion.div>
             ))}
           </div>
 
-          {/* VentureGuide Difference */}
           <motion.div 
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -174,7 +169,7 @@ export default function Home() {
           >
             <h3 className="text-2xl font-heading font-bold mb-4">The VentureGuide Difference</h3>
             <p className="text-brand-100 mb-6 max-w-2xl mx-auto">
-              While other services charge for filing, we focus on guidance. Our 8-step wizard teaches you exactly what to do, 
+              While other services charge for filing, we focus on guidance. Our 10-step wizard teaches you exactly what to do, 
               helping you avoid costly mistakes like high-risk business names or using your home address.
             </p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
@@ -183,7 +178,7 @@ export default function Home() {
                 <div className="text-brand-200 text-sm">No Hidden Fees</div>
               </div>
               <div>
-                <div className="text-3xl font-bold">8</div>
+                <div className="text-3xl font-bold">10</div>
                 <div className="text-brand-200 text-sm">Guided Steps</div>
               </div>
               <div>

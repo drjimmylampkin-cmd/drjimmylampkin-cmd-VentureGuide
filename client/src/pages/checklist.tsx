@@ -29,9 +29,9 @@ const CATEGORY_ICONS = {
 } as const;
 
 const PRIORITY_STYLES = {
-  high: "bg-red-50 text-red-700 border-red-200",
-  medium: "bg-amber-50 text-amber-700 border-amber-200",
-  low: "bg-slate-50 text-slate-600 border-slate-200",
+  high: "bg-red-50 text-red-700 border-red-200 dark:bg-red-900/30 dark:text-red-300 dark:border-red-800",
+  medium: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:border-amber-800",
+  low: "bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-700 dark:text-slate-400 dark:border-slate-600",
 } as const;
 
 function getCompletedItems(): Set<string> {
@@ -98,7 +98,7 @@ export default function Checklist() {
 
   return (
     <Layout>
-      <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
+      <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-slate-900 dark:to-slate-950">
         <div className="container mx-auto px-4 py-16 max-w-4xl">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -106,25 +106,25 @@ export default function Checklist() {
             transition={{ duration: 0.5 }}
           >
             <div className="mb-2">
-              <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">
+              <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/50 dark:text-emerald-300 dark:border-emerald-800">
                 <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
                 Post-Formation
               </Badge>
             </div>
-            <h1 className="text-3xl md:text-4xl font-heading font-bold text-slate-900 mb-3">
+            <h1 className="text-3xl md:text-4xl font-heading font-bold text-slate-900 dark:text-white mb-3">
               Post-Formation Checklist
             </h1>
-            <p className="text-lg text-slate-600 mb-8 max-w-2xl">
+            <p className="text-lg text-slate-600 dark:text-slate-400 mb-8 max-w-2xl">
               Your business is formed — now set it up for success. Complete these essential steps to protect, fund, and grow your new venture.
             </p>
 
-            <Card className="mb-8 border-slate-200">
+            <Card className="mb-8 border-slate-200 dark:border-slate-700 dark:bg-slate-800/50">
               <CardContent className="pt-6">
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-sm font-medium text-slate-700">
+                  <span className="text-sm font-medium text-slate-700 dark:text-slate-300">
                     Your Progress
                   </span>
-                  <span className="text-sm font-bold text-brand-600">
+                  <span className="text-sm font-bold text-brand-600 dark:text-brand-400">
                     {completedCount} / {totalAccessible} completed
                   </span>
                 </div>
@@ -140,14 +140,14 @@ export default function Checklist() {
                         onClick={() => setActiveCategory(isActive ? null : category)}
                         className={`flex items-center gap-2 p-3 rounded-xl border text-left transition-all ${
                           isActive
-                            ? "border-brand-500 bg-brand-50"
-                            : "border-slate-200 hover:border-slate-300 bg-white"
+                            ? "border-brand-500 bg-brand-50 dark:bg-brand-900/30 dark:border-brand-600"
+                            : "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800"
                         }`}
                       >
-                        <Icon className={`h-4 w-4 flex-shrink-0 ${isActive ? "text-brand-600" : "text-slate-400"}`} />
+                        <Icon className={`h-4 w-4 flex-shrink-0 ${isActive ? "text-brand-600 dark:text-brand-400" : "text-slate-400"}`} />
                         <div>
-                          <p className="text-xs font-semibold text-slate-900 leading-tight">{cat.label}</p>
-                          <p className="text-xs text-slate-500">{done}/{total}</p>
+                          <p className="text-xs font-semibold text-slate-900 dark:text-white leading-tight">{cat.label}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{done}/{total}</p>
                         </div>
                       </button>
                     );
@@ -156,7 +156,7 @@ export default function Checklist() {
                 {activeCategory && (
                   <button
                     onClick={() => setActiveCategory(null)}
-                    className="mt-3 text-xs text-brand-600 hover:text-brand-700 flex items-center gap-1"
+                    className="mt-3 text-xs text-brand-600 dark:text-brand-400 hover:text-brand-700 flex items-center gap-1"
                   >
                     <Filter className="h-3 w-3" /> Clear filter
                   </button>
@@ -183,11 +183,11 @@ export default function Checklist() {
             {filteredProItems.length > 0 && (
               <div className="mt-10">
                 <div className="flex items-center gap-3 mb-4">
-                  <div className="flex items-center gap-2 px-3 py-1.5 bg-brand-50 border border-brand-200 rounded-full">
-                    <Crown className="h-4 w-4 text-brand-600" />
-                    <span className="text-sm font-semibold text-brand-700">Pro</span>
+                  <div className="flex items-center gap-2 px-3 py-1.5 bg-brand-50 dark:bg-brand-900/30 border border-brand-200 dark:border-brand-700 rounded-full">
+                    <Crown className="h-4 w-4 text-brand-600 dark:text-brand-400" />
+                    <span className="text-sm font-semibold text-brand-700 dark:text-brand-300">Pro</span>
                   </div>
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-slate-500 dark:text-slate-400">
                     {isPro
                       ? `${proItems.length} additional Pro items unlocked`
                       : `Unlock ${proItems.length} additional items with AI-powered guidance`}
@@ -211,13 +211,13 @@ export default function Checklist() {
                 </div>
 
                 {!isPro && (
-                  <Card className="mt-6 border-brand-200 bg-gradient-to-br from-brand-50 to-white">
+                  <Card className="mt-6 border-brand-200 dark:border-brand-700 bg-gradient-to-br from-brand-50 to-white dark:from-brand-900/30 dark:to-slate-900">
                     <CardContent className="pt-6 text-center">
-                      <Crown className="h-8 w-8 text-brand-600 mx-auto mb-3" />
-                      <h3 className="text-lg font-bold text-slate-900 mb-2">
+                      <Crown className="h-8 w-8 text-brand-600 dark:text-brand-400 mx-auto mb-3" />
+                      <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">
                         Unlock the Full Checklist
                       </h3>
-                      <p className="text-sm text-slate-600 mb-4 max-w-md mx-auto">
+                      <p className="text-sm text-slate-600 dark:text-slate-400 mb-4 max-w-md mx-auto">
                         Pro members get all {CHECKLIST_ITEMS.length} checklist items plus AI-powered tips and guidance for every step.
                       </p>
                       <Link href="/pricing">
@@ -267,13 +267,13 @@ function ChecklistItemCard({
       transition={{ duration: 0.3, delay: Math.min(index * 0.05, 0.5) }}
     >
       <Card className={`border transition-all ${
-        locked ? "opacity-75 border-slate-200" :
-        completed ? "border-emerald-200 bg-emerald-50/30" : "border-slate-200 hover:border-slate-300"
-      }`}>
+        locked ? "opacity-75 border-slate-200 dark:border-slate-700" :
+        completed ? "border-emerald-200 bg-emerald-50/30 dark:border-emerald-800 dark:bg-emerald-900/10" : "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
+      } dark:bg-slate-800/50`}>
         <CardContent className="py-4 px-5">
           <div className="flex items-start gap-3">
             {locked ? (
-              <div className="mt-0.5 w-5 h-5 rounded border border-slate-300 bg-slate-100 flex items-center justify-center flex-shrink-0">
+              <div className="mt-0.5 w-5 h-5 rounded border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-700 flex items-center justify-center flex-shrink-0">
                 <Lock className="h-3 w-3 text-slate-400" />
               </div>
             ) : (
@@ -291,7 +291,7 @@ function ChecklistItemCard({
                   className="text-left flex-1"
                 >
                   <h3 className={`font-semibold text-sm leading-snug ${
-                    completed ? "line-through text-slate-400" : "text-slate-900"
+                    completed ? "line-through text-slate-400 dark:text-slate-500" : "text-slate-900 dark:text-white"
                   }`}>
                     {item.title}
                   </h3>
@@ -300,7 +300,7 @@ function ChecklistItemCard({
                   <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${PRIORITY_STYLES[item.priority]}`}>
                     {item.priority}
                   </Badge>
-                  <button onClick={onExpand} className="text-slate-400 hover:text-slate-600">
+                  <button onClick={onExpand} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">
                     {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                   </button>
                 </div>
@@ -324,26 +324,26 @@ function ChecklistItemCard({
                   exit={{ opacity: 0, height: 0 }}
                   className="mt-3 space-y-3"
                 >
-                  <p className="text-sm text-slate-600 leading-relaxed">
+                  <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                     {item.description}
                   </p>
 
                   {item.aiTip && showAiTips && (
-                    <div className="bg-brand-50 border border-brand-100 rounded-lg p-3">
+                    <div className="bg-brand-50 dark:bg-brand-900/30 border border-brand-100 dark:border-brand-800 rounded-lg p-3">
                       <div className="flex items-start gap-2">
-                        <Lightbulb className="h-4 w-4 text-brand-600 flex-shrink-0 mt-0.5" />
+                        <Lightbulb className="h-4 w-4 text-brand-600 dark:text-brand-400 flex-shrink-0 mt-0.5" />
                         <div>
-                          <p className="text-xs font-semibold text-brand-700 mb-1">AI Tip</p>
-                          <p className="text-xs text-brand-600 leading-relaxed">{item.aiTip}</p>
+                          <p className="text-xs font-semibold text-brand-700 dark:text-brand-300 mb-1">AI Tip</p>
+                          <p className="text-xs text-brand-600 dark:text-brand-400 leading-relaxed">{item.aiTip}</p>
                         </div>
                       </div>
                     </div>
                   )}
 
                   {item.aiTip && !showAiTips && (
-                    <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 flex items-center gap-2">
+                    <div className="bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg p-3 flex items-center gap-2">
                       <Lock className="h-4 w-4 text-slate-400" />
-                      <p className="text-xs text-slate-500">AI tip available for Pro members</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">AI tip available for Pro members</p>
                     </div>
                   )}
 
@@ -355,7 +355,7 @@ function ChecklistItemCard({
                           href={link.url}
                           target={link.url.startsWith("/") ? undefined : "_blank"}
                           rel={link.url.startsWith("/") ? undefined : "noopener noreferrer"}
-                          className="inline-flex items-center gap-1 text-xs text-brand-600 hover:text-brand-700 bg-brand-50 hover:bg-brand-100 px-2.5 py-1 rounded-full transition-colors"
+                          className="inline-flex items-center gap-1 text-xs text-brand-600 dark:text-brand-400 hover:text-brand-700 bg-brand-50 dark:bg-brand-900/30 hover:bg-brand-100 dark:hover:bg-brand-900/50 px-2.5 py-1 rounded-full transition-colors"
                         >
                           <ExternalLink className="h-3 w-3" />
                           {link.label}
