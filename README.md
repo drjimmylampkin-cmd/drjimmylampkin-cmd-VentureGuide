@@ -56,6 +56,16 @@ npm start
 npm test
 ```
 
+## Async Jobs
+
+- Refresh endpoints now support async mode by adding `?async=true`:
+  - `POST /api/agents/funding/refresh?async=true`
+  - `POST /api/agents/resources/refresh?async=true`
+  - `POST /api/agents/compliance/refresh?async=true`
+- Query job status:
+  - `GET /api/jobs`
+  - `GET /api/jobs/:jobId`
+
 ## Deployment Notes
 
 - Ensure Postgres is reachable from the app container/VM.

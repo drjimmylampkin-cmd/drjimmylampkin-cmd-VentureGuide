@@ -8,6 +8,7 @@ import { hasPermission } from "../roleConfig";
 import { getSessionUserId } from "./auth";
 import { stripeService } from "../stripeService";
 import { runStartupTask } from "../startupTasks";
+import { enqueueJob } from "../jobQueue";
 
 const PRO_ONLY_CATEGORIES = ["minority", "international", "intl-alternative"];
 
@@ -65,6 +66,19 @@ export function registerFundingRoutes(app: Express): void {
       const role = user.role as "admin" | "developer" | "user";
       if (!hasPermission(role, 'canManageContent')) {
         return res.status(403).json({ error: "Insufficient permissions. Admin or developer role required." });
+      }
+
+      const runAsync = req.query.async === "true";
+      if (runAsync) {
+        const job = enqueueJob("content_generation", { source: "funding_refresh", userId }, async () => {
+          return runFundingAgent();
+        });
+        return res.status(202).json({
+          success: true,
+          queued: true,
+          jobId: job.id,
+          message: "Funding refresh queued",
+        });
       }
 
       const result = await runFundingAgent();

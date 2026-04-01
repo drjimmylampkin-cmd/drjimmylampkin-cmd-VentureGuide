@@ -14,6 +14,7 @@ import { registerEmailLeadRoutes } from "./routes/email-leads";
 import { registerWizardRoutes } from "./routes/wizard";
 import { hasDatabaseConfig, hasOpenAIConfig } from "./startupTasks";
 import { getMetricsSnapshot } from "./observability";
+import { getJob, listJobs } from "./jobQueue";
 
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -43,6 +44,18 @@ export async function registerRoutes(
 
   app.get("/api/metrics", (_req: Request, res: Response) => {
     res.json(getMetricsSnapshot());
+  });
+
+  app.get("/api/jobs", (_req: Request, res: Response) => {
+    res.json({ data: listJobs(100) });
+  });
+
+  app.get("/api/jobs/:jobId", (req: Request, res: Response) => {
+    const job = getJob(req.params.jobId);
+    if (!job) {
+      return res.status(404).json({ error: "Job not found" });
+    }
+    return res.json({ data: job });
   });
 
   registerAuthRoutes(app);

@@ -6,6 +6,7 @@ import { runComplianceAgent, seedStateCompliance } from "../complianceAgent";
 import { getUserById } from "../auth";
 import { hasPermission } from "../roleConfig";
 import { runStartupTask } from "../startupTasks";
+import { enqueueJob } from "../jobQueue";
 
 export function registerComplianceRoutes(app: Express): void {
   void runStartupTask("seed state compliance", async () => {
@@ -58,6 +59,19 @@ export function registerComplianceRoutes(app: Express): void {
       const role = user.role as "admin" | "developer" | "user";
       if (!hasPermission(role, 'canManageContent')) {
         return res.status(403).json({ error: "Insufficient permissions. Admin or developer role required." });
+      }
+
+      const runAsync = req.query.async === "true";
+      if (runAsync) {
+        const job = enqueueJob("analytics_processing", { source: "compliance_refresh", userId }, async () => {
+          return runComplianceAgent();
+        });
+        return res.status(202).json({
+          success: true,
+          queued: true,
+          jobId: job.id,
+          message: "Compliance refresh queued",
+        });
       }
 
       const result = await runComplianceAgent();
