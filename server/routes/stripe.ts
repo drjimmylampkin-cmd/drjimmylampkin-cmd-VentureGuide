@@ -1,6 +1,8 @@
 import type { Express, Request, Response } from "express";
 import { stripeService } from "../stripeService";
 import { getStripePublishableKey } from "../stripeClient";
+import { getUserById } from "../auth";
+import { getSessionUserId } from "./auth";
 
 export function registerStripeRoutes(app: Express): void {
   app.get("/api/stripe/config", async (_req: Request, res: Response) => {
@@ -49,25 +51,36 @@ export function registerStripeRoutes(app: Express): void {
 
   app.post("/api/checkout", async (req: Request, res: Response) => {
     try {
-      const { priceId, email } = req.body;
+      const { priceId } = req.body;
       
       if (!priceId) {
         return res.status(400).json({ error: "Price ID is required" });
       }
 
+      let checkoutEmail: string | null = null;
+      const userId = getSessionUserId(req);
+      if (userId) {
+        const user = await getUserById(userId);
+        if (user) {
+          checkoutEmail = user.email;
+        }
+      }
+      if (!checkoutEmail) {
+        checkoutEmail = req.body.email || null;
+      }
+
       let customerId: string;
       
-      if (email) {
-        const existingCustomer = await stripeService.getCustomerByEmail(email);
+      if (checkoutEmail) {
+        const existingCustomer = await stripeService.getCustomerByEmail(checkoutEmail);
         if (existingCustomer) {
           customerId = existingCustomer.id as string;
         } else {
-          const newCustomer = await stripeService.createCustomer(email);
+          const newCustomer = await stripeService.createCustomer(checkoutEmail);
           customerId = newCustomer.id;
         }
       } else {
-        const newCustomer = await stripeService.createCustomer('guest@ventureguide.com');
-        customerId = newCustomer.id;
+        return res.status(400).json({ error: "Please log in or provide an email to subscribe" });
       }
 
       const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0] || req.get('host')}`;
@@ -88,15 +101,19 @@ export function registerStripeRoutes(app: Express): void {
 
   app.post("/api/customer-portal", async (req: Request, res: Response) => {
     try {
-      const { email } = req.body;
-      
-      if (!email) {
-        return res.status(400).json({ error: "Email is required" });
+      const userId = getSessionUserId(req);
+      if (!userId) {
+        return res.status(401).json({ error: "Authentication required" });
       }
 
-      const customer = await stripeService.getCustomerByEmail(email);
+      const user = await getUserById(userId);
+      if (!user) {
+        return res.status(401).json({ error: "User not found" });
+      }
+
+      const customer = await stripeService.getCustomerByEmail(user.email);
       if (!customer) {
-        return res.status(404).json({ error: "Customer not found" });
+        return res.status(404).json({ error: "No subscription found for this account" });
       }
 
       const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0] || req.get('host')}`;
@@ -115,13 +132,17 @@ export function registerStripeRoutes(app: Express): void {
 
   app.get("/api/subscription/status", async (req: Request, res: Response) => {
     try {
-      const email = req.query.email as string;
-      
-      if (!email) {
+      const userId = getSessionUserId(req);
+      if (!userId) {
         return res.json({ hasActiveSubscription: false });
       }
 
-      const customer = await stripeService.getCustomerByEmail(email);
+      const user = await getUserById(userId);
+      if (!user) {
+        return res.json({ hasActiveSubscription: false });
+      }
+
+      const customer = await stripeService.getCustomerByEmail(user.email);
       if (!customer) {
         return res.json({ hasActiveSubscription: false });
       }
@@ -130,7 +151,6 @@ export function registerStripeRoutes(app: Express): void {
       
       res.json({ 
         hasActiveSubscription: !!subscription,
-        subscription: subscription || null
       });
     } catch (error) {
       console.error("Error checking subscription status:", error);

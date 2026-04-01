@@ -17,6 +17,7 @@ import {
   CHECKLIST_CATEGORIES,
   type ChecklistItem,
 } from "@/lib/checklist-data";
+import { useSubscription } from "@/lib/useSubscription";
 
 const STORAGE_KEY = "ventureguide_checklist_progress";
 
@@ -49,18 +50,7 @@ export default function Checklist() {
   const [completedItems, setCompletedItems] = useState<Set<string>>(() => getCompletedItems());
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
-  const [isPro, setIsPro] = useState(false);
-
-  useEffect(() => {
-    fetch("/api/auth/pro-status", {
-      credentials: "include",
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.isPro) setIsPro(true);
-      })
-      .catch(() => {});
-  }, []);
+  const { isPro } = useSubscription();
 
   useEffect(() => {
     saveCompletedItems(completedItems);

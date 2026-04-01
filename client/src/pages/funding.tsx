@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Check, CreditCard, DollarSign, PieChart, Landmark, ExternalLink, Loader2, Sparkles, TrendingUp, Gift, Zap, Users, Globe, Lock, Crown } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
+import { useSubscription } from "@/lib/useSubscription";
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   landmark: Landmark,
@@ -88,14 +89,7 @@ const PRO_ONLY_CATEGORIES = ["minority", "international", "intl-alternative"];
 
 export default function Funding() {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
-  const [isPro, setIsPro] = useState(false);
-
-  useEffect(() => {
-    fetch("/api/auth/pro-status", { credentials: "include" })
-      .then((res) => res.json())
-      .then((data) => { if (data.isPro) setIsPro(true); })
-      .catch(() => {});
-  }, []);
+  const { isPro } = useSubscription();
 
   const { data, isLoading, error } = useQuery<{ data: FundingOptionAPI[] }>({
     queryKey: ["/api/funding"],

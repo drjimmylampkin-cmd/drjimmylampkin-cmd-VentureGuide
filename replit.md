@@ -50,7 +50,7 @@ Preferred communication style: Simple, everyday language.
 
 ### Third-Party Services
 - **OpenAI**: Used for AI chatbot, name generation, document generation, and compliance/resource/funding agents.
-- **Stripe**: For Pro subscription management and gating premium features.
+- **Stripe**: For Pro subscription management ($9.99/month) and gating premium features. Uses `stripe-replit-sync` for automatic data sync to local `stripe.*` schema. Global `useSubscription` hook (`client/src/lib/useSubscription.ts`) provides `isPro` state via TanStack Query. Checkout and portal routes are session-auth-locked.
 - **Google Fonts**: For typography ("Inter" and "Plus Jakarta Sans").
 - **GoDaddy, Google Workspace, Microsoft**: Recommended for professional email services.
 
