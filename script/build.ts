@@ -2,10 +2,9 @@ import { build as esbuild } from "esbuild";
 import { build as viteBuild } from "vite";
 import { rm, readFile } from "fs/promises";
 
-/**
- * Dependencies to bundle (optimize cold starts)
- */
-const BUNDLE_ALLOWLIST = new Set([
+// server deps to bundle to reduce openat(2) syscalls
+// which helps cold start times
+const allowlist = [
   "@google/generative-ai",
   "axios",
   "connect-pg-simple",
@@ -31,88 +30,38 @@ const BUNDLE_ALLOWLIST = new Set([
   "xlsx",
   "zod",
   "zod-validation-error",
-]);
+];
 
-const DIST_DIR = "dist";
-const SERVER_ENTRY = "server/index.ts";
-const SERVER_OUTPUT = `${DIST_DIR}/index.cjs`;
+async function buildAll() {
+  await rm("dist", { recursive: true, force: true });
 
-/**
- * Clean dist directory
- */
-async function cleanDist(): Promise<void> {
-  console.log("🧹 Cleaning dist directory...");
-  await rm(DIST_DIR, { recursive: true, force: true });
-}
-
-/**
- * Build frontend using Vite
- */
-async function buildClient(): Promise<void> {
-  console.log("⚡ Building client...");
+  console.log("building client...");
   await viteBuild();
-}
 
-/**
- * Get external dependencies (exclude allowlist)
- */
-async function getExternalDeps(): Promise<string[]> {
-  const pkgRaw = await readFile("package.json", "utf-8");
-  const pkg = JSON.parse(pkgRaw);
-
-  const dependencies = Object.keys(pkg.dependencies ?? {});
-  const devDependencies = Object.keys(pkg.devDependencies ?? {});
-
-  const allDeps = new Set([...dependencies, ...devDependencies]);
-
-  return [...allDeps].filter((dep) => !BUNDLE_ALLOWLIST.has(dep));
-}
-
-/**
- * Build backend using esbuild
- */
-async function buildServer(): Promise<void> {
-  console.log("🚀 Building server...");
-
-  const externals = await getExternalDeps();
+  console.log("building server...");
+  const pkg = JSON.parse(await readFile("package.json", "utf-8"));
+  const allDeps = [
+    ...Object.keys(pkg.dependencies || {}),
+    ...Object.keys(pkg.devDependencies || {}),
+  ];
+  const externals = allDeps.filter((dep) => !allowlist.includes(dep));
 
   await esbuild({
-    entryPoints: [SERVER_ENTRY],
+    entryPoints: ["server/index.ts"],
     platform: "node",
     bundle: true,
     format: "cjs",
-    outfile: SERVER_OUTPUT,
-    minify: true,
-    sourcemap: true,
-    target: ["node18"],
-    external: externals,
+    outfile: "dist/index.cjs",
     define: {
-      "process.env.NODE_ENV": JSON.stringify("production"),
+      "process.env.NODE_ENV": '"production"',
     },
+    minify: true,
+    external: externals,
     logLevel: "info",
   });
 }
 
-/**
- * Main build pipeline
- */
-async function buildAll(): Promise<void> {
-  try {
-    console.log("🏗️ Starting full build...\n");
-
-    await cleanDist();
-    await buildClient();
-    await buildServer();
-
-    console.log("\n✅ Build completed successfully!");
-  } catch (error) {
-    console.error("\n❌ Build failed:");
-    console.error(error instanceof Error ? error.message : error);
-    process.exit(1);
-  }
-}
-
-/**
- * Execute build
- */
-buildAll();
+buildAll().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
