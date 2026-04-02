@@ -8,7 +8,6 @@ import Home from "@/pages/home";
 import Formation from "@/pages/formation";
 import Resources from "@/pages/resources";
 import Funding from "@/pages/funding";
-import Pricing from "@/pages/pricing";
 import Compliance from "@/pages/compliance";
 import Documents from "@/pages/documents";
 import Login from "@/pages/login";
@@ -117,7 +116,6 @@ function Router() {
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
-      <Route path="/pricing" component={Pricing} />
       <Route path="/privacy" component={Privacy} />
       <Route path="/terms" component={Terms} />
       <Route component={NotFound} />

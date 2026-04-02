@@ -5,7 +5,6 @@ import { documentTemplates, savedDocuments } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
 import { generateDocument, seedDocumentTemplates } from "../documentGenerator";
 import { getUserById } from "../auth";
-import { stripeService } from "../stripeService";
 import { getSessionUserId } from "./auth";
 
 export function registerDocumentRoutes(app: Express): void {
@@ -50,36 +49,6 @@ export function registerDocumentRoutes(app: Express): void {
 
       if (!template) {
         return res.status(404).json({ error: "Document template not found" });
-      }
-
-      if (template.proOnly === "true") {
-        let hasProAccess = false;
-        const userId = (req.session as any)?.userId || null;
-
-        if (userId) {
-          const user = await getUserById(userId);
-          if (user) {
-            try {
-              const customer = await stripeService.getCustomerByEmail(user.email);
-              if (customer) {
-                const subscription = await stripeService.getActiveSubscriptionByCustomer(customer.id as string);
-                if (subscription) {
-                  hasProAccess = true;
-                }
-              }
-            } catch {
-              // Subscription check failed
-            }
-          }
-        }
-
-        if (!hasProAccess) {
-          return res.status(403).json({
-            error: "Pro subscription required",
-            message: "This document type is available to Pro subscribers only. Upgrade to access all document templates.",
-            proRequired: true,
-          });
-        }
       }
 
       const result = await generateDocument({ templateSlug, inputs });

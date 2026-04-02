@@ -3,7 +3,6 @@ import { type Server } from "http";
 import rateLimit from "express-rate-limit";
 import { registerAuthRoutes } from "./routes/auth";
 import { registerConversationRoutes } from "./routes/conversations";
-import { registerStripeRoutes } from "./routes/stripe";
 import { registerFundingRoutes } from "./routes/funding";
 import { registerResourceRoutes } from "./routes/resources";
 import { registerComplianceRoutes } from "./routes/compliance";
@@ -37,7 +36,6 @@ export async function registerRoutes(
 
   registerAuthRoutes(app);
   registerConversationRoutes(app);
-  registerStripeRoutes(app);
   registerFundingRoutes(app);
   registerResourceRoutes(app);
   registerComplianceRoutes(app);

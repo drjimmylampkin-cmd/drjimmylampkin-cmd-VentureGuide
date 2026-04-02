@@ -3,7 +3,6 @@ import { db } from "../db";
 import { users as usersTable } from "@shared/schema";
 import { authenticateUser, getUserById, createUser, getUserByEmail } from "../auth";
 import { hasPermission } from "../roleConfig";
-import { stripeService } from "../stripeService";
 import { eq } from "drizzle-orm";
 
 export function getSessionUserId(req: Request): string | null {
@@ -188,35 +187,4 @@ export function registerAuthRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/auth/pro-status", async (req: Request, res: Response) => {
-    try {
-      const userId = getSessionUserId(req);
-
-      if (!userId) {
-        return res.json({ isPro: false });
-      }
-
-      const user = await getUserById(userId);
-      if (!user) {
-        return res.json({ isPro: false });
-      }
-
-      try {
-        const customer = await stripeService.getCustomerByEmail(user.email);
-        if (customer) {
-          const subscription = await stripeService.getActiveSubscriptionByCustomer(customer.id as string);
-          if (subscription) {
-            return res.json({ isPro: true });
-          }
-        }
-      } catch (stripeError) {
-        console.error("Stripe subscription check failed for pro-status:", stripeError);
-      }
-
-      return res.json({ isPro: false });
-    } catch (error) {
-      console.error("Error checking pro status:", error);
-      res.json({ isPro: false });
-    }
-  });
 }

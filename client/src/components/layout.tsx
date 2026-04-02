@@ -23,7 +23,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { name: "Funding", href: "/funding" },
     { name: "Compliance", href: "/compliance" },
     { name: "Documents", href: "/documents" },
-    { name: "Pricing", href: "/pricing" },
     ...(user ? [{ name: "Dashboard", href: "/dashboard" }] : []),
   ];
 
@@ -114,7 +113,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   <Link href="/funding" className="text-lg font-medium text-foreground">Funding</Link>
                   <Link href="/compliance" className="text-lg font-medium text-foreground">Compliance</Link>
                   <Link href="/documents" className="text-lg font-medium text-foreground">Documents</Link>
-                  <Link href="/pricing" className="text-lg font-medium text-foreground">Pricing</Link>
                   {user && (
                     <>
                       <div className="h-px bg-border my-2" />

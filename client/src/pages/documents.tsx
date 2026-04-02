@@ -7,12 +7,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import {
-  FileText, Lock, ArrowLeft, Download, Loader2, AlertTriangle,
-  Crown, ChevronRight, ScrollText, FileCheck, ShieldCheck,
+  FileText, ArrowLeft, Download, Loader2, AlertTriangle,
+  ChevronRight, ScrollText, FileCheck, ShieldCheck,
   Settings, DollarSign
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "wouter";
 
 interface InputField {
   name: string;
@@ -46,7 +45,6 @@ export default function Documents() {
   const [generatedDoc, setGeneratedDoc] = useState<{ content: string; title: string } | null>(null);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [proError, setProError] = useState(false);
 
   const { data, isLoading, isError } = useQuery<{ data: DocumentTemplate[] }>({
     queryKey: ["/api/documents/types"],
@@ -72,7 +70,6 @@ export default function Documents() {
     setFormValues({});
     setGeneratedDoc(null);
     setError(null);
-    setProError(false);
   };
 
   const handleBack = () => {
@@ -80,7 +77,6 @@ export default function Documents() {
     setFormValues({});
     setGeneratedDoc(null);
     setError(null);
-    setProError(false);
   };
 
   const handleInputChange = (fieldName: string, value: string) => {
@@ -99,7 +95,6 @@ export default function Documents() {
 
     setGenerating(true);
     setError(null);
-    setProError(false);
 
     try {
       const res = await fetch("/api/documents/generate", {
@@ -115,12 +110,7 @@ export default function Documents() {
       const result = await res.json();
 
       if (!res.ok) {
-        if (result.proRequired) {
-          setProError(true);
-          setError(result.message);
-        } else {
-          setError(result.error || "Failed to generate document");
-        }
+        setError(result.error || "Failed to generate document");
         return;
       }
 
@@ -209,9 +199,7 @@ export default function Documents() {
                     {categoryTemplates.map((template) => (
                       <Card
                         key={template.slug}
-                        className={`border-slate-200 dark:border-slate-700 dark:bg-slate-800/50 hover:border-brand-300 dark:hover:border-brand-600 hover:shadow-md transition-all cursor-pointer ${
-                          template.proOnly === "true" ? "relative" : ""
-                        }`}
+                        className="border-slate-200 dark:border-slate-700 dark:bg-slate-800/50 hover:border-brand-300 dark:hover:border-brand-600 hover:shadow-md transition-all cursor-pointer"
                         onClick={() => handleSelectTemplate(template)}
                       >
                         <CardContent className="p-6">
@@ -220,19 +208,7 @@ export default function Documents() {
                               <FileText className="h-5 w-5 text-brand-600 dark:text-brand-400" />
                               <h3 className="font-semibold text-slate-900 dark:text-white">{template.name}</h3>
                             </div>
-                            <div className="flex items-center gap-2">
-                              {template.proOnly === "true" ? (
-                                <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0">
-                                  <Crown className="h-3 w-3 mr-1" />
-                                  Pro
-                                </Badge>
-                              ) : (
-                                <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/50 dark:text-emerald-300 dark:border-emerald-700">
-                                  Free
-                                </Badge>
-                              )}
-                              <ChevronRight className="h-4 w-4 text-slate-400" />
-                            </div>
+                            <ChevronRight className="h-4 w-4 text-slate-400" />
                           </div>
                           <p className="text-sm text-slate-600 dark:text-slate-400">{template.description}</p>
                           <p className="text-xs text-slate-400 dark:text-slate-500 mt-3">
@@ -271,12 +247,6 @@ export default function Documents() {
                         </h2>
                         <p className="text-sm text-slate-500 dark:text-slate-400">{selectedTemplate.description}</p>
                       </div>
-                      {selectedTemplate.proOnly === "true" && (
-                        <Badge className="bg-gradient-to-r from-amber-500 to-orange-500 text-white border-0 ml-auto">
-                          <Crown className="h-3 w-3 mr-1" />
-                          Pro
-                        </Badge>
-                      )}
                     </div>
 
                     <div className="space-y-5">
@@ -333,26 +303,12 @@ export default function Documents() {
                     </div>
 
                     {error && (
-                      <div className={`mt-6 p-4 rounded-xl border ${proError ? "bg-amber-50 dark:bg-amber-900/30 border-amber-200 dark:border-amber-800" : "bg-rose-50 dark:bg-rose-900/30 border-rose-200 dark:border-rose-800"}`}>
+                      <div className="mt-6 p-4 rounded-xl border bg-rose-50 dark:bg-rose-900/30 border-rose-200 dark:border-rose-800">
                         <div className="flex items-start gap-3">
-                          {proError ? (
-                            <Lock className="h-5 w-5 text-amber-600 dark:text-amber-400 mt-0.5 flex-shrink-0" />
-                          ) : (
-                            <AlertTriangle className="h-5 w-5 text-rose-500 mt-0.5 flex-shrink-0" />
-                          )}
-                          <div>
-                            <p className={`text-sm font-medium ${proError ? "text-amber-800 dark:text-amber-300" : "text-rose-800 dark:text-rose-300"}`}>
-                              {error}
-                            </p>
-                            {proError && (
-                              <Link href="/pricing">
-                                <Button size="sm" className="mt-3 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white">
-                                  <Crown className="h-3 w-3 mr-1" />
-                                  Upgrade to Pro
-                                </Button>
-                              </Link>
-                            )}
-                          </div>
+                          <AlertTriangle className="h-5 w-5 text-rose-500 mt-0.5 flex-shrink-0" />
+                          <p className="text-sm font-medium text-rose-800 dark:text-rose-300">
+                            {error}
+                          </p>
                         </div>
                       </div>
                     )}

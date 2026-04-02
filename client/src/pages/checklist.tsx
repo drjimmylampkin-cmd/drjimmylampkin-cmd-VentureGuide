@@ -1,7 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link } from "wouter";
 import { Layout } from "@/components/layout";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -9,15 +7,14 @@ import { Progress } from "@/components/ui/progress";
 import { motion } from "framer-motion";
 import {
   Shield, DollarSign, Settings, TrendingUp,
-  Clock, ExternalLink, CheckCircle2, Lock,
-  Sparkles, Crown, Filter, ChevronDown, ChevronUp, Lightbulb,
+  Clock, ExternalLink, CheckCircle2,
+  Filter, ChevronDown, ChevronUp, Lightbulb,
 } from "lucide-react";
 import {
   CHECKLIST_ITEMS,
   CHECKLIST_CATEGORIES,
   type ChecklistItem,
 } from "@/lib/checklist-data";
-import { useSubscription } from "@/lib/useSubscription";
 
 const STORAGE_KEY = "ventureguide_checklist_progress";
 
@@ -50,7 +47,6 @@ export default function Checklist() {
   const [completedItems, setCompletedItems] = useState<Set<string>>(() => getCompletedItems());
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
-  const { isPro } = useSubscription();
 
   useEffect(() => {
     saveCompletedItems(completedItems);
@@ -74,20 +70,12 @@ export default function Checklist() {
     });
   };
 
-  const FREE_LIMIT = 10;
-  const freeItems = CHECKLIST_ITEMS.slice(0, FREE_LIMIT);
-  const proItems = CHECKLIST_ITEMS.slice(FREE_LIMIT);
+  const filteredItems = activeCategory
+    ? CHECKLIST_ITEMS.filter((item) => item.category === activeCategory)
+    : CHECKLIST_ITEMS;
 
-  const filteredFreeItems = activeCategory
-    ? freeItems.filter((item) => item.category === activeCategory)
-    : freeItems;
-  const filteredProItems = activeCategory
-    ? proItems.filter((item) => item.category === activeCategory)
-    : proItems;
-
-  const accessibleItems = isPro ? CHECKLIST_ITEMS : freeItems;
-  const totalAccessible = accessibleItems.length;
-  const completedCount = accessibleItems.filter((item) => completedItems.has(item.id)).length;
+  const totalAccessible = CHECKLIST_ITEMS.length;
+  const completedCount = CHECKLIST_ITEMS.filter((item) => completedItems.has(item.id)).length;
   const progressPercent = totalAccessible > 0 ? Math.round((completedCount / totalAccessible) * 100) : 0;
 
   const categoryCounts = Object.keys(CHECKLIST_CATEGORIES).map((cat) => {
@@ -165,7 +153,7 @@ export default function Checklist() {
             </Card>
 
             <div className="space-y-3">
-              {filteredFreeItems.map((item, index) => (
+              {filteredItems.map((item, index) => (
                 <ChecklistItemCard
                   key={item.id}
                   item={item}
@@ -174,63 +162,9 @@ export default function Checklist() {
                   expanded={expandedItems.has(item.id)}
                   onToggle={() => toggleItem(item.id)}
                   onExpand={() => toggleExpand(item.id)}
-                  locked={false}
-                  showAiTips={isPro}
                 />
               ))}
             </div>
-
-            {filteredProItems.length > 0 && (
-              <div className="mt-10">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="flex items-center gap-2 px-3 py-1.5 bg-brand-50 dark:bg-brand-900/30 border border-brand-200 dark:border-brand-700 rounded-full">
-                    <Crown className="h-4 w-4 text-brand-600 dark:text-brand-400" />
-                    <span className="text-sm font-semibold text-brand-700 dark:text-brand-300">Pro</span>
-                  </div>
-                  <p className="text-sm text-slate-500 dark:text-slate-400">
-                    {isPro
-                      ? `${proItems.length} additional Pro items unlocked`
-                      : `Unlock ${proItems.length} additional items with AI-powered guidance`}
-                  </p>
-                </div>
-
-                <div className="space-y-3">
-                  {filteredProItems.map((item, index) => (
-                    <ChecklistItemCard
-                      key={item.id}
-                      item={item}
-                      index={freeItems.length + index}
-                      completed={completedItems.has(item.id)}
-                      expanded={expandedItems.has(item.id)}
-                      onToggle={() => isPro ? toggleItem(item.id) : undefined}
-                      onExpand={() => toggleExpand(item.id)}
-                      locked={!isPro}
-                      showAiTips={isPro}
-                    />
-                  ))}
-                </div>
-
-                {!isPro && (
-                  <Card className="mt-6 border-brand-200 dark:border-brand-700 bg-gradient-to-br from-brand-50 to-white dark:from-brand-900/30 dark:to-slate-900">
-                    <CardContent className="pt-6 text-center">
-                      <Crown className="h-8 w-8 text-brand-600 dark:text-brand-400 mx-auto mb-3" />
-                      <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">
-                        Unlock the Full Checklist
-                      </h3>
-                      <p className="text-sm text-slate-600 dark:text-slate-400 mb-4 max-w-md mx-auto">
-                        Pro members get all {CHECKLIST_ITEMS.length} checklist items plus AI-powered tips and guidance for every step.
-                      </p>
-                      <Link href="/pricing">
-                        <Button className="bg-brand-600 hover:bg-brand-700">
-                          <Sparkles className="h-4 w-4 mr-2" />
-                          Upgrade to Pro — $9.99/mo
-                        </Button>
-                      </Link>
-                    </CardContent>
-                  </Card>
-                )}
-              </div>
-            )}
           </motion.div>
         </div>
       </div>
@@ -245,8 +179,6 @@ function ChecklistItemCard({
   expanded,
   onToggle,
   onExpand,
-  locked,
-  showAiTips,
 }: {
   item: ChecklistItem;
   index: number;
@@ -254,8 +186,6 @@ function ChecklistItemCard({
   expanded: boolean;
   onToggle: () => void;
   onExpand: () => void;
-  locked: boolean;
-  showAiTips: boolean;
 }) {
   const Icon = CATEGORY_ICONS[item.category];
   const catInfo = CHECKLIST_CATEGORIES[item.category];
@@ -267,22 +197,15 @@ function ChecklistItemCard({
       transition={{ duration: 0.3, delay: Math.min(index * 0.05, 0.5) }}
     >
       <Card className={`border transition-all ${
-        locked ? "opacity-75 border-slate-200 dark:border-slate-700" :
         completed ? "border-emerald-200 bg-emerald-50/30 dark:border-emerald-800 dark:bg-emerald-900/10" : "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
       } dark:bg-slate-800/50`}>
         <CardContent className="py-4 px-5">
           <div className="flex items-start gap-3">
-            {locked ? (
-              <div className="mt-0.5 w-5 h-5 rounded border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-700 flex items-center justify-center flex-shrink-0">
-                <Lock className="h-3 w-3 text-slate-400" />
-              </div>
-            ) : (
-              <Checkbox
-                checked={completed}
-                onCheckedChange={onToggle}
-                className="mt-0.5 flex-shrink-0"
-              />
-            )}
+            <Checkbox
+              checked={completed}
+              onCheckedChange={onToggle}
+              className="mt-0.5 flex-shrink-0"
+            />
 
             <div className="flex-1 min-w-0">
               <div className="flex items-start justify-between gap-2">
@@ -328,7 +251,7 @@ function ChecklistItemCard({
                     {item.description}
                   </p>
 
-                  {item.aiTip && showAiTips && (
+                  {item.aiTip && (
                     <div className="bg-brand-50 dark:bg-brand-900/30 border border-brand-100 dark:border-brand-800 rounded-lg p-3">
                       <div className="flex items-start gap-2">
                         <Lightbulb className="h-4 w-4 text-brand-600 dark:text-brand-400 flex-shrink-0 mt-0.5" />
@@ -337,13 +260,6 @@ function ChecklistItemCard({
                           <p className="text-xs text-brand-600 dark:text-brand-400 leading-relaxed">{item.aiTip}</p>
                         </div>
                       </div>
-                    </div>
-                  )}
-
-                  {item.aiTip && !showAiTips && (
-                    <div className="bg-slate-50 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 rounded-lg p-3 flex items-center gap-2">
-                      <Lock className="h-4 w-4 text-slate-400" />
-                      <p className="text-xs text-slate-500 dark:text-slate-400">AI tip available for Pro members</p>
                     </div>
                   )}
 
