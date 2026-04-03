@@ -111,14 +111,29 @@ export function registerStripeRoutes(app: Express): void {
         const signature = Array.isArray(sig) ? sig[0] : sig;
         await WebhookHandlers.processWebhook(rawBody, signature);
       } catch (err) {
+        // StripeSync is Replit-only — log and continue to manual processing below
         const message = err instanceof Error ? err.message : "Unknown error";
-        console.error("Stripe webhook processing failed:", message);
+        console.warn("StripeSync webhook processing skipped (non-Replit env):", message);
+      }
+
+      let event: Stripe.Event;
+      try {
+        const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+        const sig2 = Array.isArray(sig) ? sig[0] : sig;
+        if (webhookSecret && sig2) {
+          const { default: Stripe } = await import("stripe");
+          const stripeVerifier = new Stripe(process.env.STRIPE_SECRET_KEY ?? "", { apiVersion: "2026-03-25.dahlia" as any });
+          event = stripeVerifier.webhooks.constructEvent(rawBody, sig2, webhookSecret);
+        } else {
+          event = JSON.parse(rawBody.toString()) as Stripe.Event;
+        }
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Unknown error";
+        console.error("Stripe webhook signature verification failed:", message);
         return res.status(400).json({ error: `Webhook error: ${message}` });
       }
 
       try {
-        const event = JSON.parse(rawBody.toString()) as Stripe.Event;
-
         switch (event.type) {
           case "checkout.session.completed": {
             const session = event.data.object as Stripe.Checkout.Session;

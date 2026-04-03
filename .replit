@@ -7,6 +7,10 @@ packages = ["unzip"]
 expertMode = true
 integrations = ["javascript_openai_ai_integrations:2.0.0", "stripe:1.0.0"]
 
+[integrations.stripe]
+stripeApiVersion = "2026-03-25.dahlia"
+autoExpandLists = true
+
 [workflows]
 runButton = "Project"
 
