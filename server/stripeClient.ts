@@ -1,7 +1,4 @@
-// Stripe client using Replit connector integration
 import Stripe from 'stripe';
-
-let connectionSettings: any;
 
 async function getCredentials() {
   const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
@@ -19,29 +16,41 @@ async function getCredentials() {
   const isProduction = process.env.REPLIT_DEPLOYMENT === '1';
   const targetEnvironment = isProduction ? 'production' : 'development';
 
-  const url = new URL(`https://${hostname}/api/v2/connection`);
-  url.searchParams.set('include_secrets', 'true');
-  url.searchParams.set('connector_names', connectorName);
-  url.searchParams.set('environment', targetEnvironment);
+  async function fetchConnection(environment: string) {
+    const url = new URL(`https://${hostname}/api/v2/connection`);
+    url.searchParams.set('include_secrets', 'true');
+    url.searchParams.set('connector_names', connectorName);
+    url.searchParams.set('environment', environment);
 
-  const response = await fetch(url.toString(), {
-    headers: {
-      'Accept': 'application/json',
-      'X-Replit-Token': xReplitToken
+    const response = await fetch(url.toString(), {
+      headers: {
+        'Accept': 'application/json',
+        'X-Replit-Token': xReplitToken!
+      }
+    });
+
+    const data = await response.json();
+    const conn = data.items?.[0];
+    if (conn?.settings?.publishable && conn?.settings?.secret) {
+      return conn;
     }
-  });
+    return null;
+  }
 
-  const data = await response.json();
+  let connection = await fetchConnection(targetEnvironment);
 
-  connectionSettings = data.items?.[0];
+  if (!connection && isProduction) {
+    console.warn('No production Stripe connection found, falling back to development connection');
+    connection = await fetchConnection('development');
+  }
 
-  if (!connectionSettings || (!connectionSettings.settings.publishable || !connectionSettings.settings.secret)) {
-    throw new Error(`Stripe ${targetEnvironment} connection not found`);
+  if (!connection) {
+    throw new Error(`Stripe connection not found (tried ${targetEnvironment}${isProduction ? ' and development' : ''})`);
   }
 
   return {
-    publishableKey: connectionSettings.settings.publishable,
-    secretKey: connectionSettings.settings.secret,
+    publishableKey: connection.settings.publishable,
+    secretKey: connection.settings.secret,
   };
 }
 
