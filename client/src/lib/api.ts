@@ -259,6 +259,8 @@ export const stripeApi = {
   getConfig: () => request<{ publishableKey: string }>("GET", "/api/stripe/config"),
   createCheckoutSession: () =>
     request<{ url: string }>("POST", "/api/stripe/create-checkout-session"),
+  createPortalSession: () =>
+    request<{ url: string }>("POST", "/api/stripe/create-portal-session"),
 };
 
 // ─── Health ───────────────────────────────────────────────────────────────────

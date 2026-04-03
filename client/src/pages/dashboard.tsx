@@ -85,6 +85,17 @@ export default function Dashboard() {
     }
   };
 
+  const [managingSubscription, setManagingSubscription] = useState(false);
+  const handleManageSubscription = async () => {
+    setManagingSubscription(true);
+    try {
+      const { url } = await stripeApi.createPortalSession();
+      if (url) window.location.href = url;
+    } catch {
+      setManagingSubscription(false);
+    }
+  };
+
   useEffect(() => {
     if (!loading && !user) {
       setLocation("/login");
@@ -461,7 +472,7 @@ export default function Dashboard() {
                       </Badge>
                     </div>
                   </div>
-                  <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-400">
+                  <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-400 mb-4">
                     {[
                       "All 15 document templates",
                       "Unlimited AI name generation",
@@ -475,6 +486,20 @@ export default function Dashboard() {
                       </li>
                     ))}
                   </ul>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleManageSubscription()}
+                    disabled={managingSubscription}
+                    className="w-full border-brand-300 text-brand-700 hover:bg-brand-50 dark:border-brand-700 dark:text-brand-300 dark:hover:bg-brand-900/30"
+                    data-testid="button-manage-subscription"
+                  >
+                    {managingSubscription ? (
+                      <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Loading...</>
+                    ) : (
+                      "Manage Subscription"
+                    )}
+                  </Button>
                 </CardContent>
               </Card>
             ) : (

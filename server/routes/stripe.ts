@@ -55,6 +55,34 @@ export function registerStripeRoutes(app: Express): void {
     }
   });
 
+  app.post("/api/stripe/create-portal-session", async (req: Request, res: Response) => {
+    const userId = getSessionUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "You must be logged in" });
+    }
+
+    try {
+      const user = await getUserById(userId);
+      if (!user?.stripeCustomerId) {
+        return res.status(400).json({ error: "No active subscription found" });
+      }
+
+      const stripe = await getUncachableStripeClient();
+      const origin = req.headers.origin ?? `${req.protocol}://${req.headers.host}`;
+
+      const portalSession = await stripe.billingPortal.sessions.create({
+        customer: user.stripeCustomerId,
+        return_url: `${origin}/dashboard`,
+      });
+
+      res.json({ url: portalSession.url });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unknown error";
+      console.error("Failed to create portal session:", message);
+      res.status(500).json({ error: "Failed to open subscription management" });
+    }
+  });
+
   app.get("/api/stripe/config", async (_req: Request, res: Response) => {
     try {
       const publishableKey = await getStripePublishableKey();
