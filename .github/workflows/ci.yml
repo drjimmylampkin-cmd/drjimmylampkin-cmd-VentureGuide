@@ -45,11 +45,11 @@ jobs:
       - name: TypeScript type-check
         run: npm run check
 
-      - name: Lint (non-blocking)
-        run: npm run lint || true
+      - name: Lint
+        run: npm run lint
 
       - name: Run tests
-        run: npm test || true
+        run: npm test
 
       - name: Security scan (Trivy)
         uses: aquasecurity/trivy-action@0.28.0

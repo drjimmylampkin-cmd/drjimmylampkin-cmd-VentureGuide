@@ -19,6 +19,9 @@ import Partners from "@/pages/partners";
 import Privacy from "@/pages/privacy";
 import Terms from "@/pages/terms";
 import Dashboard from "@/pages/dashboard";
+import ForgotPassword from "@/pages/forgot-password";
+import ResetPassword from "@/pages/reset-password";
+import Admin from "@/pages/admin";
 import { motion, AnimatePresence } from "framer-motion";
 import { NetworkStatus } from "@/components/ui-custom/network-status";
 import { ChatWidget } from "@/components/ui-custom/chat-widget";
@@ -141,8 +144,13 @@ function Router() {
       <Route path="/dashboard">
         <ProtectedRoute component={Dashboard} />
       </Route>
+      <Route path="/admin">
+        <ProtectedRoute component={Admin} />
+      </Route>
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
+      <Route path="/forgot-password" component={ForgotPassword} />
+      <Route path="/reset-password" component={ResetPassword} />
       <Route path="/privacy" component={Privacy} />
       <Route path="/terms" component={Terms} />
       <Route component={NotFound} />

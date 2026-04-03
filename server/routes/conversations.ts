@@ -4,6 +4,7 @@ import { db } from "../db";
 import { conversations } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { conversationService, openai } from "../services/conversation.service";
+import { getSessionUserId } from "./auth";
 
 // Re-export openai for tools.ts compatibility
 export { openai };
@@ -23,9 +24,13 @@ const sendMessageSchema = z.object({
 });
 
 export function registerConversationRoutes(app: Express): void {
-  app.get("/api/conversations", async (_req: Request, res: Response) => {
+  app.get("/api/conversations", async (req: Request, res: Response) => {
+    const userId = getSessionUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     try {
-      const all = await conversationService.listAll();
+      const all = await conversationService.listAll(userId);
       res.json(all);
     } catch (error) {
       console.error("Error fetching conversations:", error);
@@ -34,12 +39,16 @@ export function registerConversationRoutes(app: Express): void {
   });
 
   app.post("/api/conversations", async (req: Request, res: Response) => {
+    const userId = getSessionUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     try {
       const parsed = createConversationSchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid request", details: parsed.error.issues });
       }
-      const conversation = await conversationService.create(parsed.data);
+      const conversation = await conversationService.create(parsed.data, userId);
       res.status(201).json(conversation);
     } catch (error) {
       console.error("Error creating conversation:", error);

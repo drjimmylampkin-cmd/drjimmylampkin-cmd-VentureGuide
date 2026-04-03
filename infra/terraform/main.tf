@@ -7,12 +7,12 @@ terraform {
     }
   }
 
-  # Remote state — configure bucket/key before applying
-  # backend "s3" {
-  #   bucket = "ventureguide-tfstate"
-  #   key    = "prod/terraform.tfstate"
-  #   region = "us-east-1"
-  # }
+  # Remote state — configure bucket/key/region via TF_BACKEND_* env vars or tfvars before applying
+  backend "s3" {
+    bucket = "ventureguide-tfstate"
+    key    = "prod/terraform.tfstate"
+    region = "us-east-1"
+  }
 }
 
 provider "aws" {

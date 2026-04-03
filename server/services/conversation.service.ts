@@ -52,14 +52,17 @@ export interface SendMessageInput {
 }
 
 export const conversationService = {
-  async listAll() {
+  async listAll(userId?: string) {
+    if (userId) {
+      return db.select().from(conversations).where(eq(conversations.userId, userId)).orderBy(desc(conversations.createdAt));
+    }
     return db.select().from(conversations).orderBy(desc(conversations.createdAt));
   },
 
-  async create(input: CreateConversationInput) {
+  async create(input: CreateConversationInput, userId?: string) {
     const [conversation] = await db
       .insert(conversations)
-      .values({ title: input.title ?? "New Chat", context: input.context ?? null })
+      .values({ title: input.title ?? "New Chat", context: input.context ?? null, userId: userId ?? null })
       .returning();
     return conversation;
   },

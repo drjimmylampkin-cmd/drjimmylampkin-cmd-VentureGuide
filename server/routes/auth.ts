@@ -5,6 +5,8 @@ import { authenticateUser, getUserById, createUser, getUserByEmail } from "../au
 import { hasPermission } from "../roleConfig";
 import { eq } from "drizzle-orm";
 import { eventBus } from "../lib/event-bus";
+import bcrypt from "bcryptjs";
+import { randomBytes } from "crypto";
 
 export function getSessionUserId(req: Request): string | null {
   return (req.session as any)?.userId || null;
@@ -186,6 +188,94 @@ export function registerAuthRoutes(app: Express): void {
     } catch (error) {
       console.error("Error fetching users:", error);
       res.status(500).json({ error: "Failed to fetch users" });
+    }
+  });
+
+  app.post("/api/auth/forgot-password", async (req: Request, res: Response) => {
+    try {
+      const { email } = req.body;
+      if (!email) {
+        return res.status(400).json({ error: "Email is required" });
+      }
+
+      const user = await getUserByEmail(email.toLowerCase());
+      // Always respond with success to prevent email enumeration
+      if (!user) {
+        return res.json({ success: true, message: "If that email exists, a reset link has been sent." });
+      }
+
+      const token = randomBytes(32).toString("hex");
+      const expiry = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+
+      await db.update(usersTable)
+        .set({ passwordResetToken: token, passwordResetExpiry: expiry })
+        .where(eq(usersTable.id, user.id));
+
+      // Log the token for now; integrate a mail service to send the link
+      console.info(`[password-reset] Token for ${email}: ${token}`);
+      eventBus.emit("user.passwordResetRequested", { userId: user.id, email: user.email, token });
+
+      res.json({ success: true, message: "If that email exists, a reset link has been sent." });
+    } catch (error) {
+      console.error("Forgot-password error:", error);
+      res.status(500).json({ error: "Failed to process request" });
+    }
+  });
+
+  app.post("/api/auth/reset-password", async (req: Request, res: Response) => {
+    try {
+      const { token, password } = req.body;
+      if (!token || !password) {
+        return res.status(400).json({ error: "Token and new password are required" });
+      }
+
+      if (password.length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password)) {
+        return res.status(400).json({ error: "Password must be at least 8 characters and contain uppercase, lowercase, and a number" });
+      }
+
+      const [user] = await db.select().from(usersTable)
+        .where(eq(usersTable.passwordResetToken, token))
+        .limit(1);
+
+      if (!user || !user.passwordResetExpiry || user.passwordResetExpiry < new Date()) {
+        return res.status(400).json({ error: "Invalid or expired reset token" });
+      }
+
+      const hashedPassword = await bcrypt.hash(password, 10);
+      await db.update(usersTable)
+        .set({ password: hashedPassword, passwordResetToken: null, passwordResetExpiry: null })
+        .where(eq(usersTable.id, user.id));
+
+      res.json({ success: true, message: "Password updated successfully" });
+    } catch (error) {
+      console.error("Reset-password error:", error);
+      res.status(500).json({ error: "Failed to reset password" });
+    }
+  });
+
+  app.get("/api/auth/verify-email", async (req: Request, res: Response) => {
+    try {
+      const { token } = req.query;
+      if (!token || typeof token !== "string") {
+        return res.status(400).json({ error: "Verification token is required" });
+      }
+
+      const [user] = await db.select().from(usersTable)
+        .where(eq(usersTable.emailVerificationToken, token))
+        .limit(1);
+
+      if (!user) {
+        return res.status(400).json({ error: "Invalid verification token" });
+      }
+
+      await db.update(usersTable)
+        .set({ emailVerified: "true", emailVerificationToken: null })
+        .where(eq(usersTable.id, user.id));
+
+      res.json({ success: true, message: "Email verified successfully" });
+    } catch (error) {
+      console.error("Email verification error:", error);
+      res.status(500).json({ error: "Failed to verify email" });
     }
   });
 

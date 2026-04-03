@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Layout } from "@/components/layout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -15,6 +16,7 @@ import {
   CHECKLIST_CATEGORIES,
   type ChecklistItem,
 } from "@/lib/checklist-data";
+import { useAuth } from "@/lib/auth";
 
 const STORAGE_KEY = "ventureguide_checklist_progress";
 
@@ -31,7 +33,7 @@ const PRIORITY_STYLES = {
   low: "bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-700 dark:text-slate-400 dark:border-slate-600",
 } as const;
 
-function getCompletedItems(): Set<string> {
+function getLocalCompletedItems(): Set<string> {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) return new Set(JSON.parse(stored));
@@ -39,24 +41,57 @@ function getCompletedItems(): Set<string> {
   return new Set();
 }
 
-function saveCompletedItems(items: Set<string>) {
+function saveLocalCompletedItems(items: Set<string>) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(items)));
 }
 
 export default function Checklist() {
-  const [completedItems, setCompletedItems] = useState<Set<string>>(() => getCompletedItems());
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+
+  const { data: serverData } = useQuery<{ completedItems: string[] }>({
+    queryKey: ["/api/user/checklist"],
+    enabled: !!user,
+  });
+
+  const { mutate: syncToServer } = useMutation({
+    mutationFn: async (items: string[]) => {
+      const res = await fetch("/api/user/checklist", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ completedItems: items }),
+      });
+      if (!res.ok) throw new Error("Failed to sync checklist");
+      return res.json() as Promise<{ completedItems: string[] }>;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/user/checklist"] }),
+  });
+
+  const [completedItems, setCompletedItems] = useState<Set<string>>(() => getLocalCompletedItems());
+  const serverInitialized = useRef(false);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set());
 
+  // Initialize from server the first time data arrives
   useEffect(() => {
-    saveCompletedItems(completedItems);
-  }, [completedItems]);
+    if (user && serverData && !serverInitialized.current) {
+      serverInitialized.current = true;
+      const serverSet = new Set<string>(serverData.completedItems);
+      setCompletedItems(serverSet);
+      saveLocalCompletedItems(serverSet);
+    }
+  }, [user, serverData]);
 
   const toggleItem = (id: string) => {
     setCompletedItems((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
+      saveLocalCompletedItems(next);
+      if (user) {
+        syncToServer(Array.from(next));
+      }
       return next;
     });
   };

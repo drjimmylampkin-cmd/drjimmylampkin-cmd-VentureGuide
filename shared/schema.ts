@@ -11,6 +11,10 @@ export const users = pgTable("users", {
   role: text("role").notNull().default("user"),
   stripeCustomerId: text("stripe_customer_id").unique(),
   subscriptionStatus: text("subscription_status").notNull().default("inactive"),
+  emailVerified: text("email_verified").notNull().default("false"),
+  emailVerificationToken: text("email_verification_token"),
+  passwordResetToken: text("password_reset_token"),
+  passwordResetExpiry: timestamp("password_reset_expiry"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 
@@ -27,6 +31,7 @@ export type UserRole = "admin" | "developer" | "pro" | "user";
 
 export const conversations = pgTable("conversations", {
   id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
   title: text("title").notNull(),
   status: text("status").default("active").notNull(),
   context: jsonb("context"),
@@ -234,6 +239,17 @@ export const savedDocuments = pgTable("saved_documents", {
 });
 
 export type SavedDocument = typeof savedDocuments.$inferSelect;
+
+export const checklistProgress = pgTable("checklist_progress", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  completedItems: jsonb("completed_items").notNull().$type<string[]>().default([]),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+}, (table) => [
+  uniqueIndex("checklist_progress_user_id_idx").on(table.userId),
+]);
+
+export type ChecklistProgress = typeof checklistProgress.$inferSelect;
 
 export const insertConversationSchema = createInsertSchema(conversations).omit({
   id: true,
