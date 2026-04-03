@@ -1,4 +1,4 @@
-export type UserRole = 'admin' | 'developer' | 'user';
+export type UserRole = 'admin' | 'developer' | 'pro' | 'user';
 
 export const EMAIL_ROLE_ASSIGNMENTS: Record<string, UserRole> = {
   'jimmy.lampkin@ravdevtech.com': 'developer',
@@ -23,6 +23,13 @@ export const ROLE_PERMISSIONS = {
     canManageUsers: false,
     canManageContent: true,
     canViewAnalytics: true,
+    canManageSettings: false,
+    canAccessPro: true,
+  },
+  pro: {
+    canManageUsers: false,
+    canManageContent: false,
+    canViewAnalytics: false,
     canManageSettings: false,
     canAccessPro: true,
   },

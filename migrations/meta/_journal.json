@@ -36,6 +36,13 @@
       "when": 1774939978594,
       "tag": "0004_cooing_whirlwind",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1775200000000,
+      "tag": "0005_stripe_user_fields",
+      "breakpoints": true
     }
   ]
 }

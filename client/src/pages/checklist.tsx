@@ -86,7 +86,7 @@ export default function Checklist() {
 
   return (
     <Layout>
-      <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-slate-900 dark:to-slate-950">
+      <div className="min-h-screen bg-linear-to-b from-slate-50 to-white dark:from-slate-900 dark:to-slate-950">
         <div className="container mx-auto px-4 py-16 max-w-4xl">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -132,7 +132,7 @@ export default function Checklist() {
                             : "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-800"
                         }`}
                       >
-                        <Icon className={`h-4 w-4 flex-shrink-0 ${isActive ? "text-brand-600 dark:text-brand-400" : "text-slate-400"}`} />
+                        <Icon className={`h-4 w-4 shrink-0 ${isActive ? "text-brand-600 dark:text-brand-400" : "text-slate-400"}`} />
                         <div>
                           <p className="text-xs font-semibold text-slate-900 dark:text-white leading-tight">{cat.label}</p>
                           <p className="text-xs text-slate-500 dark:text-slate-400">{done}/{total}</p>
@@ -204,7 +204,7 @@ function ChecklistItemCard({
             <Checkbox
               checked={completed}
               onCheckedChange={onToggle}
-              className="mt-0.5 flex-shrink-0"
+              className="mt-0.5 shrink-0"
             />
 
             <div className="flex-1 min-w-0">
@@ -219,7 +219,7 @@ function ChecklistItemCard({
                     {item.title}
                   </h3>
                 </button>
-                <div className="flex items-center gap-2 flex-shrink-0">
+                <div className="flex items-center gap-2 shrink-0">
                   <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${PRIORITY_STYLES[item.priority]}`}>
                     {item.priority}
                   </Badge>
@@ -254,7 +254,7 @@ function ChecklistItemCard({
                   {item.aiTip && (
                     <div className="bg-brand-50 dark:bg-brand-900/30 border border-brand-100 dark:border-brand-800 rounded-lg p-3">
                       <div className="flex items-start gap-2">
-                        <Lightbulb className="h-4 w-4 text-brand-600 dark:text-brand-400 flex-shrink-0 mt-0.5" />
+                        <Lightbulb className="h-4 w-4 text-brand-600 dark:text-brand-400 shrink-0 mt-0.5" />
                         <div>
                           <p className="text-xs font-semibold text-brand-700 dark:text-brand-300 mb-1">AI Tip</p>
                           <p className="text-xs text-brand-600 dark:text-brand-400 leading-relaxed">{item.aiTip}</p>

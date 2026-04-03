@@ -1,10 +1,14 @@
 import express, { type Request, Response, NextFunction } from "express";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
+import helmet from "helmet";
+import cors from "cors";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import crypto from "crypto";
+import { correlationIdMiddleware } from "./middleware/correlation-id";
+import { selfHealingAgent } from "./agents/self-healing";
 
 const app = express();
 const httpServer = createServer(app);
@@ -23,6 +27,47 @@ const SESSION_SECRET = process.env.SESSION_SECRET || (
 );
 
 app.set("trust proxy", 1);
+
+// Correlation ID must be first so all subsequent middleware can use req.requestId
+app.use(correlationIdMiddleware);
+
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || "http://localhost:5000")
+  .split(",")
+  .map(o => o.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests with no origin (mobile apps, curl, same-origin)
+      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+      callback(new Error("Not allowed by CORS"));
+    },
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Request-Id"],
+    exposedHeaders: ["X-Request-Id"],
+  })
+);
+
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'", "https://js.stripe.com"],
+        frameSrc: ["'self'", "https://js.stripe.com"],
+        connectSrc: ["'self'", "https://api.stripe.com"],
+        imgSrc: ["'self'", "data:", "https:"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+      },
+    },
+    referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+    hsts: process.env.NODE_ENV === "production"
+      ? { maxAge: 31536000, includeSubDomains: true }
+      : false,
+  })
+);
 
 const PgStore = connectPgSimple(session);
 app.use(
@@ -45,16 +90,9 @@ app.use(
   })
 );
 
-app.use((req: Request, res: Response, next: NextFunction) => {
-  res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("X-Frame-Options", "SAMEORIGIN");
-  res.setHeader("X-XSS-Protection", "1; mode=block");
-  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+// Additional headers not covered by helmet
+app.use((_req: Request, res: Response, next: NextFunction) => {
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-  
-  if (process.env.NODE_ENV === "production") {
-    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
-  }
   next();
 });
 
@@ -88,11 +126,20 @@ const validateUrl = (req: Request, res: Response, next: NextFunction) => {
 
 app.use(validateUrl);
 
+// Augment the Express Request type to carry rawBody for Stripe webhook signature verification
+declare global {
+  namespace Express {
+    interface Request {
+      rawBody?: Buffer;
+    }
+  }
+}
+
 app.use(
   express.json({
     limit: "1mb",
     verify: (req, _res, buf) => {
-      req.rawBody = buf;
+      (req as Request & { rawBody?: Buffer }).rawBody = buf;
     },
   }),
 );
@@ -172,10 +219,21 @@ export function log(message: string, source = "express") {
   console.log(`${formattedTime} [${source}] ${message}`);
 }
 
+/** Emit a structured JSON log line (used for machine-parseable audit trails). */
+export function structuredLog(fields: Record<string, unknown>): void {
+  if (process.env.LOG_FORMAT === "json") {
+    console.log(JSON.stringify({ timestamp: new Date().toISOString(), ...fields }));
+  } else {
+    const { level = "info", message, ...rest } = fields;
+    const extra = Object.keys(rest).length ? ` ${JSON.stringify(rest)}` : "";
+    log(`[${level}] ${message}${extra}`, String(fields.source ?? "app"));
+  }
+}
+
 app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;
-  let capturedJsonResponse: Record<string, any> | undefined = undefined;
+  let capturedJsonResponse: Record<string, unknown> | undefined = undefined;
 
   const originalResJson = res.json;
   res.json = function (bodyJson, ...args) {
@@ -186,12 +244,19 @@ app.use((req, res, next) => {
   res.on("finish", () => {
     const duration = Date.now() - start;
     if (path.startsWith("/api")) {
-      let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
-      if (capturedJsonResponse) {
-        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
-      }
-
-      log(logLine);
+      structuredLog({
+        level: res.statusCode >= 500 ? "error" : res.statusCode >= 400 ? "warn" : "info",
+        source: "http",
+        message: `${req.method} ${path} ${res.statusCode}`,
+        method: req.method,
+        path,
+        status: res.statusCode,
+        durationMs: duration,
+        requestId: (req as Request & { requestId?: string }).requestId,
+        ...(capturedJsonResponse && process.env.NODE_ENV !== "production"
+          ? { responseBody: capturedJsonResponse }
+          : {}),
+      });
     }
   });
 
@@ -232,6 +297,7 @@ app.use((req, res, next) => {
     },
     () => {
       log(`serving on port ${port}`);
+      selfHealingAgent.start();
     },
   );
 })();

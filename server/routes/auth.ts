@@ -4,6 +4,7 @@ import { users as usersTable } from "@shared/schema";
 import { authenticateUser, getUserById, createUser, getUserByEmail } from "../auth";
 import { hasPermission } from "../roleConfig";
 import { eq } from "drizzle-orm";
+import { eventBus } from "../lib/event-bus";
 
 export function getSessionUserId(req: Request): string | null {
   return (req.session as any)?.userId || null;
@@ -75,6 +76,7 @@ export function registerAuthRoutes(app: Express): void {
               role: user.role,
             },
           });
+          eventBus.emit("user.registered", { userId: user.id, email: user.email, role: user.role });
         });
       });
     } catch (error: any) {

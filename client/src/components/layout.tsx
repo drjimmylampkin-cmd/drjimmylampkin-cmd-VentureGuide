@@ -32,7 +32,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <header className="w-full max-w-5xl glass rounded-2xl shadow-sm/5 transition-all duration-300">
           <div className="px-6 h-16 flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2 group">
-              <div className="bg-gradient-to-br from-brand-500 to-brand-700 text-white p-1.5 rounded-lg shadow-lg shadow-brand-500/20 group-hover:shadow-brand-500/30 transition-all">
+              <div className="bg-linear-to-br from-brand-500 to-brand-700 text-white p-1.5 rounded-lg shadow-lg shadow-brand-500/20 group-hover:shadow-brand-500/30 transition-all">
                 <Rocket className="h-5 w-5" />
               </div>
               <span className="font-heading font-bold text-lg tracking-tight text-foreground">

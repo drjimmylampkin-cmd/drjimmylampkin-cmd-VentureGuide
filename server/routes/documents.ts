@@ -6,6 +6,10 @@ import { eq, and } from "drizzle-orm";
 import { generateDocument, seedDocumentTemplates } from "../documentGenerator";
 import { getUserById } from "../auth";
 import { getSessionUserId } from "./auth";
+import { hasPermission } from "../roleConfig";
+import type { UserRole } from "../roleConfig";
+
+const PRO_ROLES = new Set<string>(["admin", "developer", "pro"]);
 
 export function registerDocumentRoutes(app: Express): void {
   seedDocumentTemplates().catch(err => console.error("Error seeding document templates:", err));
@@ -49,6 +53,18 @@ export function registerDocumentRoutes(app: Express): void {
 
       if (!template) {
         return res.status(404).json({ error: "Document template not found" });
+      }
+
+      // Enforce Pro-only template access
+      if (template.proOnly === "true") {
+        const userId = getSessionUserId(req);
+        if (!userId) {
+          return res.status(403).json({ error: "Pro plan required", upgradeRequired: true });
+        }
+        const user = await getUserById(userId);
+        if (!user || !PRO_ROLES.has(user.role)) {
+          return res.status(403).json({ error: "Pro plan required", upgradeRequired: true });
+        }
       }
 
       const result = await generateDocument({ templateSlug, inputs });

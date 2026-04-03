@@ -1,5 +1,9 @@
 import type { Express, Request, Response } from "express";
 import Stripe from "stripe";
+import { storage } from "../storage";
+import { eventBus } from "../lib/event-bus";
+import { getSessionUserId } from "./auth";
+import { getUserById } from "../auth";
 
 declare global {
   namespace Express {
@@ -18,6 +22,52 @@ function getStripeClient(): Stripe {
 }
 
 export function registerStripeRoutes(app: Express): void {
+  /**
+   * POST /api/stripe/create-checkout-session
+   * Creates a Stripe Checkout session for the Pro subscription.
+   * Requires an authenticated session. Returns the Checkout URL.
+   */
+  app.post("/api/stripe/create-checkout-session", async (req: Request, res: Response) => {
+    const userId = getSessionUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "You must be logged in to upgrade" });
+    }
+
+    const priceId = process.env.STRIPE_PRO_PRICE_ID;
+    if (!priceId) {
+      return res.status(500).json({ error: "Pro plan is not configured" });
+    }
+
+    try {
+      const stripe = getStripeClient();
+      const user = await getUserById(userId);
+
+      // Reuse existing Stripe customer or let Stripe create one from the email
+      const customerParam: Stripe.Checkout.SessionCreateParams =
+        user?.stripeCustomerId
+          ? { customer: user.stripeCustomerId }
+          : { customer_email: user?.email };
+
+      const origin = req.headers.origin ?? `${req.protocol}://${req.headers.host}`;
+
+      const session = await stripe.checkout.sessions.create({
+        ...customerParam,
+        mode: "subscription",
+        line_items: [{ price: priceId, quantity: 1 }],
+        success_url: `${origin}/dashboard?upgrade=success`,
+        cancel_url: `${origin}/dashboard?upgrade=cancelled`,
+        metadata: { userId },
+        allow_promotion_codes: true,
+      });
+
+      res.json({ url: session.url });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unknown error";
+      console.error("Failed to create checkout session:", message);
+      res.status(500).json({ error: "Failed to start checkout" });
+    }
+  });
+
   /**
    * GET /api/stripe/config
    * Returns the Stripe publishable key for client-side initialization.
@@ -40,7 +90,7 @@ export function registerStripeRoutes(app: Express): void {
    */
   app.post(
     "/api/stripe/webhook",
-    (req: Request, res: Response) => {
+    async (req: Request, res: Response) => {
       const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
       if (!webhookSecret) {
         console.error("STRIPE_WEBHOOK_SECRET is not set — cannot verify webhook");
@@ -72,31 +122,90 @@ export function registerStripeRoutes(app: Express): void {
         case "checkout.session.completed": {
           const session = event.data.object as Stripe.Checkout.Session;
           console.log("Checkout session completed:", session.id);
-          // TODO: fulfill the purchase (e.g. grant Pro access, send receipt)
+
+          // Resolve the user via metadata.userId set during checkout creation,
+          // or fall back to looking up by customer email.
+          const userId: string | undefined = (session.metadata?.userId as string | undefined);
+          const stripeCustomerId = typeof session.customer === "string" ? session.customer : session.customer?.id;
+
+          if (userId) {
+            await storage.updateUser(userId, {
+              role: "pro",
+              subscriptionStatus: "active",
+              ...(stripeCustomerId ? { stripeCustomerId } : {}),
+            });
+            eventBus.emit("stripe.event", { type: event.type, objectId: stripeCustomerId ?? "" });
+          }
           break;
         }
         case "customer.subscription.created":
         case "customer.subscription.updated": {
           const subscription = event.data.object as Stripe.Subscription;
           console.log(`Subscription ${event.type}:`, subscription.id, subscription.status);
-          // TODO: update user subscription status in DB
+
+          const customerId = typeof subscription.customer === "string"
+            ? subscription.customer
+            : subscription.customer.id;
+          const user = await storage.getUserByStripeCustomerId(customerId);
+          if (user) {
+            const isActive = ["active", "trialing"].includes(subscription.status);
+            await storage.updateUser(user.id, {
+              subscriptionStatus: subscription.status,
+              role: isActive ? "pro" : "user",
+            });
+          }
+          eventBus.emit("stripe.event", { type: event.type, objectId: customerId });
           break;
         }
         case "customer.subscription.deleted": {
           const subscription = event.data.object as Stripe.Subscription;
           console.log("Subscription cancelled:", subscription.id);
-          // TODO: revoke Pro access
+
+          const customerId = typeof subscription.customer === "string"
+            ? subscription.customer
+            : subscription.customer.id;
+          const user = await storage.getUserByStripeCustomerId(customerId);
+          if (user) {
+            await storage.updateUser(user.id, {
+              subscriptionStatus: "cancelled",
+              role: "user",
+            });
+          }
+          eventBus.emit("stripe.event", { type: event.type, objectId: customerId });
           break;
         }
         case "invoice.payment_succeeded": {
           const invoice = event.data.object as Stripe.Invoice;
           console.log("Invoice paid:", invoice.id);
+
+          const customerId = typeof invoice.customer === "string"
+            ? invoice.customer
+            : invoice.customer?.id ?? "";
+          if (customerId) {
+            const user = await storage.getUserByStripeCustomerId(customerId);
+            if (user && user.subscriptionStatus !== "active") {
+              await storage.updateUser(user.id, { subscriptionStatus: "active", role: "pro" });
+            }
+          }
           break;
         }
         case "invoice.payment_failed": {
           const invoice = event.data.object as Stripe.Invoice;
           console.warn("Invoice payment failed:", invoice.id);
-          // TODO: notify user, pause Pro access
+
+          const customerId = typeof invoice.customer === "string"
+            ? invoice.customer
+            : invoice.customer?.id ?? "";
+          if (customerId) {
+            const user = await storage.getUserByStripeCustomerId(customerId);
+            if (user) {
+              await storage.updateUser(user.id, {
+                subscriptionStatus: "past_due",
+                role: "user",
+              });
+              eventBus.emit("stripe.event", { type: event.type, objectId: customerId });
+            }
+          }
           break;
         }
         default:

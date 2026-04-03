@@ -6,12 +6,13 @@ import { Badge } from "@/components/ui/badge";
 import {
   LayoutDashboard, FileText, ClipboardList, AlertCircle, Calendar,
   ChevronRight, Loader2, Download, Trash2, Play, CheckCircle2,
-  MapPin, Building2, Clock
+  MapPin, Building2, Clock, Zap, Crown, ShieldCheck
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { stripeApi } from "@/lib/api";
 
 interface WizardProgressData {
   id: number;
@@ -57,6 +58,32 @@ export default function Dashboard() {
   const [, setLocation] = useLocation();
   const { user, loading } = useAuth();
   const queryClient = useQueryClient();
+  const [upgrading, setUpgrading] = useState(false);
+  const [upgradeMessage, setUpgradeMessage] = useState<string | null>(null);
+
+  const isPro = user ? ["admin", "developer", "pro"].includes(user.role) : false;
+
+  // Detect Stripe redirect query params
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("upgrade") === "success") {
+      setUpgradeMessage("Payment successful! Your Pro plan is being activated.");
+      window.history.replaceState({}, "", "/dashboard");
+    } else if (params.get("upgrade") === "cancelled") {
+      setUpgradeMessage(null);
+      window.history.replaceState({}, "", "/dashboard");
+    }
+  }, []);
+
+  const handleUpgrade = async () => {
+    setUpgrading(true);
+    try {
+      const { url } = await stripeApi.createCheckoutSession();
+      if (url) window.location.href = url;
+    } catch {
+      setUpgrading(false);
+    }
+  };
 
   useEffect(() => {
     if (!loading && !user) {
@@ -129,7 +156,7 @@ export default function Dashboard() {
 
   return (
     <Layout>
-      <div className="bg-gradient-to-b from-brand-50/50 to-white dark:from-slate-900 dark:to-slate-950 py-12 border-b border-slate-100 dark:border-slate-800">
+      <div className="bg-linear-to-b from-brand-50/50 to-white dark:from-slate-900 dark:to-slate-950 py-12 border-b border-slate-100 dark:border-slate-800">
         <div className="container mx-auto px-4 max-w-6xl">
           <div className="flex items-center gap-3 mb-2">
             <Badge variant="secondary" className="bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300 border-0">
@@ -213,12 +240,12 @@ export default function Dashboard() {
                       })}
                     </div>
 
-                    {progress.data?.businessName && (
+                    {!!progress.data?.businessName && (
                       <div className="flex flex-wrap gap-3 mt-2">
                         <div className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-700 rounded-lg px-3 py-1.5">
                           <Building2 className="h-3.5 w-3.5" />
-                          {progress.data.businessName as string}
-                          {progress.data.nameSuffix ? ` ${progress.data.nameSuffix}` : ""}
+                          {String(progress.data.businessName)}
+                          {progress.data.nameSuffix ? ` ${String(progress.data.nameSuffix)}` : ""}
                         </div>
                         {(progress.data.selectedState as { name: string } | undefined)?.name && (
                           <div className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-700 rounded-lg px-3 py-1.5">
@@ -281,7 +308,7 @@ export default function Dashboard() {
                         className="flex items-center justify-between p-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 transition-colors"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <FileText className="h-5 w-5 text-blue-500 flex-shrink-0" />
+                          <FileText className="h-5 w-5 text-blue-500 shrink-0" />
                           <div className="min-w-0">
                             <p className="font-medium text-slate-900 dark:text-white truncate">{doc.title}</p>
                             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -289,7 +316,7 @@ export default function Dashboard() {
                             </p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2 flex-shrink-0">
+                        <div className="flex items-center gap-2 shrink-0">
                           <Button
                             variant="ghost"
                             size="sm"
@@ -408,6 +435,84 @@ export default function Dashboard() {
                     </Link>
                   ))}
                 </div>
+              </CardContent>
+            </Card>
+
+            {/* Pro Plan Card */}
+            <Card className={`shadow-sm ${
+              isPro
+                ? "border-amber-300 dark:border-amber-700 bg-amber-50/60 dark:bg-amber-900/20"
+                : "border-slate-200 dark:border-slate-700 dark:bg-slate-800/50"
+            }`}>
+              <CardContent className="p-6">
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/50 flex items-center justify-center">
+                    <Crown className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-slate-900 dark:text-white">Pro Plan</h3>
+                    {isPro ? (
+                      <Badge className="bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/50 dark:text-amber-300 dark:border-amber-700 mt-0.5">
+                        <CheckCircle2 className="h-3 w-3 mr-1" /> Active
+                      </Badge>
+                    ) : (
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Unlock all templates</p>
+                    )}
+                  </div>
+                </div>
+
+                {upgradeMessage && (
+                  <div className="mb-4 p-3 bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 rounded-lg">
+                    <p className="text-sm text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4 shrink-0" />
+                      {upgradeMessage}
+                    </p>
+                  </div>
+                )}
+
+                {isPro ? (
+                  <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-400">
+                    {[
+                      "All document templates unlocked",
+                      "Partnership & shareholder agreements",
+                      "Employee & contractor agreements",
+                      "Non-compete & NDA templates",
+                    ].map((feat) => (
+                      <li key={feat} className="flex items-center gap-2">
+                        <ShieldCheck className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                        {feat}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <>
+                    <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-400 mb-4">
+                      {[
+                        "Unlock Pro-only document templates",
+                        "Partnership & shareholder agreements",
+                        "Employee & contractor agreements",
+                        "Non-compete & NDA templates",
+                      ].map((feat) => (
+                        <li key={feat} className="flex items-center gap-2">
+                          <Zap className="h-4 w-4 text-amber-500 shrink-0" />
+                          {feat}
+                        </li>
+                      ))}
+                    </ul>
+                    <Button
+                      onClick={() => void handleUpgrade()}
+                      disabled={upgrading}
+                      className="w-full bg-amber-500 hover:bg-amber-600 text-white"
+                    >
+                      {upgrading ? (
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      ) : (
+                        <Zap className="h-4 w-4 mr-2" />
+                      )}
+                      {upgrading ? "Redirecting..." : "Upgrade to Pro"}
+                    </Button>
+                  </>
+                )}
               </CardContent>
             </Card>
           </div>

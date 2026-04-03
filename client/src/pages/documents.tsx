@@ -9,9 +9,11 @@ import { Badge } from "@/components/ui/badge";
 import {
   FileText, ArrowLeft, Download, Loader2, AlertTriangle,
   ChevronRight, ScrollText, FileCheck, ShieldCheck,
-  Settings, DollarSign
+  Settings, DollarSign, Lock, Zap
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/lib/auth";
+import { stripeApi } from "@/lib/api";
 
 interface InputField {
   name: string;
@@ -45,6 +47,20 @@ export default function Documents() {
   const [generatedDoc, setGeneratedDoc] = useState<{ content: string; title: string } | null>(null);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [upgrading, setUpgrading] = useState(false);
+
+  const { user } = useAuth();
+  const isPro = user ? ["admin", "developer", "pro"].includes(user.role) : false;
+
+  const handleUpgrade = async () => {
+    setUpgrading(true);
+    try {
+      const { url } = await stripeApi.createCheckoutSession();
+      if (url) window.location.href = url;
+    } catch {
+      setUpgrading(false);
+    }
+  };
 
   const { data, isLoading, isError } = useQuery<{ data: DocumentTemplate[] }>({
     queryKey: ["/api/documents/types"],
@@ -66,6 +82,7 @@ export default function Documents() {
   }, [templates]);
 
   const handleSelectTemplate = (template: DocumentTemplate) => {
+    if (template.proOnly === "true" && !isPro) return;
     setSelectedTemplate(template);
     setFormValues({});
     setGeneratedDoc(null);
@@ -137,7 +154,7 @@ export default function Documents() {
 
   return (
     <Layout>
-      <div className="bg-gradient-to-b from-brand-50/50 to-white dark:from-slate-900 dark:to-slate-950 py-12 border-b border-slate-100 dark:border-slate-800">
+      <div className="bg-linear-to-b from-brand-50/50 to-white dark:from-slate-900 dark:to-slate-950 py-12 border-b border-slate-100 dark:border-slate-800">
         <div className="container mx-auto px-4 max-w-6xl">
           <div className="flex items-center gap-3 mb-2">
             <Badge variant="secondary" className="bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300 border-0">
@@ -196,27 +213,58 @@ export default function Documents() {
                     {category} Documents
                   </h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {categoryTemplates.map((template) => (
-                      <Card
-                        key={template.slug}
-                        className="border-slate-200 dark:border-slate-700 dark:bg-slate-800/50 hover:border-brand-300 dark:hover:border-brand-600 hover:shadow-md transition-all cursor-pointer"
-                        onClick={() => handleSelectTemplate(template)}
-                      >
-                        <CardContent className="p-6">
-                          <div className="flex items-start justify-between mb-3">
-                            <div className="flex items-center gap-2">
-                              <FileText className="h-5 w-5 text-brand-600 dark:text-brand-400" />
-                              <h3 className="font-semibold text-slate-900 dark:text-white">{template.name}</h3>
+                    {categoryTemplates.map((template) => {
+                      const locked = template.proOnly === "true" && !isPro;
+                      return (
+                        <Card
+                          key={template.slug}
+                          className={`border-slate-200 dark:border-slate-700 dark:bg-slate-800/50 transition-all ${
+                            locked
+                              ? "opacity-75 cursor-default"
+                              : "hover:border-brand-300 dark:hover:border-brand-600 hover:shadow-md cursor-pointer"
+                          }`}
+                          onClick={() => handleSelectTemplate(template)}
+                        >
+                          <CardContent className="p-6">
+                            <div className="flex items-start justify-between mb-3">
+                              <div className="flex items-center gap-2">
+                                <FileText className="h-5 w-5 text-brand-600 dark:text-brand-400" />
+                                <h3 className="font-semibold text-slate-900 dark:text-white">{template.name}</h3>
+                              </div>
+                              {locked ? (
+                                <Badge className="bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-800 shrink-0">
+                                  <Lock className="h-2.5 w-2.5 mr-1" />
+                                  Pro
+                                </Badge>
+                              ) : (
+                                <ChevronRight className="h-4 w-4 text-slate-400" />
+                              )}
                             </div>
-                            <ChevronRight className="h-4 w-4 text-slate-400" />
-                          </div>
-                          <p className="text-sm text-slate-600 dark:text-slate-400">{template.description}</p>
-                          <p className="text-xs text-slate-400 dark:text-slate-500 mt-3">
-                            {template.inputFields.filter(f => f.required).length} required fields
-                          </p>
-                        </CardContent>
-                      </Card>
-                    ))}
+                            <p className="text-sm text-slate-600 dark:text-slate-400">{template.description}</p>
+                            {locked ? (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={upgrading}
+                                onClick={(e) => { e.stopPropagation(); void handleUpgrade(); }}
+                                className="mt-3 w-full border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-700 dark:text-amber-300 dark:hover:bg-amber-900/30"
+                              >
+                                {upgrading ? (
+                                  <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                                ) : (
+                                  <Zap className="h-3.5 w-3.5 mr-1.5" />
+                                )}
+                                Upgrade to Pro
+                              </Button>
+                            ) : (
+                              <p className="text-xs text-slate-400 dark:text-slate-500 mt-3">
+                                {template.inputFields.filter(f => f.required).length} required fields
+                              </p>
+                            )}
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
                   </div>
                 </div>
               );
