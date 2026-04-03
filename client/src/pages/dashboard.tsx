@@ -438,63 +438,65 @@ export default function Dashboard() {
               </CardContent>
             </Card>
 
-            {/* Pro Plan Card */}
-            <Card className={`shadow-sm ${
-              isPro
-                ? "border-amber-300 dark:border-amber-700 bg-amber-50/60 dark:bg-amber-900/20"
-                : "border-slate-200 dark:border-slate-700 dark:bg-slate-800/50"
-            }`}>
-              <CardContent className="p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/50 flex items-center justify-center">
-                    <Crown className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-                  </div>
-                  <div>
-                    <h3 className="font-semibold text-slate-900 dark:text-white">Pro Plan</h3>
-                    {isPro ? (
-                      <Badge className="bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/50 dark:text-amber-300 dark:border-amber-700 mt-0.5">
+            {upgradeMessage && (
+              <div className="p-3 bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 rounded-lg">
+                <p className="text-sm text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  {upgradeMessage}
+                </p>
+              </div>
+            )}
+
+            {isPro ? (
+              <Card className="shadow-sm border-brand-300 dark:border-brand-700 bg-linear-to-br from-brand-50 to-indigo-50 dark:from-brand-900/20 dark:to-indigo-900/20" data-testid="card-pro-active">
+                <CardContent className="p-6">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="w-10 h-10 rounded-xl bg-brand-100 dark:bg-brand-900/50 flex items-center justify-center">
+                      <Crown className="h-5 w-5 text-brand-600 dark:text-brand-400" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-slate-900 dark:text-white">Pro Plan</h3>
+                      <Badge className="bg-brand-100 text-brand-700 border-brand-200 dark:bg-brand-900/50 dark:text-brand-300 dark:border-brand-700 mt-0.5">
                         <CheckCircle2 className="h-3 w-3 mr-1" /> Active
                       </Badge>
-                    ) : (
-                      <p className="text-xs text-slate-500 dark:text-slate-400">Unlock all templates</p>
-                    )}
+                    </div>
                   </div>
-                </div>
-
-                {upgradeMessage && (
-                  <div className="mb-4 p-3 bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 rounded-lg">
-                    <p className="text-sm text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 shrink-0" />
-                      {upgradeMessage}
-                    </p>
-                  </div>
-                )}
-
-                {isPro ? (
                   <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-400">
                     {[
-                      "All document templates unlocked",
-                      "Partnership & shareholder agreements",
-                      "Employee & contractor agreements",
-                      "Non-compete & NDA templates",
+                      "All 15 document templates",
+                      "Unlimited AI name generation",
+                      "Priority AI chat support",
+                      "Compliance deadline alerts",
+                      "Advanced checklist items",
                     ].map((feat) => (
                       <li key={feat} className="flex items-center gap-2">
-                        <ShieldCheck className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <ShieldCheck className="h-4 w-4 text-brand-600 dark:text-brand-400 shrink-0" />
                         {feat}
                       </li>
                     ))}
                   </ul>
-                ) : (
-                  <>
-                    <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-400 mb-4">
+                </CardContent>
+              </Card>
+            ) : (
+              <Card className="shadow-lg border-0 overflow-hidden" data-testid="card-pro-upgrade">
+                <div className="bg-linear-to-br from-brand-600 via-brand-700 to-indigo-700 p-6 text-white relative">
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/2" />
+                  <div className="relative z-10">
+                    <div className="flex items-center gap-2 mb-3">
+                      <Crown className="h-5 w-5 text-brand-200" />
+                      <span className="text-sm font-semibold text-brand-200">Upgrade to Pro</span>
+                    </div>
+                    <p className="text-2xl font-bold mb-1">$9<span className="text-sm font-normal text-brand-200">/month</span></p>
+                    <p className="text-sm text-brand-100 mb-4">Unlock the full power of VentureGuide</p>
+                    <ul className="space-y-2 text-sm text-brand-100 mb-5">
                       {[
-                        "Unlock Pro-only document templates",
-                        "Partnership & shareholder agreements",
-                        "Employee & contractor agreements",
-                        "Non-compete & NDA templates",
+                        "All 15 document templates",
+                        "Unlimited AI tools",
+                        "Compliance alerts",
+                        "Priority support",
                       ].map((feat) => (
                         <li key={feat} className="flex items-center gap-2">
-                          <Zap className="h-4 w-4 text-amber-500 shrink-0" />
+                          <Zap className="h-3.5 w-3.5 text-brand-300 shrink-0" />
                           {feat}
                         </li>
                       ))}
@@ -502,19 +504,19 @@ export default function Dashboard() {
                     <Button
                       onClick={() => void handleUpgrade()}
                       disabled={upgrading}
-                      className="w-full bg-amber-500 hover:bg-amber-600 text-white"
+                      className="w-full bg-white text-brand-700 hover:bg-white/90 shadow-lg"
+                      data-testid="button-dashboard-upgrade"
                     >
                       {upgrading ? (
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Processing...</>
                       ) : (
-                        <Zap className="h-4 w-4 mr-2" />
+                        <><Crown className="h-4 w-4 mr-2" /> Upgrade Now</>
                       )}
-                      {upgrading ? "Redirecting..." : "Upgrade to Pro"}
                     </Button>
-                  </>
-                )}
-              </CardContent>
-            </Card>
+                  </div>
+                </div>
+              </Card>
+            )}
           </div>
         </div>
       </div>

@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
-import { Rocket, Menu, LayoutDashboard, LogOut, User, Sun, Moon } from "lucide-react";
+import { Rocket, Menu, LayoutDashboard, LogOut, User, Sun, Moon, Crown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useAuth } from "@/lib/auth";
@@ -24,6 +24,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { name: "Compliance", href: "/compliance" },
     { name: "Documents", href: "/documents" },
     ...(user ? [{ name: "Dashboard", href: "/dashboard" }] : []),
+    ...(!user || !["admin", "developer", "pro"].includes(user.role ?? "") ? [{ name: "Pricing", href: "/pricing" }] : []),
   ];
 
   return (
@@ -113,6 +114,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   <Link href="/funding" className="text-lg font-medium text-foreground">Funding</Link>
                   <Link href="/compliance" className="text-lg font-medium text-foreground">Compliance</Link>
                   <Link href="/documents" className="text-lg font-medium text-foreground">Documents</Link>
+                  {(!user || !["admin", "developer", "pro"].includes(user.role ?? "")) && (
+                    <Link href="/pricing" className="text-lg font-medium text-brand-600 dark:text-brand-400 flex items-center gap-2">
+                      <Crown className="h-5 w-5" /> Pricing
+                    </Link>
+                  )}
                   {user && (
                     <>
                       <div className="h-px bg-border my-2" />
@@ -190,6 +196,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <li><Link href="/tools/name-generator" className="hover:text-brand-600 transition-colors">Name Generator</Link></li>
                 <li><Link href="/checklist" className="hover:text-brand-600 transition-colors">Post-Formation Checklist</Link></li>
                 <li><Link href="/partners" className="hover:text-brand-600 transition-colors">Recommended Partners</Link></li>
+                <li><Link href="/pricing" className="hover:text-brand-600 transition-colors font-semibold text-brand-600 dark:text-brand-400">Pricing</Link></li>
               </ul>
             </div>
 

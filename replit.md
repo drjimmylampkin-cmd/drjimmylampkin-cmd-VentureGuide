@@ -58,3 +58,14 @@ Preferred communication style: Simple, everyday language.
 - **Data Fetching**: TanStack React Query.
 - **Forms**: React Hook Form with Zod resolvers.
 - **Session Management**: `express-session`, `connect-pg-simple`.
+- **Payments**: Stripe for Pro subscription ($9/month).
+
+### Monetization
+- **Pro Subscription**: $9/month via Stripe. Checkout session at `/api/stripe/create-checkout-session`. Webhook handles subscription lifecycle.
+- **Pro Role Check Pattern**: `["admin", "developer", "pro"].includes(user.role)`
+- **ProUpgradeBanner Component**: `client/src/components/ui-custom/pro-upgrade-banner.tsx` — 3 variants (`inline`, `card`, `minimal`) for contextual upgrade prompts.
+- **PartnerRecommendation Component**: `client/src/components/ui-custom/partner-recommendation.tsx` — shows contextual partner cards with affiliate tracking.
+- **Pricing Page**: `client/src/pages/pricing.tsx` — Free vs Pro comparison with FAQ and testimonials.
+- **Upgrade Prompts**: Documents page (inline banner), Checklist page (card with locked items), Dashboard (gradient CTA card), Name Generator (usage counter + Pro name style), Home page (pricing section).
+- **Affiliate/Partner Revenue**: Click tracking via `/api/partners/:id/redirect?ref=<source>`. Partners shown contextually in wizard steps 4, 7, 8, 10 and on the Partners page.
+- **Premium Features**: Pro-only document templates (15 total), unlimited AI name generation (free: 5/day), Pro name styles, compliance alerts, advanced checklist items, priority support.

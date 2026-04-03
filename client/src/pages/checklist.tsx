@@ -10,6 +10,7 @@ import {
   Shield, DollarSign, Settings, TrendingUp,
   Clock, ExternalLink, CheckCircle2,
   Filter, ChevronDown, ChevronUp, Lightbulb,
+  Crown, Lock as LockIcon,
 } from "lucide-react";
 import {
   CHECKLIST_ITEMS,
@@ -17,6 +18,7 @@ import {
   type ChecklistItem,
 } from "@/lib/checklist-data";
 import { useAuth } from "@/lib/auth";
+import { ProUpgradeBanner } from "@/components/ui-custom/pro-upgrade-banner";
 
 const STORAGE_KEY = "ventureguide_checklist_progress";
 
@@ -197,9 +199,25 @@ export default function Checklist() {
                   expanded={expandedItems.has(item.id)}
                   onToggle={() => toggleItem(item.id)}
                   onExpand={() => toggleExpand(item.id)}
+                  isPro={!!user && ["admin", "developer", "pro"].includes(user.role)}
                 />
               ))}
             </div>
+
+            {!user || !["admin", "developer", "pro"].includes(user.role) ? (
+              <div className="mt-8">
+                <ProUpgradeBanner
+                  variant="card"
+                  title="Unlock All Checklist Items"
+                  description="Pro members get access to 6 additional advanced checklist items including partnership agreements, IP assignments, and growth strategies."
+                  features={[
+                    "Advanced legal & compliance items",
+                    "Growth strategy checklist",
+                    "AI-powered tips for every item",
+                  ]}
+                />
+              </div>
+            ) : null}
           </motion.div>
         </div>
       </div>
@@ -214,6 +232,7 @@ function ChecklistItemCard({
   expanded,
   onToggle,
   onExpand,
+  isPro = false,
 }: {
   item: ChecklistItem;
   index: number;
@@ -221,9 +240,11 @@ function ChecklistItemCard({
   expanded: boolean;
   onToggle: () => void;
   onExpand: () => void;
+  isPro?: boolean;
 }) {
   const Icon = CATEGORY_ICONS[item.category];
   const catInfo = CHECKLIST_CATEGORIES[item.category];
+  const isLocked = item.proOnly && !isPro;
 
   return (
     <motion.div
@@ -231,16 +252,23 @@ function ChecklistItemCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, delay: Math.min(index * 0.05, 0.5) }}
     >
-      <Card className={`border transition-all ${
+      <Card className={`border transition-all relative ${
+        isLocked ? "opacity-75 border-brand-200 dark:border-brand-800" :
         completed ? "border-emerald-200 bg-emerald-50/30 dark:border-emerald-800 dark:bg-emerald-900/10" : "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
       } dark:bg-slate-800/50`}>
         <CardContent className="py-4 px-5">
           <div className="flex items-start gap-3">
-            <Checkbox
-              checked={completed}
-              onCheckedChange={onToggle}
-              className="mt-0.5 shrink-0"
-            />
+            {isLocked ? (
+              <div className="mt-0.5 shrink-0 w-4 h-4 flex items-center justify-center">
+                <LockIcon className="h-3.5 w-3.5 text-brand-500" />
+              </div>
+            ) : (
+              <Checkbox
+                checked={completed}
+                onCheckedChange={onToggle}
+                className="mt-0.5 shrink-0"
+              />
+            )}
 
             <div className="flex-1 min-w-0">
               <div className="flex items-start justify-between gap-2">
@@ -255,6 +283,11 @@ function ChecklistItemCard({
                   </h3>
                 </button>
                 <div className="flex items-center gap-2 shrink-0">
+                  {isLocked && (
+                    <Badge className="bg-brand-100 text-brand-700 border-brand-200 dark:bg-brand-900/40 dark:text-brand-300 dark:border-brand-800 text-[10px] px-1.5 py-0">
+                      <Crown className="h-2.5 w-2.5 mr-0.5" /> Pro
+                    </Badge>
+                  )}
                   <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${PRIORITY_STYLES[item.priority]}`}>
                     {item.priority}
                   </Badge>

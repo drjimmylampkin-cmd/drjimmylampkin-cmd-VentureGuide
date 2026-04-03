@@ -14,6 +14,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
 import { stripeApi } from "@/lib/api";
+import { ProUpgradeBanner } from "@/components/ui-custom/pro-upgrade-banner";
 
 interface InputField {
   name: string;
@@ -203,6 +204,16 @@ export default function Documents() {
                 </div>
               </div>
             </div>
+
+            {!isPro && (
+              <div className="mb-8">
+                <ProUpgradeBanner
+                  variant="inline"
+                  title="Unlock All 15 Document Templates"
+                  description="Upgrade to Pro for partnership agreements, employee contracts, NDAs, and more."
+                />
+              </div>
+            )}
 
             {Object.entries(groupedTemplates).map(([category, categoryTemplates]) => {
               const CategoryIcon = CATEGORY_ICONS[category] || FileText;

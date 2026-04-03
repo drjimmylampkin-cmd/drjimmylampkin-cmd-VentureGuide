@@ -4,8 +4,9 @@ import { Hero } from "@/components/ui-custom/hero";
 import { StateSelector } from "@/components/ui-custom/state-selector";
 import { GrowthRecommendations } from "@/components/ui-custom/growth-recommendations";
 import { motion } from "framer-motion";
-import { Shield, Lock, FileCheck, Zap, ArrowRight, Check, X, Star, Clock, DollarSign, Users } from "lucide-react";
+import { Shield, Lock, FileCheck, Zap, ArrowRight, Check, X, Star, Clock, DollarSign, Users, Crown, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Link } from "wouter";
 import { COMPETITORS, VENTUREGUIDE_FEATURES } from "@/lib/data";
 import { Badge } from "@/components/ui/badge";
@@ -191,6 +192,58 @@ export default function Home() {
               </div>
             </div>
           </motion.div>
+        </div>
+      </section>
+
+      <section className="py-24 bg-white dark:bg-slate-900">
+        <div className="container mx-auto px-4">
+          <div className="text-center max-w-3xl mx-auto mb-16">
+            <Badge variant="outline" className="mb-4 px-3 py-1 border-brand-200 text-brand-600 dark:text-brand-400 dark:border-brand-700">
+              Simple Pricing
+            </Badge>
+            <h2 className="text-3xl font-heading font-bold text-slate-900 dark:text-white mb-4">
+              Free to start. Pro when you're ready.
+            </h2>
+            <p className="text-slate-600 dark:text-slate-400 text-lg">
+              Everything you need to form your business is free. Upgrade for advanced tools.
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-6 max-w-3xl mx-auto">
+            <Card className="border-slate-200 dark:border-slate-700" data-testid="card-pricing-free-home">
+              <CardContent className="p-8">
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">Free</h3>
+                <p className="text-4xl font-bold text-slate-900 dark:text-white mb-4">$0</p>
+                <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-400 mb-6">
+                  {["Formation Wizard", "AI Name Generator", "State Compliance Data", "Basic Document Templates", "Resource Library"].map(f => (
+                    <li key={f} className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-500 shrink-0" /> {f}</li>
+                  ))}
+                </ul>
+                <Link href="/guide">
+                  <Button variant="outline" className="w-full" data-testid="button-home-start-free">Start Free</Button>
+                </Link>
+              </CardContent>
+            </Card>
+            <Card className="border-2 border-brand-500 dark:border-brand-400 shadow-lg shadow-brand-500/10 relative overflow-hidden" data-testid="card-pricing-pro-home">
+              <div className="absolute top-0 left-0 right-0 bg-brand-600 text-white text-center text-xs font-semibold py-1.5">
+                <Crown className="h-3 w-3 inline mr-1" /> Popular
+              </div>
+              <CardContent className="p-8 pt-12">
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1 flex items-center gap-2">Pro <Sparkles className="h-4 w-4 text-brand-500" /></h3>
+                <p className="text-4xl font-bold text-slate-900 dark:text-white mb-4">$9<span className="text-lg text-slate-400">/mo</span></p>
+                <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-400 mb-6">
+                  {["All 15 Document Templates", "Unlimited AI Tools", "Priority Chat Support", "Compliance Alerts", "PDF Export"].map(f => (
+                    <li key={f} className="flex items-center gap-2"><Check className="h-4 w-4 text-brand-500 shrink-0" /> {f}</li>
+                  ))}
+                </ul>
+                <Link href="/pricing">
+                  <Button className="w-full bg-brand-600 hover:bg-brand-700 text-white" data-testid="button-home-view-pro">
+                    View Pro Plans <ArrowRight className="h-4 w-4 ml-2" />
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
+          </div>
         </div>
       </section>
 

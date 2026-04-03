@@ -19,6 +19,7 @@ import Partners from "@/pages/partners";
 import Privacy from "@/pages/privacy";
 import Terms from "@/pages/terms";
 import Dashboard from "@/pages/dashboard";
+import Pricing from "@/pages/pricing";
 import ForgotPassword from "@/pages/forgot-password";
 import ResetPassword from "@/pages/reset-password";
 import Admin from "@/pages/admin";
@@ -141,6 +142,7 @@ function Router() {
       <Route path="/tools/name-generator" component={NameGenerator} />
       <Route path="/checklist" component={Checklist} />
       <Route path="/partners" component={Partners} />
+      <Route path="/pricing" component={Pricing} />
       <Route path="/dashboard">
         <ProtectedRoute component={Dashboard} />
       </Route>
