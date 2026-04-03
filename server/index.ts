@@ -9,6 +9,8 @@ import { createServer } from "http";
 import crypto from "crypto";
 import { correlationIdMiddleware } from "./middleware/correlation-id";
 import { selfHealingAgent } from "./agents/self-healing";
+import { runMigrations } from "stripe-replit-sync";
+import { getStripeSync } from "./stripeClient";
 
 const app = express();
 const httpServer = createServer(app);
@@ -267,6 +269,23 @@ app.use((req, res, next) => {
 
 (async () => {
   await registerRoutes(httpServer, app);
+
+  try {
+    const databaseUrl = process.env.DATABASE_URL;
+    if (databaseUrl) {
+      await runMigrations({ databaseUrl });
+      const stripeSync = await getStripeSync();
+      const webhookBaseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
+      await stripeSync.findOrCreateManagedWebhook(
+        `${webhookBaseUrl}/api/stripe/webhook`
+      );
+      await stripeSync.syncBackfill();
+      log("Stripe sync initialized successfully");
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    log(`Stripe init skipped or failed: ${message}`);
+  }
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;

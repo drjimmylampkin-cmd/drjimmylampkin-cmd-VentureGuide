@@ -58,7 +58,16 @@ Preferred communication style: Simple, everyday language.
 - **Data Fetching**: TanStack React Query.
 - **Forms**: React Hook Form with Zod resolvers.
 - **Session Management**: `express-session`, `connect-pg-simple`.
-- **Payments**: Stripe for Pro subscription ($9/month).
+- **Payments**: Stripe for Pro subscription ($9/month), connected via Replit Stripe integration.
+- **Stripe Sync**: `stripe-replit-sync` for webhook processing and data sync to PostgreSQL `stripe` schema.
+
+### Stripe Integration
+- **Client**: `server/stripeClient.ts` — fetches credentials from Replit connector API via `getUncachableStripeClient()`, `getStripePublishableKey()`, `getStripeSync()`. Never caches the Stripe client.
+- **Webhook Handler**: `server/webhookHandlers.ts` — delegates to `StripeSync.processWebhook()` for signature verification and database sync.
+- **Routes**: `server/routes/stripe.ts` — checkout session creation, publishable key endpoint, webhook processing with application-specific logic (user role upgrades).
+- **Seed Script**: `scripts/seed-products.ts` — creates "VentureGuide Pro" product ($9/month) in Stripe. Idempotent. Run with `npx tsx scripts/seed-products.ts`.
+- **Initialization**: On server startup, `runMigrations()` creates the `stripe` schema, `findOrCreateManagedWebhook()` registers the webhook, and `syncBackfill()` syncs existing data.
+- **Environment Detection**: `process.env.REPLIT_DEPLOYMENT === '1'` distinguishes dev/prod Stripe environments (sandbox vs live keys).
 
 ### Monetization
 - **Pro Subscription**: $9/month via Stripe. Checkout session at `/api/stripe/create-checkout-session`. Webhook handles subscription lifecycle.
