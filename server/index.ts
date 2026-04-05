@@ -275,12 +275,22 @@ app.use((req, res, next) => {
     if (databaseUrl) {
       await runMigrations({ databaseUrl });
       const stripeSync = await getStripeSync();
-      const webhookBaseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
-      await stripeSync.findOrCreateManagedWebhook(
-        `${webhookBaseUrl}/api/stripe/webhook`
-      );
-      await stripeSync.syncBackfill();
-      log("Stripe sync initialized successfully");
+
+      const webhookBaseUrl =
+        process.env.APP_URL ??
+        (process.env.REPLIT_DOMAINS
+          ? `https://${process.env.REPLIT_DOMAINS.split(',')[0]}`
+          : null);
+
+      if (webhookBaseUrl) {
+        await stripeSync.findOrCreateManagedWebhook(
+          `${webhookBaseUrl}/api/stripe/webhook`
+        );
+        await stripeSync.syncBackfill();
+        log("Stripe sync initialized successfully");
+      } else {
+        log("APP_URL not configured — skipping Stripe webhook auto-registration");
+      }
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

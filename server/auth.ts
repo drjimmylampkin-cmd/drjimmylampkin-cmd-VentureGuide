@@ -1,8 +1,9 @@
 import bcrypt from 'bcryptjs';
+import { randomBytes } from 'crypto';
 import { db } from './db';
 import { users } from '@shared/schema';
 import { eq } from 'drizzle-orm';
-import { getRoleByEmail, type UserRole } from './roleConfig';
+import type { UserRole } from './roleConfig';
 
 export async function authenticateUser(username: string, password: string) {
   const [user] = await db.select()
@@ -27,16 +28,17 @@ export async function createUser(
   username: string,
   email: string,
   password: string,
-  role?: UserRole
+  role: UserRole = 'user'
 ) {
   const hashedPassword = await bcrypt.hash(password, 10);
-  const assignedRole = role || getRoleByEmail(email);
+  const emailVerificationToken = randomBytes(32).toString('hex');
 
   const [newUser] = await db.insert(users).values({
     username,
     email,
     password: hashedPassword,
-    role: assignedRole,
+    role,
+    emailVerificationToken,
   }).returning();
 
   const { password: _, ...userWithoutPassword } = newUser;

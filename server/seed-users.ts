@@ -21,12 +21,17 @@ const USERS_TO_CREATE = [
   },
 ];
 
-const PASSWORD = 'Delta12S#T';
+const PASSWORD = process.env.SEED_PASSWORD;
+if (!PASSWORD) {
+  console.error("Error: SEED_PASSWORD environment variable is required.");
+  console.error("Usage: SEED_PASSWORD=<password> npx tsx server/seed-users.ts");
+  process.exit(1);
+}
 
 async function seedUsers() {
   console.log('Seeding users...');
   
-  const hashedPassword = await bcrypt.hash(PASSWORD, 10);
+  const hashedPassword = await bcrypt.hash(PASSWORD!, 10);
   
   for (const userData of USERS_TO_CREATE) {
     try {

@@ -5,6 +5,7 @@ import { authenticateUser, getUserById, createUser, getUserByEmail } from "../au
 import { hasPermission } from "../roleConfig";
 import { eq } from "drizzle-orm";
 import { eventBus } from "../lib/event-bus";
+import { sendPasswordResetEmail, sendVerificationEmail } from "../lib/email";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
 
@@ -79,6 +80,12 @@ export function registerAuthRoutes(app: Express): void {
             },
           });
           eventBus.emit("user.registered", { userId: user.id, email: user.email, role: user.role });
+          // Fire-and-forget: send email verification (non-blocking)
+          if (user.emailVerificationToken) {
+            sendVerificationEmail(user.email, user.emailVerificationToken).catch((err) => {
+              console.warn("[register] Verification email not sent:", err instanceof Error ? err.message : err);
+            });
+          }
         });
       });
     } catch (error: any) {
@@ -211,9 +218,11 @@ export function registerAuthRoutes(app: Express): void {
         .set({ passwordResetToken: token, passwordResetExpiry: expiry })
         .where(eq(usersTable.id, user.id));
 
-      // Log the token for now; integrate a mail service to send the link
-      console.info(`[password-reset] Token for ${email}: ${token}`);
-      eventBus.emit("user.passwordResetRequested", { userId: user.id, email: user.email, token });
+      eventBus.emit("user.passwordResetRequested", { userId: user.id, email: user.email });
+      // Fire-and-forget: send reset email (non-blocking; never log the token)
+      sendPasswordResetEmail(user.email, token).catch((err) => {
+        console.warn("[forgot-password] Reset email not sent:", err instanceof Error ? err.message : err);
+      });
 
       res.json({ success: true, message: "If that email exists, a reset link has been sent." });
     } catch (error) {

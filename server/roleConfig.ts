@@ -1,16 +1,5 @@
 export type UserRole = 'admin' | 'developer' | 'pro' | 'user';
 
-export const EMAIL_ROLE_ASSIGNMENTS: Record<string, UserRole> = {
-  'jimmy.lampkin@ravdevtech.com': 'developer',
-  'bts@ravdevtech.com': 'admin',
-  'admin187@ravdevtech.com': 'user',
-};
-
-export function getRoleByEmail(email: string): UserRole {
-  const normalizedEmail = email.toLowerCase();
-  return EMAIL_ROLE_ASSIGNMENTS[normalizedEmail] || 'user';
-}
-
 export const ROLE_PERMISSIONS = {
   admin: {
     canManageUsers: true,

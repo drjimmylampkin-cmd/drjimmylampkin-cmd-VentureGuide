@@ -26,6 +26,7 @@ export interface EventMap {
   "partner.clicked":    { partnerId: number; referrerPage: string };
   "email.captured":     { email: string; source: string };
   "conversation.created": { conversationId: number };
+  "user.passwordResetRequested": { userId: string; email: string };
   "handoff.requested":  { conversationId: number; userId: string | null };
   "stripe.event":       { type: string; objectId: string };
 }
