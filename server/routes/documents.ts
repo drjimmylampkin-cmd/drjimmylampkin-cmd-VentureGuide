@@ -13,7 +13,9 @@ import type { UserRole } from "../roleConfig";
 const PRO_ROLES = new Set<string>(["admin", "developer", "pro"]);
 
 export function registerDocumentRoutes(app: Express): void {
-  seedDocumentTemplates().catch(err => console.error("Error seeding document templates:", err));
+  seedDocumentTemplates().catch(err =>
+    structuredLog({ level: "error", source: "documents", message: "Error seeding document templates", error: String(err) })
+  );
 
   app.get("/api/documents/types", async (_req: Request, res: Response) => {
     try {
@@ -28,8 +30,9 @@ export function registerDocumentRoutes(app: Express): void {
       }).from(documentTemplates)
         .where(eq(documentTemplates.active, "true"));
       res.json({ data: templates });
-    } catch (error) {
-      console.error("Error fetching document types:", error);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Failed to fetch document types";
+      structuredLog({ level: "error", source: "documents", message: "Error fetching document types", error: message });
       res.status(500).json({ error: "Failed to fetch document types" });
     }
   });
@@ -107,7 +110,7 @@ export function registerDocumentRoutes(app: Express): void {
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : "Failed to generate document";
       const isValidation = message.startsWith("Missing required field:");
-      console.error("Error generating document:", error);
+      structuredLog({ level: isValidation ? "warn" : "error", source: "documents", message: "Error generating document", error: message });
       res.status(isValidation ? 400 : 500).json({ error: message });
     }
   });

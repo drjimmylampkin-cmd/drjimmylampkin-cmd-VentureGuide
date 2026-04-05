@@ -5,6 +5,7 @@ import { conversations } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { conversationService, openai } from "../services/conversation.service";
 import { getSessionUserId } from "./auth";
+import { structuredLog } from "../index";
 
 // Re-export openai for tools.ts compatibility
 export { openai };
@@ -33,7 +34,7 @@ export function registerConversationRoutes(app: Express): void {
       const all = await conversationService.listAll(userId);
       res.json(all);
     } catch (error) {
-      console.error("Error fetching conversations:", error);
+      structuredLog({ level: "error", source: "conversations", message: "Error fetching conversations", error: String(error) });
       res.status(500).json({ error: "Failed to fetch conversations" });
     }
   });
@@ -51,7 +52,7 @@ export function registerConversationRoutes(app: Express): void {
       const conversation = await conversationService.create(parsed.data, userId);
       res.status(201).json(conversation);
     } catch (error) {
-      console.error("Error creating conversation:", error);
+      structuredLog({ level: "error", source: "conversations", message: "Error creating conversation", error: String(error) });
       res.status(500).json({ error: "Failed to create conversation" });
     }
   });
@@ -76,7 +77,7 @@ export function registerConversationRoutes(app: Express): void {
       const msgs = await conversationService.getMessages(conversationId);
       res.json(msgs);
     } catch (error) {
-      console.error("Error fetching messages:", error);
+      structuredLog({ level: "error", source: "conversations", message: "Error fetching messages", error: String(error) });
       res.status(500).json({ error: "Failed to fetch messages" });
     }
   });
@@ -136,7 +137,7 @@ export function registerConversationRoutes(app: Express): void {
       res.write(`data: ${JSON.stringify({ done: true, userMessage })}\n\n`);
       res.end();
     } catch (error) {
-      console.error("Error sending message:", error);
+      structuredLog({ level: "error", source: "conversations", message: "Error sending message", error: String(error) });
       if (res.headersSent) {
         res.write(`data: ${JSON.stringify({ error: "Failed to get response" })}\n\n`);
         res.end();
@@ -177,7 +178,7 @@ export function registerConversationRoutes(app: Express): void {
         message: "Your request has been submitted. Our team will review your conversation and reach out soon.",
       });
     } catch (error) {
-      console.error("Error requesting handoff:", error);
+      structuredLog({ level: "error", source: "conversations", message: "Error requesting handoff", error: String(error) });
       res.status(500).json({ error: "Failed to request human assistance" });
     }
   });

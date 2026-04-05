@@ -2,6 +2,7 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { type Server } from "http";
 import rateLimit from "express-rate-limit";
 import swaggerUi from "swagger-ui-express";
+import { doubleCsrf } from "csrf-csrf";
 import { db } from "./db";
 import { sql } from "drizzle-orm";
 import { openApiSpec } from "./openapi";
@@ -25,6 +26,22 @@ const apiLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: "Too many requests, please try again later." }
+});
+
+// CSRF double-submit cookie protection (H1).
+// The Stripe webhook uses raw-body verification so it must stay outside the CSRF guard.
+const { generateCsrfToken, doubleCsrfProtection } = doubleCsrf({
+  getSecret: () => process.env.SESSION_SECRET ?? "csrf-fallback-dev-only",
+  getSessionIdentifier: (req) => req.session?.id ?? "",
+  cookieName: "__Host-psifi.x-csrf-token",
+  cookieOptions: {
+    sameSite: "strict",
+    secure: process.env.NODE_ENV === "production",
+    httpOnly: true,
+    path: "/",
+  },
+  size: 64,
+  ignoredMethods: ["GET", "HEAD", "OPTIONS"],
 });
 
 export const loginLimiter = rateLimit({
@@ -109,6 +126,17 @@ export async function registerRoutes(
     }
   });
 
+  // ── CSRF token endpoint — clients fetch this before any mutating request ──
+  app.get("/api/csrf-token", (req: Request, res: Response) => {
+    res.json({ token: generateCsrfToken(req, res) });
+  });
+
+  // ── Stripe webhook must bypass CSRF (raw-body + signature verification) ───
+  registerStripeRoutes(app);
+
+  // ── Apply CSRF protection to all remaining POST/PUT/PATCH/DELETE routes ───
+  app.use(doubleCsrfProtection);
+
   registerAuthRoutes(app);
   registerConversationRoutes(app);
   registerFundingRoutes(app);
@@ -119,14 +147,15 @@ export async function registerRoutes(
   registerPartnerRoutes(app);
   registerEmailLeadRoutes(app);
   registerWizardRoutes(app);
-  registerStripeRoutes(app);
   registerChecklistRoutes(app);
 
-  // ── API Docs (Swagger UI) ──────────────────────────────────────────────────
-  app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApiSpec as Record<string, unknown>, {
-    customSiteTitle: "VentureGuide API Docs",
-    swaggerOptions: { persistAuthorization: true },
-  }));
+  // ── API Docs (Swagger UI) — dev/staging only ──────────────────────────────
+  if (process.env.NODE_ENV !== "production") {
+    app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApiSpec as Record<string, unknown>, {
+      customSiteTitle: "VentureGuide API Docs",
+      swaggerOptions: { persistAuthorization: true },
+    }));
+  }
 
   return httpServer;
 }

@@ -7,10 +7,12 @@ import { getUserById } from "../auth";
 import { hasPermission } from "../roleConfig";
 import { getSessionUserId } from "./auth";
 import { agentRefreshLimiter } from "../routes";
-import { AI_CONFIG } from "../config/constants";
+import { structuredLog } from "../index";
 
 export function registerFundingRoutes(app: Express): void {
-  seedFundingOptions().catch(err => console.error("Error seeding funding options:", err));
+  seedFundingOptions().catch(err =>
+    structuredLog({ level: "error", source: "funding", message: "Error seeding funding options", error: String(err) })
+  );
 
   app.get("/api/funding", async (_req: Request, res: Response) => {
     try {
@@ -20,7 +22,7 @@ export function registerFundingRoutes(app: Express): void {
 
       res.json({ data: options });
     } catch (error) {
-      console.error("Error fetching funding options:", error);
+      structuredLog({ level: "error", source: "funding", message: "Error fetching funding options", error: String(error) });
       res.status(500).json({ error: "Failed to fetch funding options" });
     }
   });
@@ -43,24 +45,26 @@ export function registerFundingRoutes(app: Express): void {
         return res.status(403).json({ error: "Insufficient permissions. Admin or developer role required." });
       }
 
-      // Run agent with a timeout (H13)
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), AI_CONFIG.TIMEOUT_MS * 10); // 5 min max for full refresh
-      let result: { added: number; errors: string[] };
-      try {
-        result = await runFundingAgent();
-      } finally {
-        clearTimeout(timer);
-      }
+      // Return 202 immediately; run the agent out-of-band (H13)
+      res.status(202).json({ success: true, message: "Funding agent refresh queued." });
 
-      res.json({
-        success: true,
-        message: `Funding options refreshed. ${result.added} options added.`,
-        added: result.added,
-        errors: result.errors,
+      setImmediate(async () => {
+        try {
+          const result = await runFundingAgent();
+          structuredLog({
+            level: "info",
+            source: "funding-agent",
+            message: `Funding options refreshed. ${result.added} options added.`,
+            added: result.added,
+            errors: result.errors,
+            triggeredBy: userId,
+          });
+        } catch (err) {
+          structuredLog({ level: "error", source: "funding-agent", message: "Failed to refresh funding options", error: String(err) });
+        }
       });
     } catch (error) {
-      console.error("Error running funding agent:", error);
+      structuredLog({ level: "error", source: "funding", message: "Error running funding agent", error: String(error) });
       res.status(500).json({ error: "Failed to refresh funding options" });
     }
   });

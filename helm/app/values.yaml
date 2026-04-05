@@ -36,6 +36,22 @@ env:
 
 secretName: ventureguide-secrets
 
+# External Secrets Operator integration (H18).
+# Set enabled: true and configure the store to have secrets managed and rotated
+# automatically from AWS Secrets Manager or GCP Secret Manager.
+# Requires https://external-secrets.io to be installed in the cluster.
+externalSecret:
+  enabled: false
+  # Name of the ClusterSecretStore or SecretStore resource
+  secretStoreName: ""
+  # "ClusterSecretStore" (cluster-wide) or "SecretStore" (namespace-scoped)
+  secretStoreKind: ClusterSecretStore
+  # Prefix/path in the secrets manager where keys are stored
+  # e.g. "ventureguide/production" for AWS SSM or "projects/myproject/secrets/ventureguide" for GCP
+  secretPath: "ventureguide/production"
+  # How often to refresh the secret from the remote store
+  refreshInterval: "1h"
+
 serviceAccount:
   create: true
   name: ""

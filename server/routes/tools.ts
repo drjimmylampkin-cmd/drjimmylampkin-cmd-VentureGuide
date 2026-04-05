@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { z } from "zod";
 import { toolService } from "../services/tool.service";
+import { structuredLog } from "../index";
 
 const nameGeneratorSchema = z.object({
   industry: z.string().min(1, "Industry is required"),
@@ -23,7 +24,7 @@ export function registerToolRoutes(app: Express): void {
       if (message.includes("AI returned")) {
         return res.status(502).json({ error: `${message}. Please try again.` });
       }
-      console.error("Error generating business names:", error);
+      structuredLog({ level: "error", source: "tools", message: "Error generating business names", error: message });
       res.status(500).json({ error: "Failed to generate business names. Please try again." });
     }
   });

@@ -66,7 +66,7 @@ export function registerAuthRoutes(app: Express): void {
 
       req.session.regenerate((err) => {
         if (err) {
-          console.error("Session regeneration error:", err);
+          structuredLog({ level: "error", source: "auth", message: "Session regeneration error on register", error: String(err) });
           return res.status(500).json({ error: "Registration failed" });
         }
 
@@ -75,7 +75,7 @@ export function registerAuthRoutes(app: Express): void {
 
         req.session.save((saveErr) => {
           if (saveErr) {
-            console.error("Session save error:", saveErr);
+            structuredLog({ level: "error", source: "auth", message: "Session save error on register", error: String(saveErr) });
             return res.status(500).json({ error: "Registration failed" });
           }
           res.status(201).json({
@@ -100,7 +100,7 @@ export function registerAuthRoutes(app: Express): void {
       if (error.code === '23505') {
         return res.status(400).json({ error: "Username or email already exists" });
       }
-      console.error("Registration error:", error);
+      structuredLog({ level: "error", source: "auth", message: "Registration error", error: error instanceof Error ? error.message : String(error) });
       res.status(500).json({ error: "Registration failed" });
     }
   });
@@ -121,7 +121,7 @@ export function registerAuthRoutes(app: Express): void {
 
       req.session.regenerate((err) => {
         if (err) {
-          console.error("Session regeneration error:", err);
+          structuredLog({ level: "error", source: "auth", message: "Session regeneration error on login", error: String(err) });
           return res.status(500).json({ error: "Authentication failed" });
         }
         
@@ -153,7 +153,7 @@ export function registerAuthRoutes(app: Express): void {
   app.post("/api/auth/logout", (req: Request, res: Response) => {
     req.session.destroy((err) => {
       if (err) {
-        console.error("Logout error:", err);
+        structuredLog({ level: "error", source: "auth", message: "Logout error", error: String(err) });
         return res.status(500).json({ error: "Logout failed" });
       }
       res.clearCookie("vg.sid");

@@ -12,7 +12,7 @@ import { selfHealingAgent } from "./agents/self-healing";
 import { runMigrations } from "stripe-replit-sync";
 import { getStripeSync } from "./stripeClient";
 import { pool } from "./db";
-import { AUTH_CONFIG } from "./config/constants";
+import { AUTH_CONFIG, SESSION_PRUNE_INTERVAL_MS } from "./config/constants";
 
 const app = express();
 const httpServer = createServer(app);
@@ -49,7 +49,7 @@ app.use(
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Request-Id"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Request-Id", "X-CSRF-Token"],
     exposedHeaders: ["X-Request-Id"],
   })
 );
@@ -76,12 +76,14 @@ app.use(
 );
 
 const PgStore = connectPgSimple(session);
+const pgSessionStore = new PgStore({
+  pool,
+  createTableIfMissing: false,
+  ttl: AUTH_CONFIG.SESSION_MAX_AGE_MS / 1000, // TTL in seconds
+});
 app.use(
   session({
-    store: new PgStore({
-      pool,
-      createTableIfMissing: false,
-    }),
+    store: pgSessionStore,
     secret: SESSION_SECRET,
     proxy: true,
     resave: false,
@@ -331,6 +333,16 @@ app.use((req, res, next) => {
     () => {
       log(`serving on port ${port}`);
       selfHealingAgent.start();
+
+      // Prune expired sessions daily (M6)
+      const pruneInterval = setInterval(() => {
+        pgSessionStore.pruneSessions((err?: Error) => {
+          if (err) {
+            structuredLog({ level: "error", source: "session", message: "Session prune failed", error: String(err) });
+          }
+        });
+      }, SESSION_PRUNE_INTERVAL_MS);
+      pruneInterval.unref(); // Don't prevent process exit
     },
   );
 })();

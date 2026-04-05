@@ -7,6 +7,7 @@ import { hasPermission } from "../roleConfig";
 import { getSessionUserId } from "./auth";
 import { emailLeadLimiter } from "../routes";
 import { PAGINATION_CONFIG } from "../config/constants";
+import { structuredLog } from "../index";
 
 const emailLeadSchema = z.object({
   email: z.string().email("Invalid email address").toLowerCase(),
@@ -46,7 +47,7 @@ export function registerEmailLeadRoutes(app: Express): void {
 
       res.status(201).json({ success: true, id: lead.id });
     } catch (error) {
-      console.error("Error capturing email lead:", error);
+      structuredLog({ level: "error", source: "email-leads", message: "Error capturing email lead", error: String(error) });
       res.status(500).json({ error: "Failed to capture email" });
     }
   });
@@ -88,7 +89,7 @@ export function registerEmailLeadRoutes(app: Express): void {
 
       res.json({ data: leads, total: Number(countResult.count) });
     } catch (error) {
-      console.error("Error fetching email leads:", error);
+      structuredLog({ level: "error", source: "email-leads", message: "Error fetching email leads", error: String(error) });
       res.status(500).json({ error: "Failed to fetch email leads" });
     }
   });

@@ -1,4 +1,5 @@
 /** Named constants — replace all magic numbers scattered throughout the codebase. */
+import type { Response } from "express";
 
 export const AUTH_CONFIG = {
   PASSWORD_RESET_EXPIRY_MS: 60 * 60 * 1000, // 1 hour
@@ -38,3 +39,23 @@ export const DB_CONFIG = {
   IDLE_TIMEOUT_MS: 30_000,
   CONNECT_TIMEOUT_MS: 10_000,
 } as const;
+
+export const SESSION_PRUNE_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+/** Canonical API error shape used by sendError(). */
+export type ApiError = {
+  success: false;
+  error: { code: string; message: string; details?: unknown };
+};
+
+/** Send a uniform JSON error response. */
+export function sendError(
+  res: Response,
+  status: number,
+  code: string,
+  message: string,
+  details?: unknown
+): void {
+  const body: ApiError = { success: false, error: { code, message, ...(details !== undefined ? { details } : {}) } };
+  res.status(status).json(body);
+}

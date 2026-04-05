@@ -5,6 +5,7 @@ import { getSessionUserId } from "./auth";
 import { getUserById } from "../auth";
 import { getUncachableStripeClient, getStripePublishableKey } from "../stripeClient";
 import { WebhookHandlers } from "../webhookHandlers";
+import { structuredLog } from "../index";
 import type Stripe from "stripe";
 
 export function registerStripeRoutes(app: Express): void {
@@ -50,7 +51,7 @@ export function registerStripeRoutes(app: Express): void {
       res.json({ url: session.url });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error";
-      console.error("Failed to create checkout session:", message);
+      structuredLog({ level: "error", source: "stripe", message: "Failed to create checkout session", error: message });
       res.status(500).json({ error: "Failed to start checkout" });
     }
   });
@@ -78,7 +79,7 @@ export function registerStripeRoutes(app: Express): void {
       res.json({ url: portalSession.url });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error";
-      console.error("Failed to create portal session:", message);
+      structuredLog({ level: "error", source: "stripe", message: "Failed to create portal session", error: message });
       res.status(500).json({ error: "Failed to open subscription management" });
     }
   });
@@ -89,7 +90,7 @@ export function registerStripeRoutes(app: Express): void {
       res.json({ publishableKey });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error";
-      console.error("Failed to get Stripe config:", message);
+      structuredLog({ level: "error", source: "stripe", message: "Failed to get Stripe config", error: message });
       res.status(500).json({ error: "Stripe is not configured" });
     }
   });
@@ -113,7 +114,7 @@ export function registerStripeRoutes(app: Express): void {
       } catch (err) {
         // StripeSync is Replit-only — log and continue to manual processing below
         const message = err instanceof Error ? err.message : "Unknown error";
-        console.warn("StripeSync webhook processing skipped (non-Replit env):", message);
+        structuredLog({ level: "warn", source: "stripe-webhook", message: "StripeSync webhook processing skipped (non-Replit env)", error: message });
       }
 
       let event: Stripe.Event;
@@ -121,7 +122,7 @@ export function registerStripeRoutes(app: Express): void {
         const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
         const sig2 = Array.isArray(sig) ? sig[0] : sig;
         if (!webhookSecret) {
-          console.error("STRIPE_WEBHOOK_SECRET is not set — webhook rejected");
+          structuredLog({ level: "error", source: "stripe-webhook", message: "STRIPE_WEBHOOK_SECRET is not set — webhook rejected" });
           return res.status(400).json({ error: "Webhook verification not configured" });
         }
         const { default: Stripe } = await import("stripe");
@@ -129,7 +130,7 @@ export function registerStripeRoutes(app: Express): void {
         event = stripeVerifier.webhooks.constructEvent(rawBody, sig2, webhookSecret);
       } catch (err) {
         const message = err instanceof Error ? err.message : "Unknown error";
-        console.error("Stripe webhook signature verification failed:", message);
+        structuredLog({ level: "error", source: "stripe-webhook", message: "Stripe webhook signature verification failed", error: message });
         return res.status(400).json({ error: `Webhook error: ${message}` });
       }
 
@@ -217,7 +218,7 @@ export function registerStripeRoutes(app: Express): void {
         }
       } catch (appErr) {
         const appMessage = appErr instanceof Error ? appErr.message : "Unknown error";
-        console.error("Stripe webhook app processing failed:", appMessage);
+        structuredLog({ level: "error", source: "stripe-webhook", message: "Stripe webhook app processing failed", error: appMessage });
         return res.status(500).json({ error: "Webhook app processing failed" });
       }
 

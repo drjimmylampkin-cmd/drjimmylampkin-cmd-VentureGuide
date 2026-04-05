@@ -6,9 +6,12 @@ import { runResourceAgent, seedResources } from "../resourceAgent";
 import { getUserById } from "../auth";
 import { hasPermission } from "../roleConfig";
 import { agentRefreshLimiter } from "../routes";
+import { structuredLog } from "../index";
 
 export function registerResourceRoutes(app: Express): void {
-  seedResources().catch(err => console.error("Error seeding resources:", err));
+  seedResources().catch(err =>
+    structuredLog({ level: "error", source: "resources", message: "Error seeding resources", error: String(err) })
+  );
 
   app.get("/api/resources", async (_req: Request, res: Response) => {
     try {
@@ -17,7 +20,7 @@ export function registerResourceRoutes(app: Express): void {
         .orderBy(resources.type, resources.title);
       res.json({ data: allResources });
     } catch (error) {
-      console.error("Error fetching resources:", error);
+      structuredLog({ level: "error", source: "resources", message: "Error fetching resources", error: String(error) });
       res.status(500).json({ error: "Failed to fetch resources" });
     }
   });
@@ -40,16 +43,26 @@ export function registerResourceRoutes(app: Express): void {
         return res.status(403).json({ error: "Insufficient permissions. Admin or developer role required." });
       }
 
-      const result = await runResourceAgent();
+      // Return 202 immediately; run the agent out-of-band (H13)
+      res.status(202).json({ success: true, message: "Resource agent refresh queued." });
 
-      res.json({
-        success: true,
-        message: `Resources refreshed. ${result.added} resources added.`,
-        added: result.added,
-        errors: result.errors,
+      setImmediate(async () => {
+        try {
+          const result = await runResourceAgent();
+          structuredLog({
+            level: "info",
+            source: "resource-agent",
+            message: `Resources refreshed. ${result.added} resources added.`,
+            added: result.added,
+            errors: result.errors,
+            triggeredBy: userId,
+          });
+        } catch (err) {
+          structuredLog({ level: "error", source: "resource-agent", message: "Failed to refresh resources", error: String(err) });
+        }
       });
     } catch (error) {
-      console.error("Error running resource agent:", error);
+      structuredLog({ level: "error", source: "resources", message: "Error running resource agent", error: String(error) });
       res.status(500).json({ error: "Failed to refresh resources" });
     }
   });

@@ -8,13 +8,15 @@ import { hasPermission } from "../roleConfig";
 import { agentRefreshLimiter } from "../routes";
 import { PAGINATION_CONFIG } from "../config/constants";
 import { sql } from "drizzle-orm";
+import { structuredLog } from "../index";
 
 export function registerComplianceRoutes(app: Express): void {
-  seedStateCompliance().catch(err => console.error("Error seeding state compliance:", err));
+  seedStateCompliance().catch(err =>
+    structuredLog({ level: "error", source: "compliance", message: "Error seeding state compliance", error: String(err) })
+  );
 
   app.get("/api/compliance/states", async (req: Request, res: Response) => {
     try {
-      // Pagination (M13)
       const limit = Math.max(PAGINATION_CONFIG.MIN_LIMIT, Math.min(parseInt(req.query.limit as string) || 60, PAGINATION_CONFIG.MAX_LIMIT));
       const offset = Math.max(PAGINATION_CONFIG.MIN_OFFSET, parseInt(req.query.offset as string) || 0);
 
@@ -30,7 +32,7 @@ export function registerComplianceRoutes(app: Express): void {
 
       res.json({ data: states, total: Number(countResult.count) });
     } catch (error) {
-      console.error("Error fetching state compliance data:", error);
+      structuredLog({ level: "error", source: "compliance", message: "Error fetching state compliance data", error: String(error) });
       res.status(500).json({ error: "Failed to fetch state compliance data" });
     }
   });
@@ -48,7 +50,7 @@ export function registerComplianceRoutes(app: Express): void {
       
       res.json({ data: state });
     } catch (error) {
-      console.error("Error fetching state data:", error);
+      structuredLog({ level: "error", source: "compliance", message: "Error fetching state data", error: String(error) });
       res.status(500).json({ error: "Failed to fetch state data" });
     }
   });
@@ -71,16 +73,26 @@ export function registerComplianceRoutes(app: Express): void {
         return res.status(403).json({ error: "Insufficient permissions. Admin or developer role required." });
       }
 
-      const result = await runComplianceAgent();
+      // Return 202 immediately; run the agent out-of-band (H13)
+      res.status(202).json({ success: true, message: "Compliance agent refresh queued." });
 
-      res.json({
-        success: true,
-        message: `State compliance data refreshed. ${result.added} states updated.`,
-        added: result.added,
-        errors: result.errors,
+      setImmediate(async () => {
+        try {
+          const result = await runComplianceAgent();
+          structuredLog({
+            level: "info",
+            source: "compliance-agent",
+            message: `State compliance data refreshed. ${result.added} states updated.`,
+            added: result.added,
+            errors: result.errors,
+            triggeredBy: userId,
+          });
+        } catch (err) {
+          structuredLog({ level: "error", source: "compliance-agent", message: "Failed to refresh state compliance data", error: String(err) });
+        }
       });
     } catch (error) {
-      console.error("Error running compliance agent:", error);
+      structuredLog({ level: "error", source: "compliance", message: "Error running compliance agent", error: String(error) });
       res.status(500).json({ error: "Failed to refresh state compliance data" });
     }
   });

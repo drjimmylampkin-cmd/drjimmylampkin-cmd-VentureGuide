@@ -1,8 +1,19 @@
 import type { Express, Request, Response } from "express";
+import { z } from "zod";
 import { db } from "../db";
 import { wizardProgress, savedDocuments } from "@shared/schema";
 import { eq, and, desc, sql } from "drizzle-orm";
 import { getSessionUserId } from "./auth";
+import { structuredLog } from "../index";
+
+// Zod schema for the wizard JSONB data field (M3)
+const wizardDataSchema = z.record(z.unknown()).optional();
+
+const wizardProgressSchema = z.object({
+  currentStep: z.number().int().min(1).max(10),
+  data: wizardDataSchema,
+  completed: z.union([z.boolean(), z.enum(["true", "false"])]).optional(),
+});
 
 export function registerWizardRoutes(app: Express): void {
   app.get("/api/wizard/progress", async (req: Request, res: Response) => {
@@ -19,7 +30,7 @@ export function registerWizardRoutes(app: Express): void {
 
       res.json({ data: progress || null });
     } catch (error) {
-      console.error("Error fetching wizard progress:", error);
+      structuredLog({ level: "error", source: "wizard", message: "Error fetching wizard progress", error: String(error) });
       res.status(500).json({ error: "Failed to fetch wizard progress" });
     }
   });
@@ -32,11 +43,12 @@ export function registerWizardRoutes(app: Express): void {
         return res.status(401).json({ error: "Authentication required" });
       }
 
-      const { currentStep, data: wizardData, completed } = req.body;
-
-      if (typeof currentStep !== "number" || currentStep < 1 || currentStep > 10) {
-        return res.status(400).json({ error: "Invalid step number" });
+      const parsed = wizardProgressSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: "Invalid request", details: parsed.error.issues });
       }
+
+      const { currentStep, data: wizardData, completed } = parsed.data;
 
       const [existing] = await db.select().from(wizardProgress)
         .where(eq(wizardProgress.userId, userId))
@@ -46,8 +58,8 @@ export function registerWizardRoutes(app: Express): void {
         const [updated] = await db.update(wizardProgress)
           .set({
             currentStep,
-            data: wizardData || existing.data,
-            completed: completed || existing.completed,
+            data: wizardData ?? existing.data,
+            completed: completed != null ? String(completed) : existing.completed,
             updatedAt: sql`CURRENT_TIMESTAMP`,
           })
           .where(eq(wizardProgress.userId, userId))
@@ -58,14 +70,14 @@ export function registerWizardRoutes(app: Express): void {
           .values({
             userId,
             currentStep,
-            data: wizardData || {},
-            completed: completed || "false",
+            data: wizardData ?? {},
+            completed: completed != null ? String(completed) : "false",
           })
           .returning();
         res.json({ data: created });
       }
     } catch (error) {
-      console.error("Error saving wizard progress:", error);
+      structuredLog({ level: "error", source: "wizard", message: "Error saving wizard progress", error: String(error) });
       res.status(500).json({ error: "Failed to save wizard progress" });
     }
   });
@@ -84,7 +96,7 @@ export function registerWizardRoutes(app: Express): void {
 
       res.json({ data: docs });
     } catch (error) {
-      console.error("Error fetching user documents:", error);
+      structuredLog({ level: "error", source: "wizard", message: "Error fetching user documents", error: String(error) });
       res.status(500).json({ error: "Failed to fetch documents" });
     }
   });
@@ -115,7 +127,7 @@ export function registerWizardRoutes(app: Express): void {
 
       res.json({ success: true });
     } catch (error) {
-      console.error("Error deleting document:", error);
+      structuredLog({ level: "error", source: "wizard", message: "Error deleting document", error: String(error) });
       res.status(500).json({ error: "Failed to delete document" });
     }
   });

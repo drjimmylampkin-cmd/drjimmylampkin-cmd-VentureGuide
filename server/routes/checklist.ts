@@ -3,6 +3,7 @@ import { db } from "../db";
 import { checklistProgress } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { getSessionUserId } from "./auth";
+import { structuredLog } from "../index";
 
 export function registerChecklistRoutes(app: Express): void {
   app.get("/api/user/checklist", async (req: Request, res: Response) => {
@@ -16,7 +17,7 @@ export function registerChecklistRoutes(app: Express): void {
         .limit(1);
       res.json({ completedItems: progress?.completedItems ?? [] });
     } catch (error) {
-      console.error("Error fetching checklist progress:", error);
+      structuredLog({ level: "error", source: "checklist", message: "Error fetching checklist progress", error: String(error) });
       res.status(500).json({ error: "Failed to fetch checklist progress" });
     }
   });
@@ -48,7 +49,7 @@ export function registerChecklistRoutes(app: Express): void {
         .returning();
       res.status(201).json({ completedItems: created.completedItems });
     } catch (error) {
-      console.error("Error updating checklist progress:", error);
+      structuredLog({ level: "error", source: "checklist", message: "Error updating checklist progress", error: String(error) });
       res.status(500).json({ error: "Failed to update checklist progress" });
     }
   });

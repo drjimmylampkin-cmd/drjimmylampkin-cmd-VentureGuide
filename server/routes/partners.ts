@@ -3,6 +3,7 @@ import { db } from "../db";
 import { partners, partnerClicks } from "@shared/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { PAGINATION_CONFIG } from "../config/constants";
+import { structuredLog } from "../index";
 
 async function upsertMissingPartners() {
   const expectedPartners: { name: string; data: typeof partners.$inferInsert }[] = [
@@ -109,10 +110,10 @@ async function upsertMissingPartners() {
       .limit(1);
     if (!existing) {
       await db.insert(partners).values(entry.data);
-      console.log(`Upserted missing partner: ${entry.name}`);
+      structuredLog({ level: "info", source: "partners", message: `Upserted missing partner: ${entry.name}` });
     } else if (entry.data.wizardSteps && JSON.stringify(existing.wizardSteps) !== JSON.stringify(entry.data.wizardSteps)) {
       await db.update(partners).set({ wizardSteps: entry.data.wizardSteps }).where(eq(partners.name, entry.name));
-      console.log(`Updated wizardSteps for partner: ${entry.name}`);
+      structuredLog({ level: "info", source: "partners", message: `Updated wizardSteps for partner: ${entry.name}` });
     }
   }
 }
@@ -329,11 +330,13 @@ async function seedPartners() {
   ];
 
   await db.insert(partners).values(partnerData);
-  console.log(`Seeded ${partnerData.length} partner recommendations`);
+  structuredLog({ level: "info", source: "partners", message: `Seeded ${partnerData.length} partner recommendations` });
 }
 
 export function registerPartnerRoutes(app: Express): void {
-  seedPartners().catch(err => console.error("Error seeding partners:", err));
+  seedPartners().catch(err =>
+    structuredLog({ level: "error", source: "partners", message: "Error seeding partners", error: String(err) })
+  );
 
   app.get("/api/partners", async (req: Request, res: Response) => {
     try {
@@ -361,7 +364,7 @@ export function registerPartnerRoutes(app: Express): void {
 
       res.json({ data: allPartners, total: Number(countResult.count) });
     } catch (error) {
-      console.error("Error fetching partners:", error);
+      structuredLog({ level: "error", source: "partners", message: "Error fetching partners", error: String(error) });
       res.status(500).json({ error: "Failed to fetch partners" });
     }
   });
@@ -390,7 +393,7 @@ export function registerPartnerRoutes(app: Express): void {
 
       res.redirect(302, partner.affiliateUrl);
     } catch (error) {
-      console.error("Error tracking partner click:", error);
+      structuredLog({ level: "error", source: "partners", message: "Error tracking partner click", error: String(error) });
       res.status(500).json({ error: "Failed to redirect" });
     }
   });

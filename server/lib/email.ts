@@ -17,6 +17,7 @@
  * local/CI environments.
  */
 import nodemailer from "nodemailer";
+import pRetry from "p-retry";
 
 interface EmailOptions {
   to: string;
@@ -50,13 +51,26 @@ export async function sendEmail(options: EmailOptions): Promise<void> {
     return;
   }
 
-  await transport.sendMail({
-    from: process.env.EMAIL_FROM ?? "noreply@ventureguide.app",
-    to: options.to,
-    subject: options.subject,
-    text: options.text,
-    html: options.html,
-  });
+  await pRetry(
+    () =>
+      transport.sendMail({
+        from: process.env.EMAIL_FROM ?? "noreply@ventureguide.app",
+        to: options.to,
+        subject: options.subject,
+        text: options.text,
+        html: options.html,
+      }),
+    {
+      retries: 3,
+      minTimeout: 500,
+      factor: 2,
+      onFailedAttempt: ({ error, attemptNumber, retriesLeft }) => {
+        console.warn(
+          `[email] Attempt ${attemptNumber} failed (${retriesLeft} retries left): ${error.message}`
+        );
+      },
+    }
+  );
 }
 
 export async function sendPasswordResetEmail(
