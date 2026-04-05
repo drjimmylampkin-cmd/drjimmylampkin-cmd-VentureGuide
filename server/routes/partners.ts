@@ -1,6 +1,6 @@
 import type { Express, Request, Response } from "express";
 import { db } from "../db";
-import { partners, partnerClicks } from "@shared/schema";
+import { partners, partnerClicks, auditLogs } from "@shared/schema";
 import { eq, and, sql } from "drizzle-orm";
 import { PAGINATION_CONFIG } from "../config/constants";
 import { structuredLog } from "../index";
@@ -16,11 +16,11 @@ async function upsertMissingPartners() {
         affiliateUrl: "https://alliancevirtualoffices.referralrock.com/l/JIMMYLAMPK66/",
         regularUrl: "https://www.alliancevirtualoffices.com",
         commissionType: "referral",
-        recommended: "true",
+        recommended: true,
         recommendedReason: "Most popular virtual office provider with 1,400+ locations, starting at $49/month — ideal for new LLCs that need a professional address.",
         wizardSteps: [4],
         features: ["Professional business address", "Mail handling & forwarding", "1,400+ locations nationwide", "Optional meeting rooms"],
-        active: "true",
+        active: true,
       },
     },
     {
@@ -32,10 +32,10 @@ async function upsertMissingPartners() {
         affiliateUrl: "https://prod.lili.co/welcome",
         regularUrl: "https://www.lili.co",
         commissionType: "referral",
-        recommended: "false",
+        recommended: false,
         wizardSteps: [10],
         features: ["No monthly fees", "Automatic tax savings bucket", "Built-in invoicing", "Expense tracking"],
-        active: "true",
+        active: true,
       },
     },
     {
@@ -47,11 +47,11 @@ async function upsertMissingPartners() {
         affiliateUrl: "https://www.dnb.com/en-us/smb/duns/get-a-duns.html",
         regularUrl: "https://www.dnb.com/en-us/smb/duns/get-a-duns.html",
         commissionType: "none",
-        recommended: "true",
+        recommended: true,
         recommendedReason: "A D-U-N-S Number is free and essential — it's the first step to building business credit and is required for many government contracts.",
         wizardSteps: [],
         features: ["Free D-U-N-S Number", "Business credit profile", "Required for government contracts", "Establishes business credibility"],
-        active: "true",
+        active: true,
       },
     },
     {
@@ -63,11 +63,11 @@ async function upsertMissingPartners() {
         affiliateUrl: "https://mercury.com",
         regularUrl: "https://mercury.com",
         commissionType: "referral",
-        recommended: "true",
+        recommended: true,
         recommendedReason: "Best online business bank for startups with no fees, fast account opening, and excellent integrations.",
         wizardSteps: [10],
         features: ["No monthly fees or minimums", "FDIC insured up to $5M", "Free domestic wires", "API and integrations"],
-        active: "true",
+        active: true,
       },
     },
     {
@@ -79,11 +79,11 @@ async function upsertMissingPartners() {
         affiliateUrl: "https://www.relayfi.com",
         regularUrl: "https://www.relayfi.com",
         commissionType: "referral",
-        recommended: "true",
+        recommended: true,
         recommendedReason: "Great for profit-first budgeting with multiple free checking accounts and no hidden fees.",
         wizardSteps: [10],
         features: ["No monthly fees", "Up to 20 checking accounts", "Profit-first budgeting", "Automatic savings rules"],
-        active: "true",
+        active: true,
       },
     },
     {
@@ -95,10 +95,10 @@ async function upsertMissingPartners() {
         affiliateUrl: "https://www.bluevine.com",
         regularUrl: "https://www.bluevine.com",
         commissionType: "referral",
-        recommended: "false",
+        recommended: false,
         wizardSteps: [10],
         features: ["2.0% APY on balances up to $250K", "No monthly fees", "No minimum balance", "Free standard checkbooks"],
-        active: "true",
+        active: true,
       },
     },
   ];
@@ -133,11 +133,11 @@ async function seedPartners() {
       affiliateUrl: "https://www.northwestregisteredagent.com",
       regularUrl: "https://www.northwestregisteredagent.com",
       commissionType: "referral",
-      recommended: "true",
+      recommended: true,
       recommendedReason: "Consistently top-rated for privacy, included free year with formation, and excellent customer support.",
       wizardSteps: [4],
       features: ["Free registered agent for 1 year with formation", "Privacy protection included", "Same-day document scanning", "All 50 states available"],
-      active: "true",
+      active: true,
     },
     {
       name: "Bizee (formerly Incfile)",
@@ -146,10 +146,10 @@ async function seedPartners() {
       affiliateUrl: "https://www.bizee.com",
       regularUrl: "https://www.bizee.com",
       commissionType: "referral",
-      recommended: "false",
+      recommended: false,
       wizardSteps: [4],
       features: ["Free basic LLC formation", "Registered agent from $119/year", "Operating agreement included", "EIN filing assistance"],
-      active: "true",
+      active: true,
     },
     {
       name: "Mercury",
@@ -158,11 +158,11 @@ async function seedPartners() {
       affiliateUrl: "https://mercury.com",
       regularUrl: "https://mercury.com",
       commissionType: "referral",
-      recommended: "true",
+      recommended: true,
       recommendedReason: "Best online business bank for startups with no fees, fast account opening, and excellent integrations.",
       wizardSteps: [10],
       features: ["No monthly fees or minimums", "FDIC insured up to $5M", "Free domestic wires", "API and integrations"],
-      active: "true",
+      active: true,
     },
     {
       name: "Relay",
@@ -171,11 +171,11 @@ async function seedPartners() {
       affiliateUrl: "https://relayfi.com",
       regularUrl: "https://relayfi.com",
       commissionType: "referral",
-      recommended: "true",
+      recommended: true,
       recommendedReason: "Great for profit-first budgeting with multiple free checking accounts and no hidden fees.",
       wizardSteps: [10],
       features: ["No monthly fees", "Up to 20 checking accounts", "Profit-first budgeting", "Automatic savings rules"],
-      active: "true",
+      active: true,
     },
     {
       name: "Bluevine",
@@ -184,10 +184,10 @@ async function seedPartners() {
       affiliateUrl: "https://www.bluevine.com",
       regularUrl: "https://www.bluevine.com",
       commissionType: "referral",
-      recommended: "false",
+      recommended: false,
       wizardSteps: [10],
       features: ["2.0% APY on balances up to $250K", "No monthly fees", "No minimum balance", "Free standard checkbooks"],
-      active: "true",
+      active: true,
     },
     {
       name: "Ramp",
@@ -196,11 +196,11 @@ async function seedPartners() {
       affiliateUrl: "https://ramp.com",
       regularUrl: "https://ramp.com",
       commissionType: "referral",
-      recommended: "true",
+      recommended: true,
       recommendedReason: "Best corporate card for new businesses with unlimited 1.5% cashback and automated expense management.",
       wizardSteps: [],
       features: ["Unlimited 1.5% cashback", "Automated expense management", "No personal guarantee needed", "Real-time spend controls"],
-      active: "true",
+      active: true,
     },
     {
       name: "Brex",
@@ -209,10 +209,10 @@ async function seedPartners() {
       affiliateUrl: "https://www.brex.com",
       regularUrl: "https://www.brex.com",
       commissionType: "referral",
-      recommended: "false",
+      recommended: false,
       wizardSteps: [],
       features: ["No personal guarantee", "Integrated expense management", "Global card support", "Automated receipt matching"],
-      active: "true",
+      active: true,
     },
     {
       name: "Next Insurance",
@@ -221,11 +221,11 @@ async function seedPartners() {
       affiliateUrl: "https://www.nextinsurance.com",
       regularUrl: "https://www.nextinsurance.com",
       commissionType: "referral",
-      recommended: "true",
+      recommended: true,
       recommendedReason: "Most affordable and easiest business insurance for new LLCs with instant certificates of insurance.",
       wizardSteps: [],
       features: ["General liability from $25/month", "Instant certificates of insurance", "Tailored by industry", "No brokers needed"],
-      active: "true",
+      active: true,
     },
     {
       name: "Hiscox",
@@ -234,10 +234,10 @@ async function seedPartners() {
       affiliateUrl: "https://www.hiscox.com",
       regularUrl: "https://www.hiscox.com",
       commissionType: "referral",
-      recommended: "false",
+      recommended: false,
       wizardSteps: [],
       features: ["Professional liability coverage", "General liability coverage", "A+ rated insurer", "Customizable policies"],
-      active: "true",
+      active: true,
     },
     {
       name: "Wave",
@@ -246,11 +246,11 @@ async function seedPartners() {
       affiliateUrl: "https://www.waveapps.com",
       regularUrl: "https://www.waveapps.com",
       commissionType: "referral",
-      recommended: "true",
+      recommended: true,
       recommendedReason: "Best free accounting solution for new businesses — no subscription needed for invoicing and accounting.",
       wizardSteps: [],
       features: ["Free invoicing", "Free accounting", "Receipt scanning", "Financial reporting"],
-      active: "true",
+      active: true,
     },
     {
       name: "QuickBooks",
@@ -259,10 +259,10 @@ async function seedPartners() {
       affiliateUrl: "https://quickbooks.intuit.com",
       regularUrl: "https://quickbooks.intuit.com",
       commissionType: "referral",
-      recommended: "false",
+      recommended: false,
       wizardSteps: [],
       features: ["Automated bookkeeping", "Tax deduction tracking", "Invoicing and payments", "Payroll add-on available"],
-      active: "true",
+      active: true,
     },
     {
       name: "SBA Microloans",
@@ -271,11 +271,11 @@ async function seedPartners() {
       affiliateUrl: "https://www.sba.gov/funding-programs/loans/microloans",
       regularUrl: "https://www.sba.gov/funding-programs/loans/microloans",
       commissionType: "none",
-      recommended: "true",
+      recommended: true,
       recommendedReason: "Government-backed microloans with favorable terms specifically designed for new businesses.",
       wizardSteps: [],
       features: ["Loans up to $50,000", "Lower interest rates", "Technical assistance included", "For startups and small businesses"],
-      active: "true",
+      active: true,
     },
     {
       name: "Kiva",
@@ -284,10 +284,10 @@ async function seedPartners() {
       affiliateUrl: "https://www.kiva.org/borrow",
       regularUrl: "https://www.kiva.org/borrow",
       commissionType: "none",
-      recommended: "false",
+      recommended: false,
       wizardSteps: [],
       features: ["0% interest loans", "Up to $15,000", "No credit score minimum", "Community-funded"],
-      active: "true",
+      active: true,
     },
     {
       name: "Lili",
@@ -296,10 +296,10 @@ async function seedPartners() {
       affiliateUrl: "https://prod.lili.co/welcome",
       regularUrl: "https://www.lili.co",
       commissionType: "referral",
-      recommended: "false",
+      recommended: false,
       wizardSteps: [10],
       features: ["No monthly fees", "Automatic tax savings bucket", "Built-in invoicing", "Expense tracking"],
-      active: "true",
+      active: true,
     },
     {
       name: "Alliance Virtual Offices",
@@ -308,11 +308,11 @@ async function seedPartners() {
       affiliateUrl: "https://alliancevirtualoffices.referralrock.com/l/JIMMYLAMPK66/",
       regularUrl: "https://www.alliancevirtualoffices.com",
       commissionType: "referral",
-      recommended: "true",
+      recommended: true,
       recommendedReason: "Most popular virtual office provider with 1,400+ locations, starting at $49/month — ideal for new LLCs that need a professional address.",
       wizardSteps: [4],
       features: ["Professional business address", "Mail handling & forwarding", "1,400+ locations nationwide", "Optional meeting rooms"],
-      active: "true",
+      active: true,
     },
     {
       name: "Dun & Bradstreet",
@@ -321,11 +321,11 @@ async function seedPartners() {
       affiliateUrl: "https://www.dnb.com/en-us/smb/duns/get-a-duns.html",
       regularUrl: "https://www.dnb.com/en-us/smb/duns/get-a-duns.html",
       commissionType: "none",
-      recommended: "true",
+      recommended: true,
       recommendedReason: "A D-U-N-S Number is free and essential — it's the first step to building business credit and is required for many government contracts.",
       wizardSteps: [],
       features: ["Free D-U-N-S Number", "Business credit profile", "Required for government contracts", "Establishes business credibility"],
-      active: "true",
+      active: true,
     },
   ];
 
@@ -346,7 +346,7 @@ export function registerPartnerRoutes(app: Express): void {
       const offset = Math.max(PAGINATION_CONFIG.MIN_OFFSET, parseInt(req.query.offset as string) || 0);
 
       let allPartners = await db.select().from(partners)
-        .where(eq(partners.active, "true"))
+        .where(eq(partners.active, true))
         .orderBy(partners.category, partners.name)
         .limit(limit)
         .offset(offset);
@@ -360,7 +360,7 @@ export function registerPartnerRoutes(app: Express): void {
 
       const [countResult] = await db.select({ count: sql<number>`count(*)` })
         .from(partners)
-        .where(eq(partners.active, "true"));
+        .where(eq(partners.active, true));
 
       res.json({ data: allPartners, total: Number(countResult.count) });
     } catch (error) {
@@ -377,7 +377,7 @@ export function registerPartnerRoutes(app: Express): void {
       }
 
       const [partner] = await db.select().from(partners)
-        .where(and(eq(partners.id, partnerId), eq(partners.active, "true")))
+        .where(and(eq(partners.id, partnerId), eq(partners.active, true)))
         .limit(1);
 
       if (!partner) {
@@ -389,6 +389,19 @@ export function registerPartnerRoutes(app: Express): void {
       await db.insert(partnerClicks).values({
         partnerId: partner.id,
         referrerPage: referrer,
+      });
+
+      // Audit log for partner redirect clicks (L5)
+      await db.insert(auditLogs).values({
+        userId: null,
+        action: "partner_redirect",
+        resourceType: "partner",
+        resourceId: String(partner.id),
+        details: { partnerName: partner.name, category: partner.category, referrer },
+        ipAddress: req.ip ?? null,
+        userAgent: req.headers["user-agent"] ?? null,
+      }).catch((e) => {
+        structuredLog({ level: "warn", source: "partners", message: "Failed to write partner redirect audit log", error: String(e) });
       });
 
       res.redirect(302, partner.affiliateUrl);

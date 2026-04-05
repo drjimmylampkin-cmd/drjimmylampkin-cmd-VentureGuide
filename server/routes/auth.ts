@@ -305,7 +305,7 @@ export function registerAuthRoutes(app: Express): void {
       }
 
       await db.update(usersTable)
-        .set({ emailVerified: "true", emailVerificationToken: null, emailVerificationExpiry: null })
+        .set({ emailVerified: true, emailVerificationToken: null, emailVerificationExpiry: null })
         .where(eq(usersTable.id, user.id));
 
       structuredLog({ level: "info", source: "auth", message: "Email verified", userId: user.id });

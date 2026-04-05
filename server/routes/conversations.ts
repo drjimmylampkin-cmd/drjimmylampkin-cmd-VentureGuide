@@ -2,10 +2,12 @@ import type { Express, Request, Response } from "express";
 import { z } from "zod";
 import { db } from "../db";
 import { conversations } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { conversationService, openai } from "../services/conversation.service";
 import { getSessionUserId } from "./auth";
 import { structuredLog } from "../index";
+import { conversationMessageLimiter } from "../routes";
+import { PAGINATION_CONFIG } from "../config/constants";
 
 // Re-export openai for tools.ts compatibility
 export { openai };
@@ -31,8 +33,17 @@ export function registerConversationRoutes(app: Express): void {
       return res.status(401).json({ error: "Authentication required" });
     }
     try {
-      const all = await conversationService.listAll(userId);
-      res.json(all);
+      const limit = Math.max(PAGINATION_CONFIG.MIN_LIMIT, Math.min(parseInt(req.query.limit as string) || PAGINATION_CONFIG.DEFAULT_LIMIT, PAGINATION_CONFIG.MAX_LIMIT));
+      const offset = Math.max(PAGINATION_CONFIG.MIN_OFFSET, parseInt(req.query.offset as string) || 0);
+
+      const all = await conversationService.listAll(userId, limit, offset);
+
+      const [countResult] = await db
+        .select({ count: sql<number>`count(*)` })
+        .from(conversations)
+        .where(eq(conversations.userId, userId));
+
+      res.json({ data: all, total: Number(countResult.count) });
     } catch (error) {
       structuredLog({ level: "error", source: "conversations", message: "Error fetching conversations", error: String(error) });
       res.status(500).json({ error: "Failed to fetch conversations" });
@@ -74,15 +85,17 @@ export function registerConversationRoutes(app: Express): void {
       if (!conv || conv.userId !== userId) {
         return res.status(404).json({ error: "Conversation not found" });
       }
-      const msgs = await conversationService.getMessages(conversationId);
-      res.json(msgs);
+      const limit = Math.max(PAGINATION_CONFIG.MIN_LIMIT, Math.min(parseInt(req.query.limit as string) || 100, PAGINATION_CONFIG.MAX_LIMIT));
+      const offset = Math.max(PAGINATION_CONFIG.MIN_OFFSET, parseInt(req.query.offset as string) || 0);
+      const msgs = await conversationService.getMessages(conversationId, limit, offset);
+      res.json({ data: msgs });
     } catch (error) {
       structuredLog({ level: "error", source: "conversations", message: "Error fetching messages", error: String(error) });
       res.status(500).json({ error: "Failed to fetch messages" });
     }
   });
 
-  app.post("/api/conversations/:id/messages", async (req: Request, res: Response) => {
+  app.post("/api/conversations/:id/messages", conversationMessageLimiter, async (req: Request, res: Response) => {
     const userId = getSessionUserId(req);
     if (!userId) {
       return res.status(401).json({ error: "Authentication required" });

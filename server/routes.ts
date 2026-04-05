@@ -31,7 +31,16 @@ const apiLimiter = rateLimit({
 // CSRF double-submit cookie protection (H1).
 // The Stripe webhook uses raw-body verification so it must stay outside the CSRF guard.
 const { generateCsrfToken, doubleCsrfProtection } = doubleCsrf({
-  getSecret: () => process.env.SESSION_SECRET ?? "csrf-fallback-dev-only",
+  getSecret: () => {
+    const secret = process.env.SESSION_SECRET;
+    if (!secret) {
+      if (process.env.NODE_ENV === "production") {
+        throw new Error("SESSION_SECRET environment variable is required in production");
+      }
+      return "csrf-fallback-dev-only";
+    }
+    return secret;
+  },
   getSessionIdentifier: (req) => req.session?.id ?? "",
   cookieName: "__Host-psifi.x-csrf-token",
   cookieOptions: {
@@ -90,6 +99,31 @@ export const emailLeadLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: "Too many email capture requests, please try again later." },
+});
+
+// AI endpoint rate limiters — prevent runaway OpenAI costs (H5, M5)
+export const conversationMessageLimiter = rateLimit({
+  windowMs: RATE_LIMIT_CONFIG.CONVERSATION_MESSAGE.windowMs,
+  max: RATE_LIMIT_CONFIG.CONVERSATION_MESSAGE.max,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many messages, please slow down and try again later." },
+});
+
+export const documentGenerateLimiter = rateLimit({
+  windowMs: RATE_LIMIT_CONFIG.DOCUMENT_GENERATE.windowMs,
+  max: RATE_LIMIT_CONFIG.DOCUMENT_GENERATE.max,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many document generation requests, please try again later." },
+});
+
+export const nameGeneratorLimiter = rateLimit({
+  windowMs: RATE_LIMIT_CONFIG.NAME_GENERATOR.windowMs,
+  max: RATE_LIMIT_CONFIG.NAME_GENERATOR.max,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many name generation requests, please try again later." },
 });
 
 export async function registerRoutes(

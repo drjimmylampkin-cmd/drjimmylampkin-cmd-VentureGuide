@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, serial, integer, timestamp, jsonb, numeric, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, serial, integer, timestamp, jsonb, numeric, uniqueIndex, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -11,7 +11,7 @@ export const users = pgTable("users", {
   role: text("role").notNull().default("user"),
   stripeCustomerId: text("stripe_customer_id").unique(),
   subscriptionStatus: text("subscription_status").notNull().default("inactive"),
-  emailVerified: text("email_verified").notNull().default("false"),
+  emailVerified: boolean("email_verified").notNull().default(false),
   emailVerificationToken: text("email_verification_token"),
   emailVerificationExpiry: timestamp("email_verification_expiry"),
   passwordResetToken: text("password_reset_token"),
@@ -58,7 +58,7 @@ export const fundingOptions = pgTable("funding_options", {
   ctaText: text("cta_text").notNull(),
   url: text("url").notNull(),
   sourceAuthority: text("source_authority"),
-  active: text("active").notNull().default("true"),
+  active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
@@ -80,7 +80,7 @@ export const resources = pgTable("resources", {
   description: text("description").notNull(),
   url: text("url").notNull(),
   sourceAuthority: text("source_authority"),
-  active: text("active").notNull().default("true"),
+  active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
@@ -109,7 +109,7 @@ export const stateCompliance = pgTable("state_compliance", {
   registeredAgentCostMax: integer("registered_agent_cost_max"),
   filingSpeedDays: text("filing_speed_days"),
   notes: text("notes"),
-  active: text("active").notNull().default("true"),
+  active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
@@ -129,10 +129,10 @@ export const documentTemplates = pgTable("document_templates", {
   name: text("name").notNull(),
   description: text("description").notNull(),
   category: text("category").notNull(),
-  proOnly: text("pro_only").notNull().default("false"),
+  proOnly: boolean("pro_only").notNull().default(false),
   inputFields: jsonb("input_fields").notNull().$type<DocumentInputField[]>(),
   promptTemplate: text("prompt_template").notNull(),
-  active: text("active").notNull().default("true"),
+  active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
@@ -164,11 +164,11 @@ export const partners = pgTable("partners", {
   affiliateUrl: text("affiliate_url").notNull(),
   regularUrl: text("regular_url").notNull(),
   commissionType: text("commission_type"),
-  recommended: text("recommended").notNull().default("false"),
+  recommended: boolean("recommended").notNull().default(false),
   recommendedReason: text("recommended_reason"),
   wizardSteps: jsonb("wizard_steps").$type<number[]>(),
   features: jsonb("features").$type<string[]>(),
-  active: text("active").notNull().default("true"),
+  active: boolean("active").notNull().default(true),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
@@ -218,7 +218,7 @@ export const wizardProgress = pgTable("wizard_progress", {
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   currentStep: integer("current_step").notNull().default(1),
   data: jsonb("data").notNull().$type<Record<string, unknown>>().default({}),
-  completed: text("completed").notNull().default("false"),
+  completed: boolean("completed").notNull().default(false),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 }, (table) => [
@@ -265,6 +265,16 @@ export const auditLogs = pgTable("audit_logs", {
 });
 
 export type AuditLog = typeof auditLogs.$inferSelect;
+
+// Stripe webhook event deduplication — prevents double-processing on retries (L2)
+export const webhookEvents = pgTable("webhook_events", {
+  id: serial("id").primaryKey(),
+  eventId: text("event_id").notNull().unique(),
+  eventType: text("event_type").notNull(),
+  processedAt: timestamp("processed_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export type WebhookEvent = typeof webhookEvents.$inferSelect;
 
 export const insertConversationSchema = createInsertSchema(conversations).omit({
   id: true,

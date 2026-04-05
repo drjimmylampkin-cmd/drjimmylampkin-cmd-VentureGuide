@@ -3,6 +3,7 @@ import { db } from "./db";
 import { resources } from "@shared/schema";
 import { sql, eq } from "drizzle-orm";
 import { z } from "zod";
+import { structuredLog } from "./index";
 
 let _openai: OpenAI | null = null;
 function getOpenAI(): OpenAI {
@@ -155,7 +156,7 @@ export async function runResourceAgent(): Promise<{ added: number; errors: strin
   }
 
   await db.transaction(async (tx) => {
-    await tx.update(resources).set({ active: "false" });
+    await tx.update(resources).set({ active: false });
 
     for (const resource of validResources) {
       const existing = await tx.select({ id: resources.id })
@@ -171,7 +172,7 @@ export async function runResourceAgent(): Promise<{ added: number; errors: strin
             description: resource.description,
             url: resource.url,
             sourceAuthority: resource.sourceAuthority,
-            active: "true",
+            active: true,
             updatedAt: sql`CURRENT_TIMESTAMP`,
           })
           .where(eq(resources.title, resource.title));
@@ -183,7 +184,7 @@ export async function runResourceAgent(): Promise<{ added: number; errors: strin
           description: resource.description,
           url: resource.url,
           sourceAuthority: resource.sourceAuthority,
-          active: "true",
+          active: true,
         });
       }
     }
@@ -206,7 +207,7 @@ export async function seedResources(): Promise<void> {
       url: "https://www.irs.gov/pub/irs-pdf/fss4.pdf",
       description: "Apply for an Employer Identification Number online",
       sourceAuthority: "IRS",
-      active: "true",
+      active: true,
     },
     {
       title: "IRS Form W-9",
@@ -215,7 +216,7 @@ export async function seedResources(): Promise<void> {
       url: "https://www.irs.gov/pub/irs-pdf/fw9.pdf",
       description: "Request for Taxpayer Identification Number",
       sourceAuthority: "IRS",
-      active: "true",
+      active: true,
     },
     {
       title: "SBA Business Plan Template",
@@ -224,7 +225,7 @@ export async function seedResources(): Promise<void> {
       url: "https://www.sba.gov/business-guide/plan-your-business/write-your-business-plan",
       description: "Free business plan guide from the Small Business Administration",
       sourceAuthority: "SBA",
-      active: "true",
+      active: true,
     },
     {
       title: "SCORE Operating Agreement Template",
@@ -233,7 +234,7 @@ export async function seedResources(): Promise<void> {
       url: "https://www.score.org/resource/operating-agreement-template",
       description: "Free LLC operating agreement template from SCORE",
       sourceAuthority: "SCORE",
-      active: "true",
+      active: true,
     },
     {
       title: "IRS Small Business Tax Guide",
@@ -242,7 +243,7 @@ export async function seedResources(): Promise<void> {
       url: "https://www.irs.gov/pub/irs-pdf/p583.pdf",
       description: "Publication 583: Starting a Business and Keeping Records",
       sourceAuthority: "IRS",
-      active: "true",
+      active: true,
     },
     {
       title: "State Business Registration Links",
@@ -251,7 +252,7 @@ export async function seedResources(): Promise<void> {
       url: "https://www.sba.gov/business-guide/launch-your-business/register-your-business",
       description: "Find your state's Secretary of State business registration",
       sourceAuthority: "SBA",
-      active: "true",
+      active: true,
     },
     {
       title: "NAICS Code Lookup Tool",
@@ -260,7 +261,7 @@ export async function seedResources(): Promise<void> {
       url: "https://www.naics.com/search/",
       description: "Search and find the right industry code for your business",
       sourceAuthority: "NAICS Association",
-      active: "true",
+      active: true,
     },
     {
       title: "USPTO Trademark Search",
@@ -269,7 +270,7 @@ export async function seedResources(): Promise<void> {
       url: "https://www.uspto.gov/trademarks/search",
       description: "Search registered trademarks before naming your business",
       sourceAuthority: "USPTO",
-      active: "true",
+      active: true,
     },
     {
       title: "IRS Tax Calendar",
@@ -278,7 +279,7 @@ export async function seedResources(): Promise<void> {
       url: "https://www.irs.gov/businesses/small-businesses-self-employed/tax-calendars",
       description: "Never miss a tax deadline with the IRS tax calendar",
       sourceAuthority: "IRS",
-      active: "true",
+      active: true,
     },
   ];
 
@@ -286,5 +287,5 @@ export async function seedResources(): Promise<void> {
     await db.insert(resources).values(resource);
   }
 
-  console.log(`Seeded ${seedData.length} resources`);
+  structuredLog({ level: "info", source: "resources-agent", message: `Seeded ${seedData.length} resources` });
 }

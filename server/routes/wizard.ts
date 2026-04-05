@@ -12,7 +12,7 @@ const wizardDataSchema = z.record(z.unknown()).optional();
 const wizardProgressSchema = z.object({
   currentStep: z.number().int().min(1).max(10),
   data: wizardDataSchema,
-  completed: z.union([z.boolean(), z.enum(["true", "false"])]).optional(),
+  completed: z.boolean().optional(),
 });
 
 export function registerWizardRoutes(app: Express): void {
@@ -59,7 +59,7 @@ export function registerWizardRoutes(app: Express): void {
           .set({
             currentStep,
             data: wizardData ?? existing.data,
-            completed: completed != null ? String(completed) : existing.completed,
+            completed: completed ?? existing.completed,
             updatedAt: sql`CURRENT_TIMESTAMP`,
           })
           .where(eq(wizardProgress.userId, userId))
@@ -71,7 +71,7 @@ export function registerWizardRoutes(app: Express): void {
             userId,
             currentStep,
             data: wizardData ?? {},
-            completed: completed != null ? String(completed) : "false",
+            completed: completed ?? false,
           })
           .returning();
         res.json({ data: created });

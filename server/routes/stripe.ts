@@ -6,6 +6,9 @@ import { getUserById } from "../auth";
 import { getUncachableStripeClient, getStripePublishableKey } from "../stripeClient";
 import { WebhookHandlers } from "../webhookHandlers";
 import { structuredLog } from "../index";
+import { db } from "../db";
+import { webhookEvents } from "@shared/schema";
+import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
 
 export function registerStripeRoutes(app: Express): void {
@@ -135,6 +138,18 @@ export function registerStripeRoutes(app: Express): void {
       }
 
       try {
+        // Idempotency check: skip events already processed (L2)
+        const [existing] = await db
+          .select({ id: webhookEvents.id })
+          .from(webhookEvents)
+          .where(eq(webhookEvents.eventId, event.id))
+          .limit(1);
+
+        if (existing) {
+          structuredLog({ level: "info", source: "stripe-webhook", message: `Skipping already-processed event: ${event.id}` });
+          return res.json({ received: true });
+        }
+
         switch (event.type) {
           case "checkout.session.completed": {
             const session = event.data.object as Stripe.Checkout.Session;
@@ -216,6 +231,12 @@ export function registerStripeRoutes(app: Express): void {
           default:
             break;
         }
+
+        // Mark event as processed for future idempotency checks
+        await db.insert(webhookEvents).values({
+          eventId: event.id,
+          eventType: event.type,
+        }).onConflictDoNothing();
       } catch (appErr) {
         const appMessage = appErr instanceof Error ? appErr.message : "Unknown error";
         structuredLog({ level: "error", source: "stripe-webhook", message: "Stripe webhook app processing failed", error: appMessage });

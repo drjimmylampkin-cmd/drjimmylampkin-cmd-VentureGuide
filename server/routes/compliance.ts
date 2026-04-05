@@ -21,14 +21,14 @@ export function registerComplianceRoutes(app: Express): void {
       const offset = Math.max(PAGINATION_CONFIG.MIN_OFFSET, parseInt(req.query.offset as string) || 0);
 
       const states = await db.select().from(stateCompliance)
-        .where(eq(stateCompliance.active, "true"))
+        .where(eq(stateCompliance.active, true))
         .orderBy(stateCompliance.stateName)
         .limit(limit)
         .offset(offset);
 
       const [countResult] = await db.select({ count: sql<number>`count(*)` })
         .from(stateCompliance)
-        .where(eq(stateCompliance.active, "true"));
+        .where(eq(stateCompliance.active, true));
 
       res.json({ data: states, total: Number(countResult.count) });
     } catch (error) {
@@ -41,7 +41,7 @@ export function registerComplianceRoutes(app: Express): void {
     try {
       const abbr = req.params.abbr.toUpperCase();
       const [state] = await db.select().from(stateCompliance)
-        .where(and(eq(stateCompliance.stateAbbr, abbr), eq(stateCompliance.active, "true")))
+        .where(and(eq(stateCompliance.stateAbbr, abbr), eq(stateCompliance.active, true)))
         .limit(1);
       
       if (!state) {

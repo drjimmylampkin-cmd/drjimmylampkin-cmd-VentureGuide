@@ -7,6 +7,7 @@ import OpenAI from "openai";
 import { db } from "../db";
 import { conversations, messages } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
+import { AI_CONFIG } from "../config/constants";
 
 let _openai: OpenAI | null = null;
 export function getOpenAI(): OpenAI {
@@ -65,11 +66,18 @@ export interface SendMessageInput {
 }
 
 export const conversationService = {
-  async listAll(userId?: string) {
+  async listAll(userId?: string, limit = 50, offset = 0) {
     if (userId) {
-      return db.select().from(conversations).where(eq(conversations.userId, userId)).orderBy(desc(conversations.createdAt));
+      return db.select().from(conversations)
+        .where(eq(conversations.userId, userId))
+        .orderBy(desc(conversations.createdAt))
+        .limit(limit)
+        .offset(offset);
     }
-    return db.select().from(conversations).orderBy(desc(conversations.createdAt));
+    return db.select().from(conversations)
+      .orderBy(desc(conversations.createdAt))
+      .limit(limit)
+      .offset(offset);
   },
 
   async create(input: CreateConversationInput, userId?: string) {
@@ -80,12 +88,14 @@ export const conversationService = {
     return conversation;
   },
 
-  async getMessages(conversationId: number) {
+  async getMessages(conversationId: number, limit = 100, offset = 0) {
     return db
       .select()
       .from(messages)
       .where(eq(messages.conversationId, conversationId))
-      .orderBy(messages.createdAt);
+      .orderBy(messages.createdAt)
+      .limit(limit)
+      .offset(offset);
   },
 
   async saveUserMessage(conversationId: number, content: string, context?: Record<string, unknown>) {
@@ -110,11 +120,16 @@ export const conversationService = {
   },
 
   async buildChatHistory(conversationId: number): Promise<OpenAI.ChatCompletionMessageParam[]> {
+    // Load only the most recent CHAT_HISTORY_LIMIT messages to cap context window size (M4)
     const history = await db
       .select()
       .from(messages)
       .where(eq(messages.conversationId, conversationId))
-      .orderBy(messages.createdAt);
+      .orderBy(desc(messages.createdAt))
+      .limit(AI_CONFIG.CHAT_HISTORY_LIMIT);
+
+    // Reverse so oldest messages come first (chronological order for the model)
+    history.reverse();
 
     return [
       { role: "system", content: SYSTEM_PROMPT },

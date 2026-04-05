@@ -3,6 +3,7 @@ import { db } from "./db";
 import { fundingOptions } from "@shared/schema";
 import { sql, eq } from "drizzle-orm";
 import { z } from "zod";
+import { structuredLog } from "./index";
 
 let _openai: OpenAI | null = null;
 function getOpenAI(): OpenAI {
@@ -138,7 +139,7 @@ export async function runFundingAgent(): Promise<{ added: number; errors: string
   }
 
   await db.transaction(async (tx) => {
-    await tx.update(fundingOptions).set({ active: "false" });
+    await tx.update(fundingOptions).set({ active: false });
 
     for (const option of validOptions) {
       const existing = await tx.select({ id: fundingOptions.id })
@@ -156,7 +157,7 @@ export async function runFundingAgent(): Promise<{ added: number; errors: string
             ctaText: option.ctaText,
             url: option.url,
             sourceAuthority: option.sourceAuthority,
-            active: "true",
+            active: true,
             updatedAt: sql`CURRENT_TIMESTAMP`,
           })
           .where(eq(fundingOptions.name, option.name));
@@ -170,7 +171,7 @@ export async function runFundingAgent(): Promise<{ added: number; errors: string
           ctaText: option.ctaText,
           url: option.url,
           sourceAuthority: option.sourceAuthority,
-          active: "true",
+          active: true,
         });
       }
     }
@@ -191,7 +192,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.oneunited.com/",
       sourceAuthority: "OneUnited Bank",
-      active: "true",
+      active: true,
     },
     {
       name: "Carver Federal Savings Bank",
@@ -202,7 +203,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.carverbank.com/",
       sourceAuthority: "Carver Federal Savings Bank",
-      active: "true",
+      active: true,
     },
     {
       name: "Industrial Bank",
@@ -213,7 +214,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.industrial-bank.com/",
       sourceAuthority: "Industrial Bank",
-      active: "true",
+      active: true,
     },
     {
       name: "Liberty Bank & Trust",
@@ -224,7 +225,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.libertybank.net/",
       sourceAuthority: "Liberty Bank & Trust",
-      active: "true",
+      active: true,
     },
     {
       name: "Optus Bank",
@@ -235,7 +236,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.optusbank.com/",
       sourceAuthority: "Optus Bank",
-      active: "true",
+      active: true,
     },
     {
       name: "Harbor Bank of Maryland",
@@ -246,7 +247,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.theharborbank.com/",
       sourceAuthority: "Harbor Bank of Maryland",
-      active: "true",
+      active: true,
     },
     {
       name: "M&F Bank (Mechanics & Farmers)",
@@ -257,7 +258,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.mfrbank.com/",
       sourceAuthority: "M&F Bank",
-      active: "true",
+      active: true,
     },
     {
       name: "City First Bank",
@@ -268,7 +269,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.cityfirstbank.com/",
       sourceAuthority: "City First Bank",
-      active: "true",
+      active: true,
     },
     {
       name: "National Bankers Association",
@@ -279,7 +280,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Find a Bank",
       url: "https://www.nationalbankers.org/",
       sourceAuthority: "National Bankers Association",
-      active: "true",
+      active: true,
     },
     {
       name: "Cathay Bank",
@@ -290,7 +291,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.cathaybank.com/",
       sourceAuthority: "Cathay Bank",
-      active: "true",
+      active: true,
     },
     {
       name: "East West Bank",
@@ -301,7 +302,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.eastwestbank.com/",
       sourceAuthority: "East West Bank",
-      active: "true",
+      active: true,
     },
     {
       name: "Hanmi Bank",
@@ -312,7 +313,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.hanmi.com/",
       sourceAuthority: "Hanmi Bank",
-      active: "true",
+      active: true,
     },
     {
       name: "Amalgabank (formerly Pacific Enterprise)",
@@ -323,7 +324,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.amalgabank.com/",
       sourceAuthority: "Amalgabank",
-      active: "true",
+      active: true,
     },
     {
       name: "International Bank of Commerce",
@@ -334,7 +335,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.ibc.com/",
       sourceAuthority: "International Bank of Commerce",
-      active: "true",
+      active: true,
     },
     {
       name: "Native American Bank",
@@ -345,7 +346,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.nabna.com/",
       sourceAuthority: "Native American Bank",
-      active: "true",
+      active: true,
     },
     {
       name: "First Independence Bank",
@@ -356,7 +357,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://firstindependence.com/",
       sourceAuthority: "First Independence Bank",
-      active: "true",
+      active: true,
     },
     {
       name: "Byline Bank (formerly North Shore Community)",
@@ -367,7 +368,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Apply Now",
       url: "https://www.bylinebank.com/",
       sourceAuthority: "Byline Bank",
-      active: "true",
+      active: true,
     },
     {
       name: "Ponce Financial Group",
@@ -378,7 +379,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.poncebank.com/",
       sourceAuthority: "Ponce Bank",
-      active: "true",
+      active: true,
     },
     {
       name: "Broadway Federal Bank",
@@ -389,7 +390,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.broadwayfederalbank.com/",
       sourceAuthority: "Broadway Federal Bank",
-      active: "true",
+      active: true,
     },
     {
       name: "Hope Credit Union",
@@ -400,7 +401,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Join Now",
       url: "https://hopecu.org/",
       sourceAuthority: "Hope Credit Union",
-      active: "true",
+      active: true,
     },
 
     // --- International Banks (20) ---
@@ -413,7 +414,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.hsbc.com/business",
       sourceAuthority: "HSBC",
-      active: "true",
+      active: true,
     },
     {
       name: "Citibank International Business",
@@ -424,7 +425,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://www.citigroup.com/global/businesses/banking",
       sourceAuthority: "Citibank",
-      active: "true",
+      active: true,
     },
     {
       name: "Barclays Business Banking",
@@ -435,7 +436,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.barclays.co.uk/business-banking/",
       sourceAuthority: "Barclays",
-      active: "true",
+      active: true,
     },
     {
       name: "Deutsche Bank Business",
@@ -446,7 +447,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://www.db.com/what-we-do/focus-topics/small-and-medium-enterprises",
       sourceAuthority: "Deutsche Bank",
-      active: "true",
+      active: true,
     },
     {
       name: "Standard Chartered Business",
@@ -457,7 +458,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://www.sc.com/en/banking/business-banking/",
       sourceAuthority: "Standard Chartered",
-      active: "true",
+      active: true,
     },
     {
       name: "BNP Paribas Business",
@@ -468,7 +469,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://group.bnpparibas/en/",
       sourceAuthority: "BNP Paribas",
-      active: "true",
+      active: true,
     },
     {
       name: "Santander Business Banking",
@@ -479,7 +480,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.santander.com/en/businesses",
       sourceAuthority: "Santander",
-      active: "true",
+      active: true,
     },
     {
       name: "Wise Business (formerly TransferWise)",
@@ -490,7 +491,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://wise.com/business/",
       sourceAuthority: "Wise",
-      active: "true",
+      active: true,
     },
     {
       name: "Payoneer Business",
@@ -501,7 +502,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Sign Up",
       url: "https://www.payoneer.com/",
       sourceAuthority: "Payoneer",
-      active: "true",
+      active: true,
     },
     {
       name: "Revolut Business",
@@ -512,7 +513,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.revolut.com/business/",
       sourceAuthority: "Revolut",
-      active: "true",
+      active: true,
     },
     {
       name: "N26 Business (Europe)",
@@ -523,7 +524,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://n26.com/en-eu/business",
       sourceAuthority: "N26",
-      active: "true",
+      active: true,
     },
     {
       name: "UBS Business Banking",
@@ -534,7 +535,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://www.ubs.com/global/en/our-firm/what-we-do.html",
       sourceAuthority: "UBS",
-      active: "true",
+      active: true,
     },
     {
       name: "ICBC (Industrial & Commercial Bank of China)",
@@ -545,7 +546,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://www.icbc.com.cn/en/",
       sourceAuthority: "ICBC",
-      active: "true",
+      active: true,
     },
     {
       name: "MUFG (Mitsubishi UFJ Financial Group)",
@@ -556,7 +557,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://www.mufgamericas.com/",
       sourceAuthority: "MUFG",
-      active: "true",
+      active: true,
     },
     {
       name: "DBS Bank Business",
@@ -567,7 +568,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://www.dbs.com/sme/default.page",
       sourceAuthority: "DBS Bank",
-      active: "true",
+      active: true,
     },
     {
       name: "Nedbank Business (South Africa)",
@@ -578,7 +579,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://www.nedbank.co.za/content/nedbank/desktop/gt/en/business.html",
       sourceAuthority: "Nedbank",
-      active: "true",
+      active: true,
     },
     {
       name: "Banco do Brasil Business",
@@ -589,7 +590,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://www.bb.com.br/en",
       sourceAuthority: "Banco do Brasil",
-      active: "true",
+      active: true,
     },
     {
       name: "Emirates NBD Business",
@@ -600,7 +601,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://www.emiratesnbd.com/en/business-banking",
       sourceAuthority: "Emirates NBD",
-      active: "true",
+      active: true,
     },
     {
       name: "Airwallex",
@@ -611,7 +612,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.airwallex.com/",
       sourceAuthority: "Airwallex",
-      active: "true",
+      active: true,
     },
     {
       name: "WorldFirst Business",
@@ -622,7 +623,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Sign Up",
       url: "https://www.worldfirst.com/",
       sourceAuthority: "WorldFirst",
-      active: "true",
+      active: true,
     },
 
     // --- International Alternative Funding (20) ---
@@ -635,7 +636,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Start a Project",
       url: "https://www.kickstarter.com/",
       sourceAuthority: "Kickstarter",
-      active: "true",
+      active: true,
     },
     {
       name: "Indiegogo",
@@ -646,7 +647,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Start Campaign",
       url: "https://www.indiegogo.com/",
       sourceAuthority: "Indiegogo",
-      active: "true",
+      active: true,
     },
     {
       name: "Seedrs",
@@ -657,7 +658,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Raise Capital",
       url: "https://www.seedrs.com/",
       sourceAuthority: "Seedrs",
-      active: "true",
+      active: true,
     },
     {
       name: "Crowdcube",
@@ -668,7 +669,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Raise Funding",
       url: "https://www.crowdcube.com/",
       sourceAuthority: "Crowdcube",
-      active: "true",
+      active: true,
     },
     {
       name: "OurCrowd (Israel)",
@@ -679,7 +680,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Apply for Funding",
       url: "https://www.ourcrowd.com/",
       sourceAuthority: "OurCrowd",
-      active: "true",
+      active: true,
     },
     {
       name: "WeFunder",
@@ -690,7 +691,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Start Raising",
       url: "https://wefunder.com/",
       sourceAuthority: "WeFunder",
-      active: "true",
+      active: true,
     },
     {
       name: "Republic",
@@ -701,7 +702,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Raise Capital",
       url: "https://republic.com/",
       sourceAuthority: "Republic",
-      active: "true",
+      active: true,
     },
     {
       name: "StartEngine",
@@ -712,7 +713,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Start Raising",
       url: "https://www.startengine.com/",
       sourceAuthority: "StartEngine",
-      active: "true",
+      active: true,
     },
     {
       name: "Clearco (formerly Clearbanc)",
@@ -723,7 +724,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Get Funded",
       url: "https://clear.co/",
       sourceAuthority: "Clearco",
-      active: "true",
+      active: true,
     },
     {
       name: "Pipe",
@@ -734,7 +735,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Get Started",
       url: "https://pipe.com/",
       sourceAuthority: "Pipe",
-      active: "true",
+      active: true,
     },
     {
       name: "Capchase",
@@ -745,7 +746,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Apply Now",
       url: "https://www.capchase.com/",
       sourceAuthority: "Capchase",
-      active: "true",
+      active: true,
     },
     {
       name: "Lighter Capital",
@@ -756,7 +757,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Apply Now",
       url: "https://www.lightercapital.com/",
       sourceAuthority: "Lighter Capital",
-      active: "true",
+      active: true,
     },
     {
       name: "Funding Circle (UK/Global)",
@@ -767,7 +768,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Check Your Rate",
       url: "https://www.fundingcircle.com/",
       sourceAuthority: "Funding Circle",
-      active: "true",
+      active: true,
     },
     {
       name: "iwoca (UK/Europe)",
@@ -778,7 +779,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Apply Now",
       url: "https://www.iwoca.co.uk/",
       sourceAuthority: "iwoca",
-      active: "true",
+      active: true,
     },
     {
       name: "Lendio Global Marketplace",
@@ -789,7 +790,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Find a Loan",
       url: "https://www.lendio.com/",
       sourceAuthority: "Lendio",
-      active: "true",
+      active: true,
     },
     {
       name: "Beehive (UAE/Middle East)",
@@ -800,7 +801,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Apply for Funding",
       url: "https://www.beehive.ae/",
       sourceAuthority: "Beehive",
-      active: "true",
+      active: true,
     },
     {
       name: "Kreditech / Monedo (Germany)",
@@ -811,7 +812,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://www.monedo.com/",
       sourceAuthority: "Monedo",
-      active: "true",
+      active: true,
     },
     {
       name: "Ant Group / MYbank (China/Asia)",
@@ -822,7 +823,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://www.antgroup.com/en",
       sourceAuthority: "Ant Group",
-      active: "true",
+      active: true,
     },
     {
       name: "M-Pesa Business (Africa)",
@@ -833,7 +834,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://www.safaricom.co.ke/m-pesa",
       sourceAuthority: "Safaricom M-Pesa",
-      active: "true",
+      active: true,
     },
     {
       name: "Grab Financial (Southeast Asia)",
@@ -844,7 +845,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://www.grab.com/sg/business/",
       sourceAuthority: "Grab Financial",
-      active: "true",
+      active: true,
     },
 
     // --- Alternative Funding Backfill (5) ---
@@ -857,7 +858,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Apply Now",
       url: "https://www.kiva.org/borrow",
       sourceAuthority: "Kiva",
-      active: "true",
+      active: true,
     },
     {
       name: "Credibly",
@@ -868,7 +869,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Get Started",
       url: "https://www.credibly.com/",
       sourceAuthority: "Credibly",
-      active: "true",
+      active: true,
     },
     {
       name: "Fundbox",
@@ -879,7 +880,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Check Your Rate",
       url: "https://fundbox.com/",
       sourceAuthority: "Fundbox",
-      active: "true",
+      active: true,
     },
     {
       name: "Bluevine",
@@ -890,7 +891,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Check Eligibility",
       url: "https://www.bluevine.com/",
       sourceAuthority: "Bluevine",
-      active: "true",
+      active: true,
     },
     {
       name: "Biz2Credit",
@@ -901,7 +902,7 @@ async function upsertMissingFundingOptions(): Promise<void> {
       ctaText: "Apply Now",
       url: "https://www.biz2credit.com/",
       sourceAuthority: "Biz2Credit",
-      active: "true",
+      active: true,
     },
   ];
 
@@ -912,10 +913,10 @@ async function upsertMissingFundingOptions(): Promise<void> {
       .limit(1);
     if (!existing) {
       await db.insert(fundingOptions).values(option).onConflictDoNothing();
-      console.log(`Upserted missing funding option: ${option.name}`);
+      structuredLog({ level: "info", source: "funding-agent", message: `Upserted missing funding option: ${option.name}` });
     } else if (existing.category !== option.category) {
       await db.update(fundingOptions).set({ category: option.category }).where(eq(fundingOptions.name, option.name));
-      console.log(`Updated category for ${option.name}: ${existing.category} → ${option.category}`);
+      structuredLog({ level: "info", source: "funding-agent", message: `Updated category for ${option.name}: ${existing.category} → ${option.category}` });
     }
   }
 }
@@ -938,7 +939,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://mercury.com/",
       sourceAuthority: "Mercury",
-      active: "true",
+      active: true,
     },
     {
       name: "Relay Business Banking",
@@ -949,7 +950,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://relayfi.com/",
       sourceAuthority: "Relay",
-      active: "true",
+      active: true,
     },
     {
       name: "Bluevine Business Checking",
@@ -960,7 +961,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.bluevine.com/",
       sourceAuthority: "Bluevine",
-      active: "true",
+      active: true,
     },
     {
       name: "Lili Business Banking",
@@ -971,7 +972,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://prod.lili.co/welcome",
       sourceAuthority: "Lili",
-      active: "true",
+      active: true,
     },
     {
       name: "Novo Business Checking",
@@ -982,7 +983,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.novo.co/",
       sourceAuthority: "Novo",
-      active: "true",
+      active: true,
     },
     {
       name: "Axos Basic Business Checking",
@@ -993,7 +994,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.axosbank.com/business/business-checking",
       sourceAuthority: "Axos Bank",
-      active: "true",
+      active: true,
     },
     {
       name: "Grasshopper Business Checking",
@@ -1004,7 +1005,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Open Account",
       url: "https://www.grasshopper.bank/business-checking/",
       sourceAuthority: "Grasshopper",
-      active: "true",
+      active: true,
     },
     // --- Credit ---
     {
@@ -1016,7 +1017,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Apply Now",
       url: "https://ramp.com/",
       sourceAuthority: "Ramp",
-      active: "true",
+      active: true,
     },
     {
       name: "Brex Business Credit",
@@ -1027,7 +1028,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Apply Now",
       url: "https://www.brex.com/",
       sourceAuthority: "Brex",
-      active: "true",
+      active: true,
     },
     {
       name: "Capital One Spark Cash Plus",
@@ -1038,7 +1039,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Apply Now",
       url: "https://www.capitalone.com/small-business/credit-cards/spark-cash-plus/",
       sourceAuthority: "Capital One",
-      active: "true",
+      active: true,
     },
     {
       name: "Chase Ink Business Unlimited",
@@ -1049,7 +1050,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Apply Now",
       url: "https://creditcards.chase.com/business-credit-cards/ink/unlimited",
       sourceAuthority: "Chase",
-      active: "true",
+      active: true,
     },
     {
       name: "American Express Blue Business Cash",
@@ -1060,7 +1061,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Apply Now",
       url: "https://www.americanexpress.com/us/credit-cards/business/business-credit-cards/american-express-blue-business-cash-credit-card-amex/",
       sourceAuthority: "American Express",
-      active: "true",
+      active: true,
     },
     {
       name: "Divvy by Bill.com",
@@ -1071,7 +1072,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Apply Now",
       url: "https://www.bill.com/product/spend-and-expense",
       sourceAuthority: "Bill.com",
-      active: "true",
+      active: true,
     },
     // --- Loans ---
     {
@@ -1083,7 +1084,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://www.sba.gov/funding-programs/loans/microloans",
       sourceAuthority: "SBA",
-      active: "true",
+      active: true,
     },
     {
       name: "Kiva 0% Interest Loans",
@@ -1094,7 +1095,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Apply Now",
       url: "https://www.kiva.org/borrow",
       sourceAuthority: "Kiva",
-      active: "true",
+      active: true,
     },
     {
       name: "SBA 7(a) Loans",
@@ -1105,7 +1106,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://www.sba.gov/funding-programs/loans/7a-loans",
       sourceAuthority: "SBA",
-      active: "true",
+      active: true,
     },
     {
       name: "Accion Opportunity Fund",
@@ -1116,7 +1117,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Apply Now",
       url: "https://www.accionopportunityfund.org/",
       sourceAuthority: "Accion",
-      active: "true",
+      active: true,
     },
     {
       name: "Fundbox Line of Credit",
@@ -1127,7 +1128,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Check Your Rate",
       url: "https://fundbox.com/line-of-credit/",
       sourceAuthority: "Fundbox",
-      active: "true",
+      active: true,
     },
     {
       name: "OnDeck Business Loans",
@@ -1138,7 +1139,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Apply Now",
       url: "https://www.ondeck.com/",
       sourceAuthority: "OnDeck",
-      active: "true",
+      active: true,
     },
     {
       name: "LendingClub Business Loans",
@@ -1149,7 +1150,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Check Your Rate",
       url: "https://www.lendingclub.com/business/",
       sourceAuthority: "LendingClub",
-      active: "true",
+      active: true,
     },
     {
       name: "Kabbage by American Express",
@@ -1160,7 +1161,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Apply Now",
       url: "https://www.kabbage.com/",
       sourceAuthority: "American Express",
-      active: "true",
+      active: true,
     },
     {
       name: "CDC Small Business Finance",
@@ -1171,7 +1172,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://cdcloans.com/",
       sourceAuthority: "CDC Small Business Finance",
-      active: "true",
+      active: true,
     },
     // --- Grants ---
     {
@@ -1183,7 +1184,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Search Grants",
       url: "https://www.grants.gov/",
       sourceAuthority: "Grants.gov",
-      active: "true",
+      active: true,
     },
     {
       name: "Hello Alice Small Business Grants",
@@ -1194,7 +1195,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Explore Grants",
       url: "https://helloalice.com/grants/",
       sourceAuthority: "Hello Alice",
-      active: "true",
+      active: true,
     },
     {
       name: "SCORE Free Mentorship",
@@ -1205,7 +1206,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Find a Mentor",
       url: "https://www.score.org/",
       sourceAuthority: "SCORE",
-      active: "true",
+      active: true,
     },
     {
       name: "SBA SBIR/STTR Grants",
@@ -1216,7 +1217,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://www.sbir.gov/",
       sourceAuthority: "SBA",
-      active: "true",
+      active: true,
     },
     {
       name: "Amber Grant for Women",
@@ -1227,7 +1228,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Apply Now",
       url: "https://ambergrantsforwomen.com/",
       sourceAuthority: "WomensNet",
-      active: "true",
+      active: true,
     },
     {
       name: "FedEx Small Business Grant",
@@ -1238,7 +1239,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://www.fedex.com/en-us/small-business/grant-contest.html",
       sourceAuthority: "FedEx",
-      active: "true",
+      active: true,
     },
     {
       name: "IFundWomen",
@@ -1249,7 +1250,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Explore Grants",
       url: "https://ifundwomen.com/grants",
       sourceAuthority: "IFundWomen",
-      active: "true",
+      active: true,
     },
     {
       name: "NASE Growth Grants",
@@ -1260,7 +1261,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Apply Now",
       url: "https://www.nase.org/become-a-member/grants",
       sourceAuthority: "NASE",
-      active: "true",
+      active: true,
     },
     // --- Fintech ---
     {
@@ -1272,7 +1273,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Get Matched",
       url: "https://www.nav.com/",
       sourceAuthority: "Nav",
-      active: "true",
+      active: true,
     },
     {
       name: "Stripe Capital",
@@ -1283,7 +1284,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://stripe.com/capital",
       sourceAuthority: "Stripe",
-      active: "true",
+      active: true,
     },
     {
       name: "Square Loans",
@@ -1294,7 +1295,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://squareup.com/us/en/banking/loans",
       sourceAuthority: "Square",
-      active: "true",
+      active: true,
     },
     {
       name: "PayPal Working Capital",
@@ -1305,7 +1306,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://www.paypal.com/us/webapps/mpp/paypal-business-loan",
       sourceAuthority: "PayPal",
-      active: "true",
+      active: true,
     },
     {
       name: "Shopify Capital",
@@ -1316,7 +1317,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://www.shopify.com/capital",
       sourceAuthority: "Shopify",
-      active: "true",
+      active: true,
     },
     // --- Alternative ---
     {
@@ -1328,7 +1329,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Start Raising",
       url: "https://wefunder.com/",
       sourceAuthority: "WeFunder",
-      active: "true",
+      active: true,
     },
     {
       name: "Republic",
@@ -1339,7 +1340,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://republic.com/",
       sourceAuthority: "Republic",
-      active: "true",
+      active: true,
     },
     {
       name: "StartEngine",
@@ -1350,7 +1351,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Start Raising",
       url: "https://www.startengine.com/",
       sourceAuthority: "StartEngine",
-      active: "true",
+      active: true,
     },
     {
       name: "Kickstarter",
@@ -1361,7 +1362,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Start a Project",
       url: "https://www.kickstarter.com/",
       sourceAuthority: "Kickstarter",
-      active: "true",
+      active: true,
     },
     {
       name: "Indiegogo",
@@ -1372,7 +1373,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Start a Campaign",
       url: "https://www.indiegogo.com/",
       sourceAuthority: "Indiegogo",
-      active: "true",
+      active: true,
     },
     {
       name: "Clearco Revenue-Based Financing",
@@ -1383,7 +1384,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Get Funded",
       url: "https://clear.co/",
       sourceAuthority: "Clearco",
-      active: "true",
+      active: true,
     },
     {
       name: "Honeycomb Credit",
@@ -1394,7 +1395,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Learn More",
       url: "https://www.honeycombcredit.com/",
       sourceAuthority: "Honeycomb Credit",
-      active: "true",
+      active: true,
     },
     {
       name: "Mainvest",
@@ -1405,7 +1406,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Start Raising",
       url: "https://mainvest.com/",
       sourceAuthority: "Mainvest",
-      active: "true",
+      active: true,
     },
     {
       name: "Kiva U.S.",
@@ -1416,7 +1417,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Apply Now",
       url: "https://www.kiva.org/borrow",
       sourceAuthority: "Kiva",
-      active: "true",
+      active: true,
     },
     {
       name: "Credibly",
@@ -1427,7 +1428,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Get Started",
       url: "https://www.credibly.com/",
       sourceAuthority: "Credibly",
-      active: "true",
+      active: true,
     },
     {
       name: "Fundbox",
@@ -1438,7 +1439,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Check Your Rate",
       url: "https://fundbox.com/",
       sourceAuthority: "Fundbox",
-      active: "true",
+      active: true,
     },
     {
       name: "Bluevine",
@@ -1449,7 +1450,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Check Eligibility",
       url: "https://www.bluevine.com/",
       sourceAuthority: "Bluevine",
-      active: "true",
+      active: true,
     },
     {
       name: "Biz2Credit",
@@ -1460,7 +1461,7 @@ export async function seedFundingOptions(): Promise<void> {
       ctaText: "Apply Now",
       url: "https://www.biz2credit.com/",
       sourceAuthority: "Biz2Credit",
-      active: "true",
+      active: true,
     },
   ];
 
@@ -1468,7 +1469,7 @@ export async function seedFundingOptions(): Promise<void> {
     await db.insert(fundingOptions).values(option);
   }
 
-  console.log(`Seeded ${seedData.length} funding options`);
+  structuredLog({ level: "info", source: "funding-agent", message: `Seeded ${seedData.length} funding options` });
 
   await upsertMissingFundingOptions();
 }

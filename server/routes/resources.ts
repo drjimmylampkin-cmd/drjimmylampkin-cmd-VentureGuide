@@ -16,7 +16,7 @@ export function registerResourceRoutes(app: Express): void {
   app.get("/api/resources", async (_req: Request, res: Response) => {
     try {
       const allResources = await db.select().from(resources)
-        .where(eq(resources.active, "true"))
+        .where(eq(resources.active, true))
         .orderBy(resources.type, resources.title);
       res.json({ data: allResources });
     } catch (error) {

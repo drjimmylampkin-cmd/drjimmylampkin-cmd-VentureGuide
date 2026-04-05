@@ -16,14 +16,20 @@ export const RATE_LIMIT_CONFIG = {
   VERIFY_EMAIL: { windowMs: 15 * 60 * 1000, max: 10 },
   AGENT_REFRESH: { windowMs: 60 * 60 * 1000, max: 10 },
   EMAIL_LEAD_CAPTURE: { windowMs: 60 * 60 * 1000, max: 20 },
+  // AI endpoint limiters — prevent runaway OpenAI costs (H5, M5)
+  CONVERSATION_MESSAGE: { windowMs: 15 * 60 * 1000, max: 20 },
+  DOCUMENT_GENERATE: { windowMs: 60 * 60 * 1000, max: 10 },
+  NAME_GENERATOR: { windowMs: 60 * 60 * 1000, max: 10 },
 } as const;
 
 export const AI_CONFIG = {
   TIMEOUT_MS: 30_000, // 30 seconds — prevents indefinitely-hanging requests
   DOCUMENT_MAX_TOKENS: 4096,
+  COMPLIANCE_MAX_TOKENS: 8000, // capped from 16000 to limit runaway costs (H5)
   COMPLETION_MODEL: "gpt-4.1",
   COMPLETION_TEMPERATURE: 0.7,
   MAX_COMPLETION_TOKENS: 1000,
+  CHAT_HISTORY_LIMIT: 50, // max messages loaded from DB per conversation turn (M4)
 } as const;
 
 export const PAGINATION_CONFIG = {

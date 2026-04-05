@@ -17,7 +17,7 @@ export function registerFundingRoutes(app: Express): void {
   app.get("/api/funding", async (_req: Request, res: Response) => {
     try {
       const options = await db.select().from(fundingOptions)
-        .where(eq(fundingOptions.active, "true"))
+        .where(eq(fundingOptions.active, true))
         .orderBy(fundingOptions.category, fundingOptions.name);
 
       res.json({ data: options });

@@ -3,6 +3,7 @@ import { db } from "./db";
 import { documentTemplates } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { structuredLog } from "./index";
 
 let _openai: OpenAI | null = null;
 function getOpenAI(): OpenAI {
@@ -17,6 +18,18 @@ function getOpenAI(): OpenAI {
   return _openai;
 }
 const openai = new Proxy({} as OpenAI, { get(_t, p) { return (getOpenAI() as any)[p]; } });
+
+/**
+ * Strip HTML tags from LLM output before storage to prevent stored XSS (M3).
+ * The document generator is instructed to produce plain text only, but this
+ * acts as a defence-in-depth layer in case the model ignores that instruction.
+ */
+function stripHtml(text: string): string {
+  return text
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, "")
+    .replace(/<[^>]+>/g, "");
+}
 
 const DOCUMENT_SYSTEM_PROMPT = `You are a professional business document generator for VentureGuide, a business formation platform. You create well-structured, professional business documents based on the provided template instructions and user inputs.
 
@@ -51,7 +64,7 @@ export async function generateDocument(input: GenerateDocumentInput): Promise<{ 
     throw new Error("Document template not found");
   }
 
-  if (template.active !== "true") {
+  if (!template.active) {
     throw new Error("Document template is not available");
   }
 
@@ -83,10 +96,13 @@ Generate the complete document now.`;
     temperature: 0.3,
   });
 
-  const content = completion.choices[0]?.message?.content;
-  if (!content) {
+  const rawContent = completion.choices[0]?.message?.content;
+  if (!rawContent) {
     throw new Error("Failed to generate document content");
   }
+
+  // Strip any HTML tags from LLM output before storage (M3 — stored XSS defence)
+  const content = stripHtml(rawContent);
 
   const businessName = parsed.data.inputs["businessName"]
     || parsed.data.inputs["companyName"]
@@ -106,7 +122,7 @@ async function upsertMissingTemplates(): Promise<void> {
       name: "Partnership Agreement",
       description: "A comprehensive agreement defining partner roles, profit sharing, decision-making authority, and exit procedures for general or limited partnerships.",
       category: "Formation",
-      proOnly: "true",
+      proOnly: true,
       inputFields: [
         { name: "partnershipName", label: "Partnership Name", type: "text" as const, placeholder: "e.g., Smith & Jones Partners", required: true },
         { name: "state", label: "State of Formation", type: "text" as const, placeholder: "e.g., Texas", required: true },
@@ -144,7 +160,7 @@ Include provisions for partner buyout rights and valuation methods.`,
       name: "Client Service Agreement",
       description: "A professional agreement for providing services to clients, covering scope, payment terms, liability limits, and deliverables.",
       category: "Contracts",
-      proOnly: "false",
+      proOnly: false,
       inputFields: [
         { name: "companyName", label: "Your Business Name", type: "text" as const, placeholder: "e.g., Acme Consulting LLC", required: true },
         { name: "clientName", label: "Client Name", type: "text" as const, placeholder: "e.g., XYZ Corporation", required: true },
@@ -181,7 +197,7 @@ Make the agreement balanced and fair to both parties.`,
       name: "Employment Agreement",
       description: "A standard employment agreement for hiring your first employees, covering compensation, benefits, duties, and termination terms.",
       category: "Contracts",
-      proOnly: "true",
+      proOnly: true,
       inputFields: [
         { name: "companyName", label: "Company Name", type: "text" as const, placeholder: "e.g., Acme Holdings LLC", required: true },
         { name: "employeeName", label: "Employee Name", type: "text" as const, placeholder: "e.g., Jane Doe", required: true },
@@ -218,7 +234,7 @@ Make provisions state-appropriate and include at-will employment disclaimers whe
       name: "Non-Compete Agreement",
       description: "Protects your business by restricting employees or partners from competing directly or soliciting clients for a defined period after leaving.",
       category: "Contracts",
-      proOnly: "true",
+      proOnly: true,
       inputFields: [
         { name: "companyName", label: "Company Name", type: "text" as const, placeholder: "e.g., Acme Holdings LLC", required: true },
         { name: "individualName", label: "Individual Name", type: "text" as const, placeholder: "e.g., John Smith", required: true },
@@ -252,7 +268,7 @@ Include language about the reasonableness of restrictions to enhance enforceabil
       name: "Business Plan",
       description: "A structured business plan suitable for bank loan applications, investor pitches, or internal planning — covering market analysis, financials, and strategy.",
       category: "Operations",
-      proOnly: "false",
+      proOnly: false,
       inputFields: [
         { name: "businessName", label: "Business Name", type: "text" as const, placeholder: "e.g., Acme Digital Marketing LLC", required: true },
         { name: "industry", label: "Industry", type: "text" as const, placeholder: "e.g., Digital marketing and advertising", required: true },
@@ -286,7 +302,7 @@ Make the plan professional and suitable for presenting to banks or investors. In
       name: "Website Privacy Policy",
       description: "A comprehensive privacy policy for your business website covering data collection, cookies, third-party services, and user rights under US privacy laws.",
       category: "Operations",
-      proOnly: "false",
+      proOnly: false,
       inputFields: [
         { name: "businessName", label: "Business Name", type: "text" as const, placeholder: "e.g., Acme Holdings LLC", required: true },
         { name: "websiteUrl", label: "Website URL", type: "text" as const, placeholder: "e.g., www.acmeholdings.com", required: true },
@@ -321,7 +337,7 @@ Make the policy state-appropriate. If California, include full CCPA/CPRA provisi
       name: "Website Terms of Service",
       description: "Standard terms of service for your business website or app, covering acceptable use, liability limits, intellectual property, and dispute resolution.",
       category: "Operations",
-      proOnly: "false",
+      proOnly: false,
       inputFields: [
         { name: "businessName", label: "Business Name", type: "text" as const, placeholder: "e.g., Acme Holdings LLC", required: true },
         { name: "websiteUrl", label: "Website/App URL", type: "text" as const, placeholder: "e.g., www.acmeholdings.com", required: true },
@@ -358,7 +374,7 @@ Tailor sections based on whether the service has user accounts and payments.`,
       name: "Employee Handbook",
       description: "A foundational employee handbook covering workplace policies, benefits, code of conduct, and legal compliance for small businesses.",
       category: "Operations",
-      proOnly: "true",
+      proOnly: true,
       inputFields: [
         { name: "companyName", label: "Company Name", type: "text" as const, placeholder: "e.g., Acme Holdings LLC", required: true },
         { name: "state", label: "Primary State of Operations", type: "text" as const, placeholder: "e.g., Texas", required: true },
@@ -395,7 +411,7 @@ Include relevant state and federal employment law references. Scale policies to 
       name: "Professional Invoice",
       description: "A clean, professional invoice for billing clients, with line items, payment terms, and your business branding details.",
       category: "Operations",
-      proOnly: "false",
+      proOnly: false,
       inputFields: [
         { name: "businessName", label: "Your Business Name", type: "text" as const, placeholder: "e.g., Acme Consulting LLC", required: true },
         { name: "businessAddress", label: "Your Business Address", type: "text" as const, placeholder: "e.g., 123 Main St, Suite 100, Austin, TX 78701", required: true },
@@ -428,7 +444,7 @@ Format the invoice clearly with proper alignment. Use plain text formatting that
       name: "Promissory Note",
       description: "A legally structured IOU document for business loans between parties, specifying repayment terms, interest rates, and default provisions.",
       category: "Finance",
-      proOnly: "true",
+      proOnly: true,
       inputFields: [
         { name: "lenderName", label: "Lender Name", type: "text" as const, placeholder: "e.g., John Smith or ABC Lending LLC", required: true },
         { name: "borrowerName", label: "Borrower Name", type: "text" as const, placeholder: "e.g., Acme Holdings LLC", required: true },
@@ -460,7 +476,7 @@ Include amortization details based on the repayment schedule. Make the note enfo
       name: "Simple Equity Agreement",
       description: "A straightforward agreement for bringing on equity partners or investors, defining ownership percentages, vesting, and governance rights.",
       category: "Finance",
-      proOnly: "true",
+      proOnly: true,
       inputFields: [
         { name: "companyName", label: "Company Name", type: "text" as const, placeholder: "e.g., Acme Tech LLC", required: true },
         { name: "state", label: "State of Formation", type: "text" as const, placeholder: "e.g., Delaware", required: true },
@@ -500,7 +516,7 @@ Keep the agreement simple and readable while including standard investor protect
       .limit(1);
     if (!existing) {
       await db.insert(documentTemplates).values(template).onConflictDoNothing();
-      console.log(`Upserted missing document template: ${template.name}`);
+      structuredLog({ level: "info", source: "documents", message: `Upserted missing document template: ${template.name}` });
     }
   }
 }
@@ -512,7 +528,7 @@ export async function seedDocumentTemplates(): Promise<void> {
     return;
   }
 
-  console.log("Seeding document templates...");
+  structuredLog({ level: "info", source: "documents", message: "Seeding document templates..." });
 
   const templates = [
     {
@@ -520,7 +536,7 @@ export async function seedDocumentTemplates(): Promise<void> {
       name: "LLC Operating Agreement",
       description: "A comprehensive operating agreement for your LLC that outlines ownership structure, management responsibilities, profit distribution, and member rights.",
       category: "Formation",
-      proOnly: "false",
+      proOnly: false,
       inputFields: [
         { name: "businessName", label: "LLC Name", type: "text" as const, placeholder: "e.g., Acme Holdings LLC", required: true },
         { name: "state", label: "State of Formation", type: "text" as const, placeholder: "e.g., Wyoming", required: true },
@@ -554,7 +570,7 @@ Make the document state-specific where applicable. Include standard protective c
       name: "Corporate Bylaws",
       description: "Complete corporate bylaws defining your corporation's internal governance rules, officer duties, shareholder rights, and meeting procedures.",
       category: "Formation",
-      proOnly: "true",
+      proOnly: true,
       inputFields: [
         { name: "companyName", label: "Corporation Name", type: "text" as const, placeholder: "e.g., Acme Corp Inc.", required: true },
         { name: "state", label: "State of Incorporation", type: "text" as const, placeholder: "e.g., Delaware", required: true },
@@ -584,7 +600,7 @@ Include standard corporate governance provisions appropriate for the state of in
       name: "Independent Contractor Agreement",
       description: "A professional agreement for hiring independent contractors, covering scope of work, payment terms, intellectual property rights, and confidentiality.",
       category: "Contracts",
-      proOnly: "true",
+      proOnly: true,
       inputFields: [
         { name: "companyName", label: "Your Company Name", type: "text" as const, placeholder: "e.g., Acme Holdings LLC", required: true },
         { name: "contractorName", label: "Contractor Name", type: "text" as const, placeholder: "e.g., Jane Doe / Doe Consulting LLC", required: true },
@@ -618,7 +634,7 @@ Emphasize the independent contractor classification to prevent misclassification
       name: "Non-Disclosure Agreement (NDA)",
       description: "A mutual or one-way NDA to protect confidential business information when discussing partnerships, hiring, or business deals.",
       category: "Contracts",
-      proOnly: "true",
+      proOnly: true,
       inputFields: [
         { name: "disclosingParty", label: "Disclosing Party Name", type: "text" as const, placeholder: "e.g., Acme Holdings LLC", required: true },
         { name: "receivingParty", label: "Receiving Party Name", type: "text" as const, placeholder: "e.g., XYZ Ventures Inc.", required: true },
@@ -651,7 +667,7 @@ If mutual NDA, make obligations reciprocal for both parties.`,
     await db.insert(documentTemplates).values(template).onConflictDoNothing();
   }
 
-  console.log(`Seeded ${templates.length} document templates`);
+  structuredLog({ level: "info", source: "documents", message: `Seeded ${templates.length} document templates` });
 
   await upsertMissingTemplates();
 }

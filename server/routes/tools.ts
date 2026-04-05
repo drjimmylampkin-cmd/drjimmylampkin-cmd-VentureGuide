@@ -2,6 +2,7 @@ import type { Express, Request, Response } from "express";
 import { z } from "zod";
 import { toolService } from "../services/tool.service";
 import { structuredLog } from "../index";
+import { nameGeneratorLimiter } from "../routes";
 
 const nameGeneratorSchema = z.object({
   industry: z.string().min(1, "Industry is required"),
@@ -11,7 +12,7 @@ const nameGeneratorSchema = z.object({
 });
 
 export function registerToolRoutes(app: Express): void {
-  app.post("/api/tools/name-generator", async (req: Request, res: Response) => {
+  app.post("/api/tools/name-generator", nameGeneratorLimiter, async (req: Request, res: Response) => {
     try {
       const parsed = nameGeneratorSchema.safeParse(req.body);
       if (!parsed.success) {
