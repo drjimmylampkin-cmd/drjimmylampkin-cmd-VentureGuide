@@ -9,6 +9,7 @@ import { createServer } from "http";
 import crypto from "crypto";
 import { correlationIdMiddleware } from "./middleware/correlation-id";
 import { selfHealingAgent } from "./agents/self-healing";
+import { scheduleGrowthEngine } from "./agents/growth";
 import { runMigrations } from "stripe-replit-sync";
 import { getStripeSync } from "./stripeClient";
 import { pool } from "./db";
@@ -333,6 +334,7 @@ app.use((req, res, next) => {
     () => {
       log(`serving on port ${port}`);
       selfHealingAgent.start();
+      scheduleGrowthEngine();
 
       // Prune expired sessions daily (M6)
       const pruneInterval = setInterval(() => {

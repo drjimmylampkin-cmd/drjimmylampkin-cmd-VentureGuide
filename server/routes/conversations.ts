@@ -2,11 +2,12 @@ import type { Express, Request, Response } from "express";
 import { z } from "zod";
 import { db } from "../db";
 import { conversations } from "@shared/schema";
-import { eq, sql } from "drizzle-orm";
+import { eq, sql, count } from "drizzle-orm";
 import { conversationService, openai } from "../services/conversation.service";
 import { getSessionUserId } from "./auth";
 import { structuredLog } from "../index";
 import { conversationMessageLimiter } from "../routes";
+import { trackActivation } from "../services/activation.service";
 import { PAGINATION_CONFIG } from "../config/constants";
 
 // Re-export openai for tools.ts compatibility
@@ -62,6 +63,12 @@ export function registerConversationRoutes(app: Express): void {
       }
       const conversation = await conversationService.create(parsed.data, userId);
       res.status(201).json(conversation);
+
+      // Activation tracking — first conversation
+      const [{ convTotal }] = await db.select({ convTotal: count() }).from(conversations).where(eq(conversations.userId, userId));
+      if (Number(convTotal) === 1) {
+        trackActivation(userId, "first_conversation").catch(() => {});
+      }
     } catch (error) {
       structuredLog({ level: "error", source: "conversations", message: "Error creating conversation", error: String(error) });
       res.status(500).json({ error: "Failed to create conversation" });

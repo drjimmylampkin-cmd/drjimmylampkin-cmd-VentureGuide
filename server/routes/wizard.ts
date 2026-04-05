@@ -5,6 +5,7 @@ import { wizardProgress, savedDocuments } from "@shared/schema";
 import { eq, and, desc, sql } from "drizzle-orm";
 import { getSessionUserId } from "./auth";
 import { structuredLog } from "../index";
+import { trackActivation } from "../services/activation.service";
 
 // Zod schema for the wizard JSONB data field (M3)
 const wizardDataSchema = z.record(z.unknown()).optional();
@@ -65,6 +66,10 @@ export function registerWizardRoutes(app: Express): void {
           .where(eq(wizardProgress.userId, userId))
           .returning();
         res.json({ data: updated });
+        // Track wizard completion when newly completed
+        if (completed === true && !existing.completed) {
+          trackActivation(userId, "wizard_completed", { step: currentStep }).catch(() => {});
+        }
       } else {
         const [created] = await db.insert(wizardProgress)
           .values({
@@ -75,6 +80,9 @@ export function registerWizardRoutes(app: Express): void {
           })
           .returning();
         res.json({ data: created });
+        if (completed === true) {
+          trackActivation(userId, "wizard_completed", { step: currentStep }).catch(() => {});
+        }
       }
     } catch (error) {
       structuredLog({ level: "error", source: "wizard", message: "Error saving wizard progress", error: String(error) });

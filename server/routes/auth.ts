@@ -16,6 +16,7 @@ import {
   verifyEmailLimiter,
 } from "../routes";
 import { AUTH_CONFIG } from "../config/constants";
+import { trackActivation } from "../services/activation.service";
 
 export function getSessionUserId(req: Request): string | null {
   return req.session?.userId ?? null;
@@ -87,6 +88,7 @@ export function registerAuthRoutes(app: Express): void {
               role: user.role,
             },
           });
+          trackActivation(user.id, "registered").catch(() => {});
           eventBus.emit("user.registered", { userId: user.id, email: user.email, role: user.role });
           // Fire-and-forget: send email verification (non-blocking)
           if (user.emailVerificationToken) {
@@ -119,6 +121,26 @@ export function registerAuthRoutes(app: Express): void {
         return res.status(401).json({ error: "Invalid credentials" });
       }
 
+      // If MFA is enabled, start a pending session instead of fully authenticating
+      if (user.mfaEnabled) {
+        req.session.regenerate((err) => {
+          if (err) {
+            structuredLog({ level: "error", source: "auth", message: "Session regeneration error on MFA pre-auth", error: String(err) });
+            return res.status(500).json({ error: "Authentication failed" });
+          }
+          req.session.mfaPending = true;
+          req.session.mfaPendingUserId = user.id;
+          req.session.save((saveErr) => {
+            if (saveErr) {
+              structuredLog({ level: "error", source: "auth", message: "Session save error on MFA pre-auth", error: String(saveErr) });
+              return res.status(500).json({ error: "Authentication failed" });
+            }
+            return res.status(200).json({ mfaRequired: true });
+          });
+        });
+        return;
+      }
+
       req.session.regenerate((err) => {
         if (err) {
           structuredLog({ level: "error", source: "auth", message: "Session regeneration error on login", error: String(err) });
@@ -133,6 +155,7 @@ export function registerAuthRoutes(app: Express): void {
             structuredLog({ level: "error", source: "auth", message: "Session save error on login", error: String(saveErr) });
             return res.status(500).json({ error: "Authentication failed" });
           }
+          trackActivation(user.id, "login").catch(() => {});
           res.json({ 
             success: true, 
             user: {

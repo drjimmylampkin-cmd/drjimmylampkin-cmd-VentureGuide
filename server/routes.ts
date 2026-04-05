@@ -18,6 +18,8 @@ import { registerEmailLeadRoutes } from "./routes/email-leads";
 import { registerWizardRoutes } from "./routes/wizard";
 import { registerStripeRoutes } from "./routes/stripe";
 import { registerChecklistRoutes } from "./routes/checklist";
+import { registerMfaRoutes } from "./routes/mfa";
+import { registerGrowthRoutes } from "./routes/growth";
 import { RATE_LIMIT_CONFIG } from "./config/constants";
 
 const apiLimiter = rateLimit({
@@ -182,6 +184,8 @@ export async function registerRoutes(
   registerEmailLeadRoutes(app);
   registerWizardRoutes(app);
   registerChecklistRoutes(app);
+  registerMfaRoutes(app);
+  registerGrowthRoutes(app);
 
   // ── API Docs (Swagger UI) — dev/staging only ──────────────────────────────
   if (process.env.NODE_ENV !== "production") {

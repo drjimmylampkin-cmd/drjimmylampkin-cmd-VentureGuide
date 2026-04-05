@@ -9,6 +9,7 @@ import { structuredLog } from "../index";
 import { db } from "../db";
 import { webhookEvents } from "@shared/schema";
 import { eq } from "drizzle-orm";
+import { trackActivation } from "../services/activation.service";
 import type Stripe from "stripe";
 
 export function registerStripeRoutes(app: Express): void {
@@ -162,6 +163,7 @@ export function registerStripeRoutes(app: Express): void {
                 subscriptionStatus: "active",
                 ...(stripeCustomerId ? { stripeCustomerId } : {}),
               });
+              trackActivation(userId, "upgraded", { stripeCustomerId }).catch(() => {});
               eventBus.emit("stripe.event", { type: event.type, objectId: stripeCustomerId ?? "" });
             }
             break;

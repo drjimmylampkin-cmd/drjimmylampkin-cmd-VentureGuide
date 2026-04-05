@@ -16,6 +16,11 @@ export const users = pgTable("users", {
   emailVerificationExpiry: timestamp("email_verification_expiry"),
   passwordResetToken: text("password_reset_token"),
   passwordResetExpiry: timestamp("password_reset_expiry"),
+  // MFA (TOTP) — production security hardening
+  mfaEnabled: boolean("mfa_enabled").notNull().default(false),
+  mfaSecret: text("mfa_secret"),
+  // Activation tracking
+  firstValueAt: timestamp("first_value_at"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 
@@ -275,6 +280,30 @@ export const webhookEvents = pgTable("webhook_events", {
 });
 
 export type WebhookEvent = typeof webhookEvents.$inferSelect;
+
+// User activation events — tracks the conversion funnel (onboarding → value → upgrade)
+export const activationEvents = pgTable("activation_events", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }),
+  event: text("event").notNull(), // e.g. "wizard_completed", "document_generated", "conversation_started", "upgraded"
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export type ActivationEvent = typeof activationEvents.$inferSelect;
+
+// Growth signals — stores upsell/retention/expansion recommendations per user
+export const growthSignals = pgTable("growth_signals", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  signal: text("signal").notNull(), // "UPSELL" | "RETENTION" | "EXPANSION"
+  reason: text("reason").notNull(),
+  actioned: boolean("actioned").notNull().default(false),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  actionedAt: timestamp("actioned_at"),
+});
+
+export type GrowthSignal = typeof growthSignals.$inferSelect;
 
 export const insertConversationSchema = createInsertSchema(conversations).omit({
   id: true,

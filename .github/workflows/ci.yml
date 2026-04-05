@@ -51,12 +51,16 @@ jobs:
       - name: Run tests
         run: npm test
 
-      - name: Security scan (Trivy)
+      - name: Security scan (Trivy filesystem)
         uses: aquasecurity/trivy-action@0.28.0
         with:
           scan-type: fs
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+
+      - name: Dependency audit
+        run: npm audit --audit-level=high
+        continue-on-error: true
 
       - name: Build application
         run: npm run build
@@ -64,7 +68,7 @@ jobs:
       - name: Build Docker image
         run: docker build -t ventureguide:${{ github.sha }} .
 
-      - name: Scan Docker image with Trivy (H16)
+      - name: Scan Docker image with Trivy
         uses: aquasecurity/trivy-action@0.28.0
         with:
           image-ref: ventureguide:${{ github.sha }}
@@ -79,8 +83,67 @@ jobs:
         with:
           sarif_file: trivy-image-results.sarif
 
-  deploy:
+  # Smoke test the /health and /ready endpoints after the app starts
+  smoke-test:
     needs: build-test-secure
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ventureguide
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ventureguide
+      NODE_ENV: production
+      SESSION_SECRET: ci-smoke-test-secret-not-for-production
+      PORT: 5000
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Start server in background
+        run: |
+          npm start &
+          sleep 10
+
+      - name: Health check
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:5000/api/health)
+          echo "Health status: $STATUS"
+          [ "$STATUS" = "200" ] || (echo "Health check failed!" && exit 1)
+
+      - name: Readiness check
+        run: |
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:5000/api/ready)
+          echo "Ready status: $STATUS"
+          [ "$STATUS" = "200" ] || (echo "Readiness check failed!" && exit 1)
+
+  deploy:
+    needs: [build-test-secure, smoke-test]
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
 
@@ -92,16 +155,37 @@ jobs:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
           IMAGE_TAG: ${{ github.sha }}
+          PREVIOUS_TAG: ${{ github.event.before }}
         run: |
           # Push image and trigger deployment via Render/Railway deploy hook.
           # Set DEPLOY_HOST (e.g. https://api.render.com/deploy/srv-xxx?key=yyy)
           # and DEPLOY_TOKEN in repository secrets.
           if [ -n "$DEPLOY_HOST" ]; then
-            curl -s -o /dev/null -w "%{http_code}" \
+            HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
               -X POST "$DEPLOY_HOST" \
               -H "Authorization: Bearer ${DEPLOY_TOKEN}" \
               -H "Content-Type: application/json" \
-              -d "{\"imageTag\":\"${IMAGE_TAG}\"}"
+              -d "{\"imageTag\":\"${IMAGE_TAG}\",\"previousTag\":\"${PREVIOUS_TAG}\"}")
+            echo "Deploy response: $HTTP_STATUS"
+            [ "$HTTP_STATUS" = "200" ] || [ "$HTTP_STATUS" = "201" ] || [ "$HTTP_STATUS" = "202" ] \
+              || (echo "Deployment trigger failed with status $HTTP_STATUS" && exit 1)
           else
             echo "DEPLOY_HOST secret not set — skipping deployment trigger"
           fi
+
+      # Rollback: re-trigger deploy with the previous commit SHA
+      - name: Rollback on failure
+        if: failure()
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+          PREVIOUS_TAG: ${{ github.event.before }}
+        run: |
+          if [ -n "$DEPLOY_HOST" ] && [ -n "$PREVIOUS_TAG" ]; then
+            echo "Rolling back to $PREVIOUS_TAG"
+            curl -s -X POST "$DEPLOY_HOST" \
+              -H "Authorization: Bearer ${DEPLOY_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -d "{\"imageTag\":\"${PREVIOUS_TAG}\"}"
+          fi
+

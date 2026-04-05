@@ -2,13 +2,14 @@ import type { Express, Request, Response } from "express";
 import { z } from "zod";
 import { db } from "../db";
 import { documentTemplates, savedDocuments, auditLogs } from "@shared/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, count } from "drizzle-orm";
 import { generateDocument, seedDocumentTemplates } from "../documentGenerator";
 import { getUserById } from "../auth";
 import { getSessionUserId } from "./auth";
 import { hasPermission } from "../roleConfig";
 import { structuredLog } from "../index";
 import { documentGenerateLimiter } from "../routes";
+import { trackActivation } from "../services/activation.service";
 import type { UserRole } from "../roleConfig";
 
 const PRO_ROLES = new Set<string>(["admin", "developer", "pro"]);
@@ -101,6 +102,12 @@ export function registerDocumentRoutes(app: Express): void {
         }).catch((e) => {
           structuredLog({ level: "warn", source: "documents", message: "Failed to write audit log", error: String(e) });
         });
+
+        // Activation tracking — first_document event
+        const [{ docTotal }] = await db.select({ docTotal: count() }).from(savedDocuments).where(eq(savedDocuments.userId, docUserId));
+        if (Number(docTotal) === 1) {
+          trackActivation(docUserId, "first_document", { templateSlug }).catch(() => {});
+        }
       } catch (saveErr) {
         structuredLog({ level: "error", source: "documents", message: "Error saving document to user account", error: saveErr instanceof Error ? saveErr.message : String(saveErr) });
       }
