@@ -14,6 +14,8 @@ export function getOpenAI(): OpenAI {
     _openai = new OpenAI({
       apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
       baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+      timeout: 30_000,
+      maxRetries: 2,
     });
   }
   return _openai;

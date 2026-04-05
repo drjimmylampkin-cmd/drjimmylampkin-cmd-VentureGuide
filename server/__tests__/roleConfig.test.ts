@@ -8,6 +8,27 @@ describe("ROLE_PERMISSIONS", () => {
       expect(ROLE_PERMISSIONS[role]).toBeDefined();
     }
   });
+
+  it("admin has all management permissions", () => {
+    expect(ROLE_PERMISSIONS.admin.canManageUsers).toBe(true);
+    expect(ROLE_PERMISSIONS.admin.canManageContent).toBe(true);
+    expect(ROLE_PERMISSIONS.admin.canManagePayments).toBe(true);
+    expect(ROLE_PERMISSIONS.admin.canAuditLogs).toBe(true);
+    expect(ROLE_PERMISSIONS.admin.canAccessAdminPanel).toBe(true);
+  });
+
+  it("developer has content access but no payment/audit access", () => {
+    expect(ROLE_PERMISSIONS.developer.canManageContent).toBe(true);
+    expect(ROLE_PERMISSIONS.developer.canManagePayments).toBe(false);
+    expect(ROLE_PERMISSIONS.developer.canAuditLogs).toBe(false);
+  });
+
+  it("user has no elevated permissions", () => {
+    const userPerms = ROLE_PERMISSIONS.user;
+    for (const [_key, value] of Object.entries(userPerms)) {
+      expect(value).toBe(false);
+    }
+  });
 });
 
 describe("hasPermission", () => {
@@ -19,12 +40,24 @@ describe("hasPermission", () => {
     expect(hasPermission("admin", "canManageContent")).toBe(true);
   });
 
+  it("grants admin canManagePayments", () => {
+    expect(hasPermission("admin", "canManagePayments")).toBe(true);
+  });
+
+  it("grants admin canAuditLogs", () => {
+    expect(hasPermission("admin", "canAuditLogs")).toBe(true);
+  });
+
   it("grants developer canManageContent", () => {
     expect(hasPermission("developer", "canManageContent")).toBe(true);
   });
 
   it("denies developer canManageUsers", () => {
     expect(hasPermission("developer", "canManageUsers")).toBe(false);
+  });
+
+  it("denies developer canManagePayments", () => {
+    expect(hasPermission("developer", "canManagePayments")).toBe(false);
   });
 
   it("grants pro canAccessPro", () => {
@@ -45,5 +78,9 @@ describe("hasPermission", () => {
 
   it("returns false for an unknown role", () => {
     expect(hasPermission("unknown" as any, "canManageUsers")).toBe(false);
+  });
+
+  it("returns false for unknown permission on valid role", () => {
+    expect(hasPermission("admin", "unknownPerm" as any)).toBe(false);
   });
 });

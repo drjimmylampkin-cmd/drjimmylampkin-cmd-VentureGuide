@@ -120,13 +120,13 @@ export function registerStripeRoutes(app: Express): void {
       try {
         const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
         const sig2 = Array.isArray(sig) ? sig[0] : sig;
-        if (webhookSecret && sig2) {
-          const { default: Stripe } = await import("stripe");
-          const stripeVerifier = new Stripe(process.env.STRIPE_SECRET_KEY ?? "", { apiVersion: "2026-03-25.dahlia" as any });
-          event = stripeVerifier.webhooks.constructEvent(rawBody, sig2, webhookSecret);
-        } else {
-          event = JSON.parse(rawBody.toString()) as Stripe.Event;
+        if (!webhookSecret) {
+          console.error("STRIPE_WEBHOOK_SECRET is not set — webhook rejected");
+          return res.status(400).json({ error: "Webhook verification not configured" });
         }
+        const { default: Stripe } = await import("stripe");
+        const stripeVerifier = new Stripe(process.env.STRIPE_SECRET_KEY ?? "", { apiVersion: "2026-03-25.dahlia" as any });
+        event = stripeVerifier.webhooks.constructEvent(rawBody, sig2, webhookSecret);
       } catch (err) {
         const message = err instanceof Error ? err.message : "Unknown error";
         console.error("Stripe webhook signature verification failed:", message);

@@ -5,16 +5,30 @@ import { eq, and } from "drizzle-orm";
 import { runComplianceAgent, seedStateCompliance } from "../complianceAgent";
 import { getUserById } from "../auth";
 import { hasPermission } from "../roleConfig";
+import { agentRefreshLimiter } from "../routes";
+import { PAGINATION_CONFIG } from "../config/constants";
+import { sql } from "drizzle-orm";
 
 export function registerComplianceRoutes(app: Express): void {
   seedStateCompliance().catch(err => console.error("Error seeding state compliance:", err));
 
-  app.get("/api/compliance/states", async (_req: Request, res: Response) => {
+  app.get("/api/compliance/states", async (req: Request, res: Response) => {
     try {
+      // Pagination (M13)
+      const limit = Math.max(PAGINATION_CONFIG.MIN_LIMIT, Math.min(parseInt(req.query.limit as string) || 60, PAGINATION_CONFIG.MAX_LIMIT));
+      const offset = Math.max(PAGINATION_CONFIG.MIN_OFFSET, parseInt(req.query.offset as string) || 0);
+
       const states = await db.select().from(stateCompliance)
         .where(eq(stateCompliance.active, "true"))
-        .orderBy(stateCompliance.stateName);
-      res.json({ data: states });
+        .orderBy(stateCompliance.stateName)
+        .limit(limit)
+        .offset(offset);
+
+      const [countResult] = await db.select({ count: sql<number>`count(*)` })
+        .from(stateCompliance)
+        .where(eq(stateCompliance.active, "true"));
+
+      res.json({ data: states, total: Number(countResult.count) });
     } catch (error) {
       console.error("Error fetching state compliance data:", error);
       res.status(500).json({ error: "Failed to fetch state compliance data" });
@@ -39,7 +53,7 @@ export function registerComplianceRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/agents/compliance/refresh", async (req: Request, res: Response) => {
+  app.post("/api/agents/compliance/refresh", agentRefreshLimiter, async (req: Request, res: Response) => {
     try {
       const userId = req.session?.userId || null;
 

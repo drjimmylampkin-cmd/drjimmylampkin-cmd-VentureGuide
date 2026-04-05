@@ -2,18 +2,20 @@ import { Express, Request, Response } from "express";
 import { z } from "zod";
 import { db } from "../db";
 import { emailLeads, users } from "@shared/schema";
-import { eq, desc, sql } from "drizzle-orm";
+import { eq, desc, sql, and } from "drizzle-orm";
 import { hasPermission } from "../roleConfig";
 import { getSessionUserId } from "./auth";
+import { emailLeadLimiter } from "../routes";
+import { PAGINATION_CONFIG } from "../config/constants";
 
 const emailLeadSchema = z.object({
-  email: z.string().email("Invalid email address"),
-  source: z.string().min(1, "Source is required"),
-  context: z.record(z.unknown()).optional(),
+  email: z.string().email("Invalid email address").toLowerCase(),
+  source: z.string().min(1, "Source is required").max(100),
+  context: z.record(z.string().max(500)).optional(),
 });
 
 export function registerEmailLeadRoutes(app: Express): void {
-  app.post("/api/email-leads", async (req: Request, res: Response) => {
+  app.post("/api/email-leads", emailLeadLimiter, async (req: Request, res: Response) => {
     try {
       const parsed = emailLeadSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -21,6 +23,20 @@ export function registerEmailLeadRoutes(app: Express): void {
       }
 
       const { email, source, context } = parsed.data;
+
+      // Deduplication: one capture per (email, source) per day (H2)
+      const [existing] = await db.select({ id: emailLeads.id })
+        .from(emailLeads)
+        .where(and(
+          eq(emailLeads.email, email),
+          eq(emailLeads.source, source),
+          sql`DATE(${emailLeads.createdAt}) = CURRENT_DATE`
+        ))
+        .limit(1);
+
+      if (existing) {
+        return res.status(200).json({ success: true, deduplicated: true });
+      }
 
       const [lead] = await db.insert(emailLeads).values({
         email,
@@ -54,8 +70,9 @@ export function registerEmailLeadRoutes(app: Express): void {
       }
 
       const source = req.query.source as string | undefined;
-      const limit = Math.min(parseInt(req.query.limit as string) || 50, 200);
-      const offset = parseInt(req.query.offset as string) || 0;
+      // Validated pagination (H9)
+      const limit = Math.max(PAGINATION_CONFIG.MIN_LIMIT, Math.min(parseInt(req.query.limit as string) || PAGINATION_CONFIG.DEFAULT_LIMIT, PAGINATION_CONFIG.MAX_LIMIT));
+      const offset = Math.max(PAGINATION_CONFIG.MIN_OFFSET, Math.min(parseInt(req.query.offset as string) || 0, PAGINATION_CONFIG.MAX_OFFSET));
 
       const whereClause = source ? eq(emailLeads.source, source) : undefined;
 

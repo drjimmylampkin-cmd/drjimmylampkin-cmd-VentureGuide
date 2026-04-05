@@ -11,6 +11,8 @@ import { correlationIdMiddleware } from "./middleware/correlation-id";
 import { selfHealingAgent } from "./agents/self-healing";
 import { runMigrations } from "stripe-replit-sync";
 import { getStripeSync } from "./stripeClient";
+import { pool } from "./db";
+import { AUTH_CONFIG } from "./config/constants";
 
 const app = express();
 const httpServer = createServer(app);
@@ -77,8 +79,8 @@ const PgStore = connectPgSimple(session);
 app.use(
   session({
     store: new PgStore({
-      conString: process.env.DATABASE_URL,
-      createTableIfMissing: true,
+      pool,
+      createTableIfMissing: false,
     }),
     secret: SESSION_SECRET,
     proxy: true,
@@ -88,8 +90,8 @@ app.use(
     cookie: {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
+      sameSite: "strict",
+      maxAge: AUTH_CONFIG.SESSION_MAX_AGE_MS,
     },
   })
 );

@@ -1,6 +1,6 @@
 import type { Express, Request, Response } from "express";
 import { db } from "../db";
-import { users as usersTable } from "@shared/schema";
+import { users as usersTable, auditLogs } from "@shared/schema";
 import { authenticateUser, getUserById, createUser, getUserByEmail } from "../auth";
 import { hasPermission } from "../roleConfig";
 import { eq } from "drizzle-orm";
@@ -8,13 +8,21 @@ import { eventBus } from "../lib/event-bus";
 import { sendPasswordResetEmail, sendVerificationEmail } from "../lib/email";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
+import { structuredLog } from "../index";
+import {
+  loginLimiter,
+  registerLimiter,
+  forgotPasswordLimiter,
+  verifyEmailLimiter,
+} from "../routes";
+import { AUTH_CONFIG } from "../config/constants";
 
 export function getSessionUserId(req: Request): string | null {
-  return (req.session as any)?.userId || null;
+  return req.session?.userId ?? null;
 }
 
 export function registerAuthRoutes(app: Express): void {
-  app.post("/api/auth/register", async (req: Request, res: Response) => {
+  app.post("/api/auth/register", registerLimiter, async (req: Request, res: Response) => {
     try {
       let { username, email, password } = req.body;
 
@@ -61,13 +69,13 @@ export function registerAuthRoutes(app: Express): void {
           console.error("Session regeneration error:", err);
           return res.status(500).json({ error: "Registration failed" });
         }
-        
-        (req.session as any).userId = user.id;
-        (req.session as any).userRole = user.role;
-        
-        req.session.save((err) => {
-          if (err) {
-            console.error("Session save error:", err);
+
+        req.session.userId = user.id;
+        req.session.userRole = user.role;
+
+        req.session.save((saveErr) => {
+          if (saveErr) {
+            console.error("Session save error:", saveErr);
             return res.status(500).json({ error: "Registration failed" });
           }
           res.status(201).json({
@@ -82,8 +90,8 @@ export function registerAuthRoutes(app: Express): void {
           eventBus.emit("user.registered", { userId: user.id, email: user.email, role: user.role });
           // Fire-and-forget: send email verification (non-blocking)
           if (user.emailVerificationToken) {
-            sendVerificationEmail(user.email, user.emailVerificationToken).catch((err) => {
-              console.warn("[register] Verification email not sent:", err instanceof Error ? err.message : err);
+            sendVerificationEmail(user.email, user.emailVerificationToken).catch((e) => {
+              structuredLog({ level: "warn", source: "auth", message: "Verification email not sent", error: e instanceof Error ? e.message : String(e) });
             });
           }
         });
@@ -97,7 +105,7 @@ export function registerAuthRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/auth/login", async (req: Request, res: Response) => {
+  app.post("/api/auth/login", loginLimiter, async (req: Request, res: Response) => {
     try {
       const { username, password } = req.body;
       
@@ -117,12 +125,12 @@ export function registerAuthRoutes(app: Express): void {
           return res.status(500).json({ error: "Authentication failed" });
         }
         
-        (req.session as any).userId = user.id;
-        (req.session as any).userRole = user.role;
+        req.session.userId = user.id;
+        req.session.userRole = user.role;
         
-        req.session.save((err) => {
-          if (err) {
-            console.error("Session save error:", err);
+        req.session.save((saveErr) => {
+          if (saveErr) {
+            structuredLog({ level: "error", source: "auth", message: "Session save error on login", error: String(saveErr) });
             return res.status(500).json({ error: "Authentication failed" });
           }
           res.json({ 
@@ -137,7 +145,7 @@ export function registerAuthRoutes(app: Express): void {
         });
       });
     } catch (error) {
-      console.error("Login error:", error);
+      structuredLog({ level: "error", source: "auth", message: "Login error", error: error instanceof Error ? error.message : String(error) });
       res.status(500).json({ error: "Authentication failed" });
     }
   });
@@ -170,14 +178,14 @@ export function registerAuthRoutes(app: Express): void {
 
       res.json({ user });
     } catch (error) {
-      console.error("Auth check error:", error);
+      structuredLog({ level: "error", source: "auth", message: "Auth check error", error: error instanceof Error ? error.message : String(error) });
       res.status(500).json({ error: "Failed to get user" });
     }
   });
 
   app.get("/api/users", async (req: Request, res: Response) => {
     try {
-      const userRole = (req.session as any)?.userRole;
+      const userRole = req.session?.userRole;
       
       if (!userRole || !hasPermission(userRole as any, 'canManageUsers')) {
         return res.status(403).json({ error: "Insufficient permissions" });
@@ -193,12 +201,12 @@ export function registerAuthRoutes(app: Express): void {
 
       res.json({ users: allUsers });
     } catch (error) {
-      console.error("Error fetching users:", error);
+      structuredLog({ level: "error", source: "auth", message: "Error fetching users", error: error instanceof Error ? error.message : String(error) });
       res.status(500).json({ error: "Failed to fetch users" });
     }
   });
 
-  app.post("/api/auth/forgot-password", async (req: Request, res: Response) => {
+  app.post("/api/auth/forgot-password", forgotPasswordLimiter, async (req: Request, res: Response) => {
     try {
       const { email } = req.body;
       if (!email) {
@@ -212,7 +220,7 @@ export function registerAuthRoutes(app: Express): void {
       }
 
       const token = randomBytes(32).toString("hex");
-      const expiry = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
+      const expiry = new Date(Date.now() + AUTH_CONFIG.PASSWORD_RESET_EXPIRY_MS);
 
       await db.update(usersTable)
         .set({ passwordResetToken: token, passwordResetExpiry: expiry })
@@ -220,13 +228,13 @@ export function registerAuthRoutes(app: Express): void {
 
       eventBus.emit("user.passwordResetRequested", { userId: user.id, email: user.email });
       // Fire-and-forget: send reset email (non-blocking; never log the token)
-      sendPasswordResetEmail(user.email, token).catch((err) => {
-        console.warn("[forgot-password] Reset email not sent:", err instanceof Error ? err.message : err);
+      sendPasswordResetEmail(user.email, token).catch((e) => {
+        structuredLog({ level: "warn", source: "auth", message: "Password reset email not sent", error: e instanceof Error ? e.message : String(e) });
       });
 
       res.json({ success: true, message: "If that email exists, a reset link has been sent." });
     } catch (error) {
-      console.error("Forgot-password error:", error);
+      structuredLog({ level: "error", source: "auth", message: "Forgot-password error", error: error instanceof Error ? error.message : String(error) });
       res.status(500).json({ error: "Failed to process request" });
     }
   });
@@ -250,19 +258,33 @@ export function registerAuthRoutes(app: Express): void {
         return res.status(400).json({ error: "Invalid or expired reset token" });
       }
 
-      const hashedPassword = await bcrypt.hash(password, 10);
+      const hashedPassword = await bcrypt.hash(password, AUTH_CONFIG.BCRYPT_ROUNDS);
       await db.update(usersTable)
         .set({ password: hashedPassword, passwordResetToken: null, passwordResetExpiry: null })
         .where(eq(usersTable.id, user.id));
 
+      // Audit log for password reset
+      await db.insert(auditLogs).values({
+        userId: user.id,
+        action: "password_reset",
+        resourceType: "user",
+        resourceId: user.id,
+        details: { email: user.email },
+        ipAddress: req.ip ?? null,
+        userAgent: req.headers["user-agent"] ?? null,
+      }).catch((e) => {
+        structuredLog({ level: "warn", source: "auth", message: "Failed to write audit log", error: String(e) });
+      });
+
+      structuredLog({ level: "info", source: "auth", message: "Password reset successful", userId: user.id });
       res.json({ success: true, message: "Password updated successfully" });
     } catch (error) {
-      console.error("Reset-password error:", error);
+      structuredLog({ level: "error", source: "auth", message: "Reset-password error", error: error instanceof Error ? error.message : String(error) });
       res.status(500).json({ error: "Failed to reset password" });
     }
   });
 
-  app.get("/api/auth/verify-email", async (req: Request, res: Response) => {
+  app.get("/api/auth/verify-email", verifyEmailLimiter, async (req: Request, res: Response) => {
     try {
       const { token } = req.query;
       if (!token || typeof token !== "string") {
@@ -277,13 +299,19 @@ export function registerAuthRoutes(app: Express): void {
         return res.status(400).json({ error: "Invalid verification token" });
       }
 
+      // Check token expiry (H4)
+      if (user.emailVerificationExpiry && user.emailVerificationExpiry < new Date()) {
+        return res.status(400).json({ error: "Verification link has expired. Please request a new one." });
+      }
+
       await db.update(usersTable)
-        .set({ emailVerified: "true", emailVerificationToken: null })
+        .set({ emailVerified: "true", emailVerificationToken: null, emailVerificationExpiry: null })
         .where(eq(usersTable.id, user.id));
 
+      structuredLog({ level: "info", source: "auth", message: "Email verified", userId: user.id });
       res.json({ success: true, message: "Email verified successfully" });
     } catch (error) {
-      console.error("Email verification error:", error);
+      structuredLog({ level: "error", source: "auth", message: "Email verification error", error: error instanceof Error ? error.message : String(error) });
       res.status(500).json({ error: "Failed to verify email" });
     }
   });

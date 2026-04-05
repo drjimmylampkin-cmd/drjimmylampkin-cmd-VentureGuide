@@ -4,6 +4,7 @@ import { db } from './db';
 import { users } from '@shared/schema';
 import { eq } from 'drizzle-orm';
 import type { UserRole } from './roleConfig';
+import { AUTH_CONFIG } from './config/constants';
 
 export async function authenticateUser(username: string, password: string) {
   const [user] = await db.select()
@@ -30,8 +31,9 @@ export async function createUser(
   password: string,
   role: UserRole = 'user'
 ) {
-  const hashedPassword = await bcrypt.hash(password, 10);
+  const hashedPassword = await bcrypt.hash(password, AUTH_CONFIG.BCRYPT_ROUNDS);
   const emailVerificationToken = randomBytes(32).toString('hex');
+  const emailVerificationExpiry = new Date(Date.now() + AUTH_CONFIG.EMAIL_VERIFICATION_EXPIRY_MS);
 
   const [newUser] = await db.insert(users).values({
     username,
@@ -39,6 +41,7 @@ export async function createUser(
     password: hashedPassword,
     role,
     emailVerificationToken,
+    emailVerificationExpiry,
   }).returning();
 
   const { password: _, ...userWithoutPassword } = newUser;

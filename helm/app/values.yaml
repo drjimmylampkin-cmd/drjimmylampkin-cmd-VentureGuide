@@ -36,6 +36,13 @@ env:
 
 secretName: ventureguide-secrets
 
+serviceAccount:
+  create: true
+  name: ""
+
+networkPolicy:
+  enabled: true
+
 livenessProbe:
   httpGet:
     path: /api/health

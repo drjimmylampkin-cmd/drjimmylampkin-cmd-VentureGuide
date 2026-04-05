@@ -16,3 +16,14 @@ Create a default fully qualified app name.
 {{- printf "%s" $name | trunc 63 | trimSuffix "-" }}
 {{- end }}
 {{- end }}
+
+{{/*
+Service account name
+*/}}
+{{- define "ventureguide.serviceAccountName" -}}
+{{- if .Values.serviceAccount.name }}
+{{- .Values.serviceAccount.name }}
+{{- else }}
+{{- include "ventureguide.fullname" . }}
+{{- end }}
+{{- end }}

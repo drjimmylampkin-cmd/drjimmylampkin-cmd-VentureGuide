@@ -9,9 +9,11 @@ terraform {
 
   # Remote state — configure bucket/key/region via TF_BACKEND_* env vars or tfvars before applying
   backend "s3" {
-    bucket = "ventureguide-tfstate"
-    key    = "prod/terraform.tfstate"
-    region = "us-east-1"
+    bucket         = "ventureguide-tfstate"
+    key            = "prod/terraform.tfstate"
+    region         = "us-east-1"
+    encrypt        = true
+    dynamodb_table = "ventureguide-tfstate-locks"
   }
 }
 
@@ -82,7 +84,9 @@ resource "aws_db_instance" "postgres" {
   skip_final_snapshot  = false
   final_snapshot_identifier = "${var.project_name}-final-snapshot"
   deletion_protection  = true
-  backup_retention_period = 7
+  backup_retention_period = 30
+  backup_window           = "02:00-03:00"
+  multi_az                = true
 
   tags = local.common_tags
 }

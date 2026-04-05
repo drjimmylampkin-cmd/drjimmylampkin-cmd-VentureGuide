@@ -1,12 +1,13 @@
 import type { Express, Request, Response } from "express";
 import { z } from "zod";
 import { db } from "../db";
-import { documentTemplates, savedDocuments } from "@shared/schema";
+import { documentTemplates, savedDocuments, auditLogs } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
 import { generateDocument, seedDocumentTemplates } from "../documentGenerator";
 import { getUserById } from "../auth";
 import { getSessionUserId } from "./auth";
 import { hasPermission } from "../roleConfig";
+import { structuredLog } from "../index";
 import type { UserRole } from "../roleConfig";
 
 const PRO_ROLES = new Set<string>(["admin", "developer", "pro"]);
@@ -85,8 +86,20 @@ export function registerDocumentRoutes(app: Express): void {
             content: result.content,
             inputs,
           });
+          // Audit log for document generation (H8)
+          await db.insert(auditLogs).values({
+            userId: docUserId,
+            action: "document_generated",
+            resourceType: "document",
+            resourceId: templateSlug,
+            details: { templateName: template.name, proOnly: template.proOnly },
+            ipAddress: req.ip ?? null,
+            userAgent: req.headers["user-agent"] ?? null,
+          }).catch((e) => {
+            structuredLog({ level: "warn", source: "documents", message: "Failed to write audit log", error: String(e) });
+          });
         } catch (saveErr) {
-          console.error("Error saving document to user account:", saveErr);
+          structuredLog({ level: "error", source: "documents", message: "Error saving document to user account", error: saveErr instanceof Error ? saveErr.message : String(saveErr) });
         }
       }
 

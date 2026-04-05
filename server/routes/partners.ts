@@ -1,7 +1,8 @@
 import type { Express, Request, Response } from "express";
 import { db } from "../db";
 import { partners, partnerClicks } from "@shared/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
+import { PAGINATION_CONFIG } from "../config/constants";
 
 async function upsertMissingPartners() {
   const expectedPartners: { name: string; data: typeof partners.$inferInsert }[] = [
@@ -338,10 +339,14 @@ export function registerPartnerRoutes(app: Express): void {
     try {
       const category = req.query.category as string | undefined;
       const wizardStep = req.query.wizardStep ? parseInt(req.query.wizardStep as string) : undefined;
+      const limit = Math.max(PAGINATION_CONFIG.MIN_LIMIT, Math.min(parseInt(req.query.limit as string) || 100, PAGINATION_CONFIG.MAX_LIMIT));
+      const offset = Math.max(PAGINATION_CONFIG.MIN_OFFSET, parseInt(req.query.offset as string) || 0);
 
       let allPartners = await db.select().from(partners)
         .where(eq(partners.active, "true"))
-        .orderBy(partners.category, partners.name);
+        .orderBy(partners.category, partners.name)
+        .limit(limit)
+        .offset(offset);
 
       if (category) {
         allPartners = allPartners.filter(p => p.category === category);
@@ -350,7 +355,11 @@ export function registerPartnerRoutes(app: Express): void {
         allPartners = allPartners.filter(p => p.wizardSteps && p.wizardSteps.includes(wizardStep));
       }
 
-      res.json({ data: allPartners });
+      const [countResult] = await db.select({ count: sql<number>`count(*)` })
+        .from(partners)
+        .where(eq(partners.active, "true"));
+
+      res.json({ data: allPartners, total: Number(countResult.count) });
     } catch (error) {
       console.error("Error fetching partners:", error);
       res.status(500).json({ error: "Failed to fetch partners" });

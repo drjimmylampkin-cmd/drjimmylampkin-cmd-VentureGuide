@@ -17,13 +17,62 @@ import { registerEmailLeadRoutes } from "./routes/email-leads";
 import { registerWizardRoutes } from "./routes/wizard";
 import { registerStripeRoutes } from "./routes/stripe";
 import { registerChecklistRoutes } from "./routes/checklist";
+import { RATE_LIMIT_CONFIG } from "./config/constants";
 
 const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 100,
+  windowMs: RATE_LIMIT_CONFIG.GLOBAL.windowMs,
+  max: RATE_LIMIT_CONFIG.GLOBAL.max,
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: "Too many requests, please try again later." }
+});
+
+export const loginLimiter = rateLimit({
+  windowMs: RATE_LIMIT_CONFIG.LOGIN.windowMs,
+  max: RATE_LIMIT_CONFIG.LOGIN.max,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many login attempts, please try again later." },
+});
+
+export const registerLimiter = rateLimit({
+  windowMs: RATE_LIMIT_CONFIG.REGISTER.windowMs,
+  max: RATE_LIMIT_CONFIG.REGISTER.max,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many registration attempts, please try again later." },
+});
+
+export const forgotPasswordLimiter = rateLimit({
+  windowMs: RATE_LIMIT_CONFIG.FORGOT_PASSWORD.windowMs,
+  max: RATE_LIMIT_CONFIG.FORGOT_PASSWORD.max,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many password reset requests, please try again later." },
+});
+
+export const verifyEmailLimiter = rateLimit({
+  windowMs: RATE_LIMIT_CONFIG.VERIFY_EMAIL.windowMs,
+  max: RATE_LIMIT_CONFIG.VERIFY_EMAIL.max,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many verification attempts, please try again later." },
+});
+
+export const agentRefreshLimiter = rateLimit({
+  windowMs: RATE_LIMIT_CONFIG.AGENT_REFRESH.windowMs,
+  max: RATE_LIMIT_CONFIG.AGENT_REFRESH.max,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many agent refresh requests, please try again later." },
+});
+
+export const emailLeadLimiter = rateLimit({
+  windowMs: RATE_LIMIT_CONFIG.EMAIL_LEAD_CAPTURE.windowMs,
+  max: RATE_LIMIT_CONFIG.EMAIL_LEAD_CAPTURE.max,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many email capture requests, please try again later." },
 });
 
 export async function registerRoutes(

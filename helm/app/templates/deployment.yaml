@@ -14,6 +14,7 @@ spec:
       labels:
         app: {{ include "ventureguide.name" . }}
     spec:
+      serviceAccountName: {{ include "ventureguide.serviceAccountName" . }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 1001

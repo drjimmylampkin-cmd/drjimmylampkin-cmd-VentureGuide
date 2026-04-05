@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { runResourceAgent, seedResources } from "../resourceAgent";
 import { getUserById } from "../auth";
 import { hasPermission } from "../roleConfig";
+import { agentRefreshLimiter } from "../routes";
 
 export function registerResourceRoutes(app: Express): void {
   seedResources().catch(err => console.error("Error seeding resources:", err));
@@ -21,7 +22,7 @@ export function registerResourceRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/agents/resources/refresh", async (req: Request, res: Response) => {
+  app.post("/api/agents/resources/refresh", agentRefreshLimiter, async (req: Request, res: Response) => {
     try {
       const userId = req.session?.userId || null;
 

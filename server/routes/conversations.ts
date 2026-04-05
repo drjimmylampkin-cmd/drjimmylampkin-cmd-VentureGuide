@@ -57,10 +57,21 @@ export function registerConversationRoutes(app: Express): void {
   });
 
   app.get("/api/conversations/:id/messages", async (req: Request, res: Response) => {
+    const userId = getSessionUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     try {
       const conversationId = parseInt(req.params.id);
       if (isNaN(conversationId)) {
         return res.status(400).json({ error: "Invalid conversation ID" });
+      }
+      // Verify ownership (M1)
+      const [conv] = await db.select().from(conversations)
+        .where(eq(conversations.id, conversationId))
+        .limit(1);
+      if (!conv || conv.userId !== userId) {
+        return res.status(404).json({ error: "Conversation not found" });
       }
       const msgs = await conversationService.getMessages(conversationId);
       res.json(msgs);
@@ -71,12 +82,24 @@ export function registerConversationRoutes(app: Express): void {
   });
 
   app.post("/api/conversations/:id/messages", async (req: Request, res: Response) => {
+    const userId = getSessionUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     try {
       const conversationId = parseInt(req.params.id);
       if (isNaN(conversationId)) {
         return res.status(400).json({ error: "Invalid conversation ID" });
       }
-      
+
+      // Verify ownership (M1)
+      const [conv] = await db.select().from(conversations)
+        .where(eq(conversations.id, conversationId))
+        .limit(1);
+      if (!conv || conv.userId !== userId) {
+        return res.status(404).json({ error: "Conversation not found" });
+      }
+
       const parsed = sendMessageSchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid request", details: parsed.error.issues });
