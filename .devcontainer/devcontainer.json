@@ -1,6 +1,7 @@
 {
   "name": "VentureGuide SaaS Dev Environment",
-  "image": "mcr.microsoft.com/devcontainers/typescript-node:20",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:1-20",
+  "updateRemoteUserUID": true,
   "features": {
     "ghcr.io/devcontainers/features/docker-in-docker:2": {},
     "ghcr.io/devcontainers/features/kubectl-helm-minikube:1": {},
