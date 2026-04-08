@@ -11,6 +11,7 @@ import { correlationIdMiddleware } from "./middleware/correlation-id";
 import { selfHealingAgent } from "./agents/self-healing";
 import { runMigrations } from "stripe-replit-sync";
 import { getStripeSync } from "./stripeClient";
+import { ensureDefaultUsers } from "./seed-users";
 
 const app = express();
 const httpServer = createServer(app);
@@ -274,6 +275,14 @@ app.use((req, res, next) => {
 
 (async () => {
   await registerRoutes(httpServer, app);
+
+  try {
+    await ensureDefaultUsers();
+    log("Default users ensured");
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    log(`User seeding skipped or failed: ${message}`);
+  }
 
   try {
     const databaseUrl = process.env.DATABASE_URL;

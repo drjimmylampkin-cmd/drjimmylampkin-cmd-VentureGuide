@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { db } from './db';
 import { users } from '@shared/schema';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 const USERS_TO_CREATE = [
   {
@@ -23,28 +23,36 @@ const USERS_TO_CREATE = [
 
 const PASSWORD = 'Delta12S#T';
 
-async function seedUsers() {
-  console.log('Seeding users...');
-  
+export async function ensureDefaultUsers() {
   const hashedPassword = await bcrypt.hash(PASSWORD, 10);
   
   for (const userData of USERS_TO_CREATE) {
     try {
       const existingUser = await db.select()
         .from(users)
-        .where(eq(users.username, userData.username))
+        .where(sql`lower(${users.username}) = ${userData.username.toLowerCase()}`)
         .limit(1);
-      
+
+      const existingByEmail = existingUser.length === 0
+        ? await db.select().from(users).where(eq(users.email, userData.email)).limit(1)
+        : [];
+
       if (existingUser.length > 0) {
-        console.log(`User ${userData.username} already exists, updating...`);
         await db.update(users)
           .set({
             email: userData.email,
             password: hashedPassword,
             role: userData.role,
           })
-          .where(eq(users.username, userData.username));
-        console.log(`Updated user: ${userData.username} (${userData.role})`);
+          .where(sql`lower(${users.username}) = ${userData.username.toLowerCase()}`);
+      } else if (existingByEmail.length > 0) {
+        await db.update(users)
+          .set({
+            username: userData.username,
+            password: hashedPassword,
+            role: userData.role,
+          })
+          .where(eq(users.email, userData.email));
       } else {
         await db.insert(users).values({
           username: userData.username,
@@ -52,23 +60,24 @@ async function seedUsers() {
           password: hashedPassword,
           role: userData.role,
         });
-        console.log(`Created user: ${userData.username} (${userData.role})`);
       }
     } catch (error: any) {
-      if (error.code === '23505') {
-        console.log(`User with email ${userData.email} already exists, skipping...`);
-      } else {
-        console.error(`Error creating user ${userData.username}:`, error.message);
+      if (error.code !== '23505') {
+        console.error(`Error seeding user ${userData.username}:`, error.message);
       }
     }
   }
-  
-  console.log('\n=== Users Seeded Successfully ===');
-  console.log('Username: jmlampkinjr, Role: developer');
-  console.log('Username: Admin787, Role: admin');
-  console.log('Username: Admin187, Role: user');
-  
-  process.exit(0);
 }
 
-seedUsers().catch(console.error);
+if (process.argv[1]?.includes('seed-users')) {
+  console.log('Seeding users...');
+  ensureDefaultUsers()
+    .then(() => {
+      console.log('Users seeded successfully');
+      process.exit(0);
+    })
+    .catch((err) => {
+      console.error('Seed failed:', err);
+      process.exit(1);
+    });
+}
