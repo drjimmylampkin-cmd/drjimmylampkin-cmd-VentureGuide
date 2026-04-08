@@ -1,13 +1,14 @@
 import bcrypt from 'bcryptjs';
 import { db } from './db';
 import { users } from '@shared/schema';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { getRoleByEmail, type UserRole } from './roleConfig';
 
 export async function authenticateUser(username: string, password: string) {
+  const normalizedUsername = username.toLowerCase();
   const [user] = await db.select()
     .from(users)
-    .where(eq(users.username, username))
+    .where(sql`lower(${users.username}) = ${normalizedUsername}`)
     .limit(1);
 
   if (!user) {

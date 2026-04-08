@@ -6,16 +6,16 @@ import { eq } from 'drizzle-orm';
 const USERS_TO_CREATE = [
   {
     username: 'jmlampkinjr',
-    email: 'jimmy.lampkin@RavDevTech.com',
+    email: 'jimmy.lampkin@ravdevtech.com',
     role: 'developer',
   },
   {
-    username: 'Admin787',
+    username: 'admin787',
     email: 'bts@ravdevtech.com',
     role: 'admin',
   },
   {
-    username: 'Admin187',
+    username: 'admin187',
     email: 'admin187@ravdevtech.com',
     role: 'user',
   },
