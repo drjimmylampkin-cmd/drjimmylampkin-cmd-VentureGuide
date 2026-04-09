@@ -8,10 +8,20 @@ import { WebhookHandlers } from "../webhookHandlers";
 import type Stripe from "stripe";
 
 export function registerStripeRoutes(app: Express): void {
-  app.post("/api/stripe/create-checkout-session", async (req: Request, res: Response) => {
-    const userId = getSessionUserId(req);
-    if (!userId) {
-      return res.status(401).json({ error: "You must be logged in to upgrade" });
+  const getStripeErrorMessage = (error: unknown, fallback: string): string => {
+    if (error instanceof Error && error.message.toLowerCase().includes("claim your sandbox")) {
+      return error.message;
+    }
+    return fallback;
+  };
+
+  app.get("/api/stripe/config", async (_req: Request, res: Response) => {
+    try {
+      const publishableKey = await getStripePublishableKey();
+      res.json({ publishableKey });
+    } catch (error) {
+      console.error("Error getting Stripe config:", error);
+      res.status(500).json({ error: getStripeErrorMessage(error, "Failed to get Stripe configuration") });
     }
 
     try {
@@ -48,10 +58,9 @@ export function registerStripeRoutes(app: Express): void {
       });
 
       res.json({ url: session.url });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Unknown error";
-      console.error("Failed to create checkout session:", message);
-      res.status(500).json({ error: "Failed to start checkout" });
+    } catch (error) {
+      console.error("Error creating checkout session:", error);
+      res.status(500).json({ error: getStripeErrorMessage(error, "Failed to create checkout session") });
     }
   });
 
@@ -75,11 +84,10 @@ export function registerStripeRoutes(app: Express): void {
         return_url: `${origin}/dashboard`,
       });
 
-      res.json({ url: portalSession.url });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Unknown error";
-      console.error("Failed to create portal session:", message);
-      res.status(500).json({ error: "Failed to open subscription management" });
+      res.json({ url: session.url });
+    } catch (error) {
+      console.error("Error creating customer portal session:", error);
+      res.status(500).json({ error: getStripeErrorMessage(error, "Failed to create customer portal session") });
     }
   });
 
@@ -116,112 +124,14 @@ export function registerStripeRoutes(app: Express): void {
         console.warn("StripeSync webhook processing skipped (non-Replit env):", message);
       }
 
-      let event: Stripe.Event;
-      try {
-        const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
-        const sig2 = Array.isArray(sig) ? sig[0] : sig;
-        if (webhookSecret && sig2) {
-          const { default: Stripe } = await import("stripe");
-          const stripeVerifier = new Stripe(process.env.STRIPE_SECRET_KEY ?? "", { apiVersion: "2026-03-25.dahlia" as any });
-          event = stripeVerifier.webhooks.constructEvent(rawBody, sig2, webhookSecret);
-        } else {
-          event = JSON.parse(rawBody.toString()) as Stripe.Event;
-        }
-      } catch (err) {
-        const message = err instanceof Error ? err.message : "Unknown error";
-        console.error("Stripe webhook signature verification failed:", message);
-        return res.status(400).json({ error: `Webhook error: ${message}` });
-      }
-
-      try {
-        switch (event.type) {
-          case "checkout.session.completed": {
-            const session = event.data.object as Stripe.Checkout.Session;
-            const userId = session.metadata?.userId;
-            const stripeCustomerId = typeof session.customer === "string" ? session.customer : undefined;
-
-            if (userId) {
-              await storage.updateUser(userId, {
-                role: "pro",
-                subscriptionStatus: "active",
-                ...(stripeCustomerId ? { stripeCustomerId } : {}),
-              });
-              eventBus.emit("stripe.event", { type: event.type, objectId: stripeCustomerId ?? "" });
-            }
-            break;
-          }
-          case "customer.subscription.created":
-          case "customer.subscription.updated": {
-            const subscription = event.data.object as Stripe.Subscription;
-            const customerId = typeof subscription.customer === "string"
-              ? subscription.customer
-              : subscription.customer.id;
-            const user = await storage.getUserByStripeCustomerId(customerId);
-            if (user) {
-              const isActive = ["active", "trialing"].includes(subscription.status);
-              await storage.updateUser(user.id, {
-                subscriptionStatus: subscription.status,
-                role: isActive ? "pro" : "user",
-              });
-            }
-            eventBus.emit("stripe.event", { type: event.type, objectId: customerId });
-            break;
-          }
-          case "customer.subscription.deleted": {
-            const subscription = event.data.object as Stripe.Subscription;
-            const customerId = typeof subscription.customer === "string"
-              ? subscription.customer
-              : subscription.customer.id;
-            const user = await storage.getUserByStripeCustomerId(customerId);
-            if (user) {
-              await storage.updateUser(user.id, {
-                subscriptionStatus: "cancelled",
-                role: "user",
-              });
-            }
-            eventBus.emit("stripe.event", { type: event.type, objectId: customerId });
-            break;
-          }
-          case "invoice.payment_succeeded": {
-            const invoice = event.data.object as Stripe.Invoice;
-            const customerId = typeof invoice.customer === "string"
-              ? invoice.customer
-              : invoice.customer?.id ?? "";
-            if (customerId) {
-              const user = await storage.getUserByStripeCustomerId(customerId);
-              if (user && user.subscriptionStatus !== "active") {
-                await storage.updateUser(user.id, { subscriptionStatus: "active", role: "pro" });
-              }
-            }
-            break;
-          }
-          case "invoice.payment_failed": {
-            const invoice = event.data.object as Stripe.Invoice;
-            const customerId = typeof invoice.customer === "string"
-              ? invoice.customer
-              : invoice.customer?.id ?? "";
-            if (customerId) {
-              const user = await storage.getUserByStripeCustomerId(customerId);
-              if (user) {
-                await storage.updateUser(user.id, {
-                  subscriptionStatus: "past_due",
-                  role: "user",
-                });
-                eventBus.emit("stripe.event", { type: event.type, objectId: customerId });
-              }
-            }
-            break;
-          }
-          default:
-            break;
-        }
-      } catch (appErr) {
-        const appMessage = appErr instanceof Error ? appErr.message : "Unknown error";
-        console.error("Stripe webhook app processing failed:", appMessage);
-        return res.status(500).json({ error: "Webhook app processing failed" });
-      }
-
-      res.json({ received: true });
+      const subscription = await stripeService.getActiveSubscriptionByCustomer(customer.id as string);
+      
+      res.json({ 
+        hasActiveSubscription: !!subscription,
+      });
+    } catch (error) {
+      console.error("Error checking subscription status:", error);
+      res.status(500).json({ error: getStripeErrorMessage(error, "Failed to check subscription status") });
     }
   );
 }
