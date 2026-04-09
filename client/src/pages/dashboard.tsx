@@ -22,6 +22,17 @@ interface WizardProgressData {
   updatedAt: string;
 }
 
+interface WizardSelectionState {
+  name?: string;
+  abbr?: string;
+}
+
+interface WizardProgressFields {
+  businessName?: string;
+  nameSuffix?: string;
+  selectedState?: WizardSelectionState;
+}
+
 interface SavedDocumentData {
   id: number;
   templateSlug: string;
@@ -162,6 +173,7 @@ export default function Dashboard() {
   if (loading || !user) return null;
 
   const progress = progressData?.data;
+  const progressFields = (progress?.data ?? {}) as WizardProgressFields;
   const documents = docsData?.data || [];
   const compliance = complianceData?.data;
 
@@ -251,17 +263,17 @@ export default function Dashboard() {
                       })}
                     </div>
 
-                    {!!progress.data?.businessName && (
+                    {progressFields.businessName && (
                       <div className="flex flex-wrap gap-3 mt-2">
                         <div className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-700 rounded-lg px-3 py-1.5">
                           <Building2 className="h-3.5 w-3.5" />
-                          {String(progress.data.businessName)}
-                          {progress.data.nameSuffix ? ` ${String(progress.data.nameSuffix)}` : ""}
+                          {progressFields.businessName}
+                          {progressFields.nameSuffix ? ` ${progressFields.nameSuffix}` : ""}
                         </div>
-                        {(progress.data.selectedState as { name: string } | undefined)?.name && (
+                        {progressFields.selectedState?.name && (
                           <div className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-700 rounded-lg px-3 py-1.5">
                             <MapPin className="h-3.5 w-3.5" />
-                            {(progress.data.selectedState as { name: string }).name}
+                            {progressFields.selectedState.name}
                           </div>
                         )}
                       </div>

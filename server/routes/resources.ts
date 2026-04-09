@@ -5,9 +5,13 @@ import { eq } from "drizzle-orm";
 import { runResourceAgent, seedResources } from "../resourceAgent";
 import { getUserById } from "../auth";
 import { hasPermission } from "../roleConfig";
+import { runStartupTask } from "../startupTasks";
+import { enqueueJob } from "../jobQueue";
 
 export function registerResourceRoutes(app: Express): void {
-  seedResources().catch(err => console.error("Error seeding resources:", err));
+  void runStartupTask("seed resources", async () => {
+    await seedResources();
+  });
 
   app.get("/api/resources", async (_req: Request, res: Response) => {
     try {
@@ -37,6 +41,19 @@ export function registerResourceRoutes(app: Express): void {
       const role = user.role as "admin" | "developer" | "user";
       if (!hasPermission(role, 'canManageContent')) {
         return res.status(403).json({ error: "Insufficient permissions. Admin or developer role required." });
+      }
+
+      const runAsync = req.query.async === "true";
+      if (runAsync) {
+        const job = enqueueJob("content_generation", { source: "resources_refresh", userId }, async () => {
+          return runResourceAgent();
+        });
+        return res.status(202).json({
+          success: true,
+          queued: true,
+          jobId: job.id,
+          message: "Resource refresh queued",
+        });
       }
 
       const result = await runResourceAgent();

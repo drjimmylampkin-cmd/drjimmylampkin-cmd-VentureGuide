@@ -6,9 +6,31 @@ import { runFundingAgent, seedFundingOptions } from "../fundingAgent";
 import { getUserById } from "../auth";
 import { hasPermission } from "../roleConfig";
 import { getSessionUserId } from "./auth";
+import { stripeService } from "../stripeService";
+import { runStartupTask } from "../startupTasks";
+import { enqueueJob } from "../jobQueue";
+
+const PRO_ONLY_CATEGORIES = ["minority", "international", "intl-alternative"];
+
+async function checkProStatus(req: Request): Promise<boolean> {
+  try {
+    const userId = getSessionUserId(req);
+    if (!userId) return false;
+    const user = await getUserById(userId);
+    if (!user) return false;
+    const customer = await stripeService.getCustomerByEmail(user.email);
+    if (!customer) return false;
+    const subscription = await stripeService.getActiveSubscriptionByCustomer(customer.id as string);
+    return !!subscription;
+  } catch {
+    return false;
+  }
+}
 
 export function registerFundingRoutes(app: Express): void {
-  seedFundingOptions().catch(err => console.error("Error seeding funding options:", err));
+  void runStartupTask("seed funding options", async () => {
+    await seedFundingOptions();
+  });
 
   app.get("/api/funding", async (_req: Request, res: Response) => {
     try {
@@ -39,6 +61,19 @@ export function registerFundingRoutes(app: Express): void {
       const role = user.role as "admin" | "developer" | "user";
       if (!hasPermission(role, 'canManageContent')) {
         return res.status(403).json({ error: "Insufficient permissions. Admin or developer role required." });
+      }
+
+      const runAsync = req.query.async === "true";
+      if (runAsync) {
+        const job = enqueueJob("content_generation", { source: "funding_refresh", userId }, async () => {
+          return runFundingAgent();
+        });
+        return res.status(202).json({
+          success: true,
+          queued: true,
+          jobId: job.id,
+          message: "Funding refresh queued",
+        });
       }
 
       const result = await runFundingAgent();

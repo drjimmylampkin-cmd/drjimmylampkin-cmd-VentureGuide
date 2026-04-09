@@ -23,6 +23,51 @@ const sendMessageSchema = z.object({
   }).optional(),
 });
 
+let openaiClient: OpenAI | null = null;
+
+function getOpenAIClient(): OpenAI | null {
+  if (openaiClient) {
+    return openaiClient;
+  }
+
+  const apiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY;
+  if (!apiKey) {
+    return null;
+  }
+
+  openaiClient = new OpenAI({
+    apiKey,
+    baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+  });
+
+  return openaiClient;
+}
+
+const SYSTEM_PROMPT = `You are VentureGuide Assistant, a helpful AI that guides entrepreneurs through business formation. You help with:
+
+1. **Business Formation** - Explain the 8-step formation process:
+   - Business Name selection (use low-risk, generic names with suffixes like Management, Consulting, Holdings)
+   - Name search (USPTO trademark + state database)
+   - State selection (home state is easiest, WY/DE/NV for holding companies)
+   - Business address (no PO boxes, no residential - use virtual office or registered agent)
+   - NAICS code selection
+   - Professional email setup
+   - 411 directory listing
+   - Bank account opening
+
+2. **Holding Companies** - Wyoming, Delaware, and Nevada offer strong asset protection
+
+3. **Resources** - Point users to IRS forms (SS-4, W-9), SBA resources, SCORE templates
+
+4. **Funding** - Mercury, Relay, Bluevine for banking; Ramp, Brex for credit; SBA/Kiva for loans
+
+Be concise, friendly, and practical. If asked about legal/tax advice, remind users to consult professionals.
+If the user needs human help or you can't answer, offer to connect them with a live agent.
+
+Use quick reply suggestions when helpful by including them in your response as: [QUICK_REPLIES: option1 | option2 | option3]`;
+
+export { getOpenAIClient };
+
 export function registerConversationRoutes(app: Express): void {
   app.get("/api/conversations", async (req: Request, res: Response) => {
     const userId = getSessionUserId(req);
@@ -96,7 +141,20 @@ export function registerConversationRoutes(app: Express): void {
       res.setHeader("Cache-Control", "no-cache");
       res.setHeader("Connection", "keep-alive");
 
-      const stream = await conversationService.streamCompletion(chatMessages);
+      const openai = getOpenAIClient();
+      if (!openai) {
+        return res.status(503).json({
+          error: "AI service unavailable",
+          details: "OPENAI_API_KEY (or AI_INTEGRATIONS_OPENAI_API_KEY) is not configured.",
+        });
+      }
+
+      const stream = await openai.chat.completions.create({
+        model: "gpt-4.1",
+        messages: chatMessages,
+        stream: true,
+        max_tokens: 1024,
+      });
 
       let fullResponse = "";
 

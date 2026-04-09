@@ -37,16 +37,14 @@ const PRO_FEATURES = [
   { text: "Early Access to New Features", included: true, highlight: true },
 ];
 
-const COMPARISON_TABLE = [
-  { feature: "Formation Wizard", free: "Full access", pro: "Full access" },
-  { feature: "Document Templates", free: "4 basic", pro: "All 15 templates" },
-  { feature: "AI Name Generator", free: "5 per day", pro: "Unlimited" },
-  { feature: "AI Chat Support", free: "Standard", pro: "Priority" },
-  { feature: "Checklist Items", free: "12 items", pro: "All 18 items" },
-  { feature: "Compliance Alerts", free: "View only", pro: "Email alerts" },
-  { feature: "Document Export", free: "Copy text", pro: "PDF export" },
-  { feature: "Partner Deals", free: "Standard", pro: "Exclusive deals" },
-];
+export default function Pricing() {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [portalLoading, setPortalLoading] = useState(false);
+  const { toast } = useToast();
+  const { user } = useAuth();
+  const { isPro } = useSubscription();
 
 const TESTIMONIALS = [
   {

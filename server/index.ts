@@ -7,11 +7,7 @@ import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import crypto from "crypto";
-import { correlationIdMiddleware } from "./middleware/correlation-id";
-import { selfHealingAgent } from "./agents/self-healing";
-import { runMigrations } from "stripe-replit-sync";
-import { getStripeSync } from "./stripeClient";
-import { ensureDefaultUsers } from "./seed-users";
+import { observabilityMiddleware } from "./observability";
 
 const app = express();
 const httpServer = createServer(app);
@@ -217,6 +213,7 @@ const validateBody = (req: Request, res: Response, next: NextFunction) => {
 };
 
 app.use(validateBody);
+app.use(observabilityMiddleware);
 
 export function log(message: string, source = "express") {
   const formattedTime = new Date().toLocaleTimeString("en-US", {
@@ -305,10 +302,8 @@ app.use((req, res, next) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";
 
-    console.error("Unhandled error:", err);
-    if (!res.headersSent) {
-      res.status(status).json({ error: message });
-    }
+    console.error("Unhandled route error:", err);
+    res.status(status).json({ message });
   });
 
   // importantly only setup vite in development and after

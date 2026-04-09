@@ -15,8 +15,9 @@ import { registerToolRoutes } from "./routes/tools";
 import { registerPartnerRoutes } from "./routes/partners";
 import { registerEmailLeadRoutes } from "./routes/email-leads";
 import { registerWizardRoutes } from "./routes/wizard";
-import { registerStripeRoutes } from "./routes/stripe";
-import { registerChecklistRoutes } from "./routes/checklist";
+import { hasDatabaseConfig, hasOpenAIConfig } from "./startupTasks";
+import { getMetricsSnapshot } from "./observability";
+import { getJob, listJobs } from "./jobQueue";
 
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -46,18 +47,27 @@ export async function registerRoutes(
       status: "ok",
       timestamp: new Date().toISOString(),
       uptime: process.uptime(),
-      version: process.env.npm_package_version ?? "unknown",
+      dependencies: {
+        databaseConfigured: hasDatabaseConfig(),
+        openaiConfigured: hasOpenAIConfig(),
+      },
     });
   });
 
-  // ── Readiness (DB connectivity check) ─────────────────────────────────────
-  app.get("/api/ready", async (_req: Request, res: Response) => {
-    try {
-      await db.execute(sql`SELECT 1`);
-      res.json({ status: "ready", db: "ok", timestamp: new Date().toISOString() });
-    } catch {
-      res.status(503).json({ status: "degraded", db: "error", timestamp: new Date().toISOString() });
+  app.get("/api/metrics", (_req: Request, res: Response) => {
+    res.json(getMetricsSnapshot());
+  });
+
+  app.get("/api/jobs", (_req: Request, res: Response) => {
+    res.json({ data: listJobs(100) });
+  });
+
+  app.get("/api/jobs/:jobId", (req: Request, res: Response) => {
+    const job = getJob(req.params.jobId);
+    if (!job) {
+      return res.status(404).json({ error: "Job not found" });
     }
+    return res.json({ data: job });
   });
 
   registerAuthRoutes(app);

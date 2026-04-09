@@ -6,13 +6,12 @@ import { eq, and } from "drizzle-orm";
 import { generateDocument, seedDocumentTemplates } from "../documentGenerator";
 import { getUserById } from "../auth";
 import { getSessionUserId } from "./auth";
-import { hasPermission } from "../roleConfig";
-import type { UserRole } from "../roleConfig";
-
-const PRO_ROLES = new Set<string>(["admin", "developer", "pro"]);
+import { runStartupTask } from "../startupTasks";
 
 export function registerDocumentRoutes(app: Express): void {
-  seedDocumentTemplates().catch(err => console.error("Error seeding document templates:", err));
+  void runStartupTask("seed document templates", async () => {
+    await seedDocumentTemplates();
+  });
 
   app.get("/api/documents/types", async (_req: Request, res: Response) => {
     try {

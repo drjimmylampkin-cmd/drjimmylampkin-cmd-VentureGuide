@@ -2,6 +2,7 @@ import type { Express, Request, Response } from "express";
 import { db } from "../db";
 import { partners, partnerClicks } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
+import { runStartupTask } from "../startupTasks";
 
 async function upsertMissingPartners() {
   const expectedPartners: { name: string; data: typeof partners.$inferInsert }[] = [
@@ -332,7 +333,9 @@ async function seedPartners() {
 }
 
 export function registerPartnerRoutes(app: Express): void {
-  seedPartners().catch(err => console.error("Error seeding partners:", err));
+  void runStartupTask("seed partners", async () => {
+    await seedPartners();
+  });
 
   app.get("/api/partners", async (req: Request, res: Response) => {
     try {

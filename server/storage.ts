@@ -28,7 +28,14 @@ export class DbStorage implements IStorage {
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const [user] = await db.insert(users).values(insertUser).returning();
+    const id = randomUUID();
+    const user: User = {
+      ...insertUser,
+      id,
+      role: insertUser.role ?? "user",
+      createdAt: new Date(),
+    };
+    this.users.set(id, user);
     return user;
   }
 
