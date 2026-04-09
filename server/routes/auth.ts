@@ -88,7 +88,7 @@ export function registerAuthRoutes(app: Express): void {
       const { username, password } = req.body;
       
       if (!username || !password) {
-        return res.status(400).json({ error: "Username and password are required" });
+        return res.status(400).json({ error: "Username or email and password are required" });
       }
 
       const user = await authenticateUser(username, password);
