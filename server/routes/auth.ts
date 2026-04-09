@@ -55,31 +55,24 @@ export function registerAuthRoutes(app: Express): void {
 
       const user = await createUser(username, email, password);
 
-      req.session.regenerate((err) => {
+      (req.session as any).userId = user.id;
+      (req.session as any).userRole = user.role;
+      
+      req.session.save((err) => {
         if (err) {
-          console.error("Session regeneration error:", err);
-          return res.status(500).json({ error: "Registration failed" });
+          console.error("Session save error:", err);
+          return res.status(500).json({ error: "Registration failed. Please try again." });
         }
-        
-        (req.session as any).userId = user.id;
-        (req.session as any).userRole = user.role;
-        
-        req.session.save((err) => {
-          if (err) {
-            console.error("Session save error:", err);
-            return res.status(500).json({ error: "Registration failed" });
-          }
-          res.status(201).json({
-            success: true,
-            user: {
-              id: user.id,
-              username: user.username,
-              email: user.email,
-              role: user.role,
-            },
-          });
-          eventBus.emit("user.registered", { userId: user.id, email: user.email, role: user.role });
+        res.status(201).json({
+          success: true,
+          user: {
+            id: user.id,
+            username: user.username,
+            email: user.email,
+            role: user.role,
+          },
         });
+        eventBus.emit("user.registered", { userId: user.id, email: user.email, role: user.role });
       });
     } catch (error: any) {
       if (error.code === '23505') {
@@ -104,34 +97,27 @@ export function registerAuthRoutes(app: Express): void {
         return res.status(401).json({ error: "Invalid credentials" });
       }
 
-      req.session.regenerate((err) => {
+      (req.session as any).userId = user.id;
+      (req.session as any).userRole = user.role;
+      
+      req.session.save((err) => {
         if (err) {
-          console.error("Session regeneration error:", err);
-          return res.status(500).json({ error: "Authentication failed" });
+          console.error("Session save error:", err);
+          return res.status(500).json({ error: "Authentication failed. Please try again." });
         }
-        
-        (req.session as any).userId = user.id;
-        (req.session as any).userRole = user.role;
-        
-        req.session.save((err) => {
-          if (err) {
-            console.error("Session save error:", err);
-            return res.status(500).json({ error: "Authentication failed" });
-          }
-          res.json({ 
-            success: true, 
-            user: {
-              id: user.id,
-              username: user.username,
-              email: user.email,
-              role: user.role,
-            },
-          });
+        res.json({ 
+          success: true, 
+          user: {
+            id: user.id,
+            username: user.username,
+            email: user.email,
+            role: user.role,
+          },
         });
       });
     } catch (error) {
       console.error("Login error:", error);
-      res.status(500).json({ error: "Authentication failed" });
+      res.status(500).json({ error: "Authentication failed. Please try again." });
     }
   });
 
