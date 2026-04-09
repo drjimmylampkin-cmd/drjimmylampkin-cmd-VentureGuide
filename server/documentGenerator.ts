@@ -4,10 +4,17 @@ import { documentTemplates } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 
-const openai = new OpenAI({
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-});
+let _openai: OpenAI | null = null;
+function getOpenAI(): OpenAI {
+  if (!_openai) {
+    _openai = new OpenAI({
+      apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+      baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+    });
+  }
+  return _openai;
+}
+const openai = new Proxy({} as OpenAI, { get(_t, p) { return (getOpenAI() as any)[p]; } });
 
 const DOCUMENT_SYSTEM_PROMPT = `You are a professional business document generator for VentureGuide, a business formation platform. You create well-structured, professional business documents based on the provided template instructions and user inputs.
 

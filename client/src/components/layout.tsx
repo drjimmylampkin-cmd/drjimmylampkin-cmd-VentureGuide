@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useLocation } from "wouter";
-import { Rocket, Menu, LayoutDashboard, LogOut, User, Sun, Moon } from "lucide-react";
+import { Rocket, Menu, LayoutDashboard, LogOut, User, Sun, Moon, Crown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useAuth } from "@/lib/auth";
@@ -23,8 +23,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
     { name: "Funding", href: "/funding" },
     { name: "Compliance", href: "/compliance" },
     { name: "Documents", href: "/documents" },
-    { name: "Pricing", href: "/pricing" },
     ...(user ? [{ name: "Dashboard", href: "/dashboard" }] : []),
+    ...(!user || !["admin", "developer", "pro"].includes(user.role ?? "") ? [{ name: "Pricing", href: "/pricing" }] : []),
   ];
 
   return (
@@ -33,7 +33,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <header className="w-full max-w-5xl glass rounded-2xl shadow-sm/5 transition-all duration-300">
           <div className="px-6 h-16 flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2 group">
-              <div className="bg-gradient-to-br from-brand-500 to-brand-700 text-white p-1.5 rounded-lg shadow-lg shadow-brand-500/20 group-hover:shadow-brand-500/30 transition-all">
+              <div className="bg-linear-to-br from-brand-500 to-brand-700 text-white p-1.5 rounded-lg shadow-lg shadow-brand-500/20 group-hover:shadow-brand-500/30 transition-all">
                 <Rocket className="h-5 w-5" />
               </div>
               <span className="font-heading font-bold text-lg tracking-tight text-foreground">
@@ -114,7 +114,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   <Link href="/funding" className="text-lg font-medium text-foreground">Funding</Link>
                   <Link href="/compliance" className="text-lg font-medium text-foreground">Compliance</Link>
                   <Link href="/documents" className="text-lg font-medium text-foreground">Documents</Link>
-                  <Link href="/pricing" className="text-lg font-medium text-foreground">Pricing</Link>
+                  {(!user || !["admin", "developer", "pro"].includes(user.role ?? "")) && (
+                    <Link href="/pricing" className="text-lg font-medium text-brand-600 dark:text-brand-400 flex items-center gap-2">
+                      <Crown className="h-5 w-5" /> Pricing
+                    </Link>
+                  )}
                   {user && (
                     <>
                       <div className="h-px bg-border my-2" />
@@ -192,6 +196,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <li><Link href="/tools/name-generator" className="hover:text-brand-600 transition-colors">Name Generator</Link></li>
                 <li><Link href="/checklist" className="hover:text-brand-600 transition-colors">Post-Formation Checklist</Link></li>
                 <li><Link href="/partners" className="hover:text-brand-600 transition-colors">Recommended Partners</Link></li>
+                <li><Link href="/pricing" className="hover:text-brand-600 transition-colors font-semibold text-brand-600 dark:text-brand-400">Pricing</Link></li>
               </ul>
             </div>
 

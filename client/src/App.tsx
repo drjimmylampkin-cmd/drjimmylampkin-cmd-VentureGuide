@@ -1,4 +1,5 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, useLocation } from "wouter";
+import React, { useState, useEffect } from "react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -8,7 +9,6 @@ import Home from "@/pages/home";
 import Formation from "@/pages/formation";
 import Resources from "@/pages/resources";
 import Funding from "@/pages/funding";
-import Pricing from "@/pages/pricing";
 import Compliance from "@/pages/compliance";
 import Documents from "@/pages/documents";
 import Login from "@/pages/login";
@@ -19,11 +19,14 @@ import Partners from "@/pages/partners";
 import Privacy from "@/pages/privacy";
 import Terms from "@/pages/terms";
 import Dashboard from "@/pages/dashboard";
-import { useState, useEffect } from "react";
+import Pricing from "@/pages/pricing";
+import ForgotPassword from "@/pages/forgot-password";
+import ResetPassword from "@/pages/reset-password";
+import Admin from "@/pages/admin";
 import { motion, AnimatePresence } from "framer-motion";
 import { NetworkStatus } from "@/components/ui-custom/network-status";
 import { ChatWidget } from "@/components/ui-custom/chat-widget";
-import { AuthProvider } from "@/lib/auth";
+import { AuthProvider, useAuth } from "@/lib/auth";
 import { ThemeProvider } from "@/lib/theme";
 import faviconLogo from "/favicon.png";
 
@@ -38,7 +41,7 @@ function SplashScreen({ onComplete }: { onComplete: () => void }) {
       initial={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.5 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-brand-600 via-brand-700 to-brand-800"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-linear-to-br from-brand-600 via-brand-700 to-brand-800"
     >
       <motion.div
         initial={{ scale: 0.8, opacity: 0 }}
@@ -85,7 +88,7 @@ function SplashScreen({ onComplete }: { onComplete: () => void }) {
             initial={{ x: "-100%" }}
             animate={{ x: "100%" }}
             transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
-            className="h-full w-1/2 bg-gradient-to-r from-white/30 via-white/80 to-white/30 rounded-full"
+            className="h-full w-1/2 bg-linear-to-r from-white/30 via-white/80 to-white/30 rounded-full"
           />
         </motion.div>
         <motion.p
@@ -101,6 +104,31 @@ function SplashScreen({ onComplete }: { onComplete: () => void }) {
   );
 }
 
+/**
+ * ProtectedRoute — redirects unauthenticated visitors to /login.
+ * Must be rendered inside AuthProvider.
+ */
+function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
+  const { user, loading } = useAuth();
+  const [, navigate] = useLocation();
+
+  useEffect(() => {
+    if (!loading && !user) {
+      navigate("/login");
+    }
+  }, [user, loading, navigate]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-brand-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+  if (!user) return null;
+  return <Component />;
+}
+
 function Router() {
   return (
     <Switch>
@@ -114,10 +142,17 @@ function Router() {
       <Route path="/tools/name-generator" component={NameGenerator} />
       <Route path="/checklist" component={Checklist} />
       <Route path="/partners" component={Partners} />
-      <Route path="/dashboard" component={Dashboard} />
+      <Route path="/pricing" component={Pricing} />
+      <Route path="/dashboard">
+        <ProtectedRoute component={Dashboard} />
+      </Route>
+      <Route path="/admin">
+        <ProtectedRoute component={Admin} />
+      </Route>
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
-      <Route path="/pricing" component={Pricing} />
+      <Route path="/forgot-password" component={ForgotPassword} />
+      <Route path="/reset-password" component={ResetPassword} />
       <Route path="/privacy" component={Privacy} />
       <Route path="/terms" component={Terms} />
       <Route component={NotFound} />

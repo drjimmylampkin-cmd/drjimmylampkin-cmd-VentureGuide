@@ -3,8 +3,10 @@ import { db } from "../db";
 import { users as usersTable } from "@shared/schema";
 import { authenticateUser, getUserById, createUser, getUserByEmail } from "../auth";
 import { hasPermission } from "../roleConfig";
-import { stripeService } from "../stripeService";
 import { eq } from "drizzle-orm";
+import { eventBus } from "../lib/event-bus";
+import bcrypt from "bcryptjs";
+import { randomBytes } from "crypto";
 
 export function getSessionUserId(req: Request): string | null {
   return (req.session as any)?.userId || null;
@@ -53,20 +55,18 @@ export function registerAuthRoutes(app: Express): void {
 
       const user = await createUser(username, email, password);
 
-      req.session.regenerate((err) => {
+      (req.session as any).userId = user.id;
+      (req.session as any).userRole = user.role;
+
+      req.session.save((err) => {
         if (err) {
-          console.error("Session regeneration error:", err);
-          return res.status(500).json({ error: "Registration failed" });
-        }
-        
-        (req.session as any).userId = user.id;
-        (req.session as any).userRole = user.role;
-        
-        req.session.save((err) => {
-          if (err) {
-            console.error("Session save error:", err);
-            return res.status(500).json({ error: "Registration failed" });
+          console.error("Session save error:", err);
+          if (!res.headersSent) {
+            return res.status(500).json({ error: "Registration failed. Please try again." });
           }
+          return;
+        }
+        if (!res.headersSent) {
           res.status(201).json({
             success: true,
             user: {
@@ -76,14 +76,17 @@ export function registerAuthRoutes(app: Express): void {
               role: user.role,
             },
           });
-        });
+        }
+        eventBus.emit("user.registered", { userId: user.id, email: user.email, role: user.role });
       });
     } catch (error: any) {
-      if (error.code === '23505') {
-        return res.status(400).json({ error: "Username or email already exists" });
+      if (!res.headersSent) {
+        if (error.code === '23505') {
+          return res.status(400).json({ error: "Username or email already exists" });
+        }
+        console.error("Registration error:", error);
+        res.status(500).json({ error: "Registration failed" });
       }
-      console.error("Registration error:", error);
-      res.status(500).json({ error: "Registration failed" });
     }
   });
 
@@ -92,31 +95,29 @@ export function registerAuthRoutes(app: Express): void {
       const { username, password } = req.body;
       
       if (!username || !password) {
-        return res.status(400).json({ error: "Username and password are required" });
+        return res.status(400).json({ error: "Username or email and password are required" });
       }
 
       const user = await authenticateUser(username, password);
-      
+
       if (!user) {
         return res.status(401).json({ error: "Invalid credentials" });
       }
 
-      req.session.regenerate((err) => {
+      (req.session as any).userId = user.id;
+      (req.session as any).userRole = user.role;
+
+      req.session.save((err) => {
         if (err) {
-          console.error("Session regeneration error:", err);
-          return res.status(500).json({ error: "Authentication failed" });
-        }
-        
-        (req.session as any).userId = user.id;
-        (req.session as any).userRole = user.role;
-        
-        req.session.save((err) => {
-          if (err) {
-            console.error("Session save error:", err);
-            return res.status(500).json({ error: "Authentication failed" });
+          console.error("Session save error:", err);
+          if (!res.headersSent) {
+            return res.status(500).json({ error: "Authentication failed. Please try again." });
           }
-          res.json({ 
-            success: true, 
+          return;
+        }
+        if (!res.headersSent) {
+          res.json({
+            success: true,
             user: {
               id: user.id,
               username: user.username,
@@ -124,11 +125,13 @@ export function registerAuthRoutes(app: Express): void {
               role: user.role,
             },
           });
-        });
+        }
       });
     } catch (error) {
       console.error("Login error:", error);
-      res.status(500).json({ error: "Authentication failed" });
+      if (!res.headersSent) {
+        res.status(500).json({ error: "Authentication failed. Please try again." });
+      }
     }
   });
 
@@ -188,35 +191,92 @@ export function registerAuthRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/auth/pro-status", async (req: Request, res: Response) => {
+  app.post("/api/auth/forgot-password", async (req: Request, res: Response) => {
     try {
-      const userId = getSessionUserId(req);
-
-      if (!userId) {
-        return res.json({ isPro: false });
+      const { email } = req.body;
+      if (!email) {
+        return res.status(400).json({ error: "Email is required" });
       }
 
-      const user = await getUserById(userId);
+      const user = await getUserByEmail(email.toLowerCase());
+      // Always respond with success to prevent email enumeration
       if (!user) {
-        return res.json({ isPro: false });
+        return res.json({ success: true, message: "If that email exists, a reset link has been sent." });
       }
 
-      try {
-        const customer = await stripeService.getCustomerByEmail(user.email);
-        if (customer) {
-          const subscription = await stripeService.getActiveSubscriptionByCustomer(customer.id as string);
-          if (subscription) {
-            return res.json({ isPro: true });
-          }
-        }
-      } catch (stripeError) {
-        console.error("Stripe subscription check failed for pro-status:", stripeError);
-      }
+      const token = randomBytes(32).toString("hex");
+      const expiry = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
 
-      return res.json({ isPro: false });
+      await db.update(usersTable)
+        .set({ passwordResetToken: token, passwordResetExpiry: expiry })
+        .where(eq(usersTable.id, user.id));
+
+      // Log the token for now; integrate a mail service to send the link
+      console.info(`[password-reset] Token for ${email}: ${token}`);
+      eventBus.emit("user.passwordResetRequested", { userId: user.id, email: user.email, token });
+
+      res.json({ success: true, message: "If that email exists, a reset link has been sent." });
     } catch (error) {
-      console.error("Error checking pro status:", error);
-      res.json({ isPro: false });
+      console.error("Forgot-password error:", error);
+      res.status(500).json({ error: "Failed to process request" });
     }
   });
+
+  app.post("/api/auth/reset-password", async (req: Request, res: Response) => {
+    try {
+      const { token, password } = req.body;
+      if (!token || !password) {
+        return res.status(400).json({ error: "Token and new password are required" });
+      }
+
+      if (password.length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password)) {
+        return res.status(400).json({ error: "Password must be at least 8 characters and contain uppercase, lowercase, and a number" });
+      }
+
+      const [user] = await db.select().from(usersTable)
+        .where(eq(usersTable.passwordResetToken, token))
+        .limit(1);
+
+      if (!user || !user.passwordResetExpiry || user.passwordResetExpiry < new Date()) {
+        return res.status(400).json({ error: "Invalid or expired reset token" });
+      }
+
+      const hashedPassword = await bcrypt.hash(password, 10);
+      await db.update(usersTable)
+        .set({ password: hashedPassword, passwordResetToken: null, passwordResetExpiry: null })
+        .where(eq(usersTable.id, user.id));
+
+      res.json({ success: true, message: "Password updated successfully" });
+    } catch (error) {
+      console.error("Reset-password error:", error);
+      res.status(500).json({ error: "Failed to reset password" });
+    }
+  });
+
+  app.get("/api/auth/verify-email", async (req: Request, res: Response) => {
+    try {
+      const { token } = req.query;
+      if (!token || typeof token !== "string") {
+        return res.status(400).json({ error: "Verification token is required" });
+      }
+
+      const [user] = await db.select().from(usersTable)
+        .where(eq(usersTable.emailVerificationToken, token))
+        .limit(1);
+
+      if (!user) {
+        return res.status(400).json({ error: "Invalid verification token" });
+      }
+
+      await db.update(usersTable)
+        .set({ emailVerified: "true", emailVerificationToken: null })
+        .where(eq(usersTable.id, user.id));
+
+      res.json({ success: true, message: "Email verified successfully" });
+    } catch (error) {
+      console.error("Email verification error:", error);
+      res.status(500).json({ error: "Failed to verify email" });
+    }
+  });
+
 }

@@ -4,10 +4,17 @@ import { resources } from "@shared/schema";
 import { sql, eq } from "drizzle-orm";
 import { z } from "zod";
 
-const openai = new OpenAI({
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
-  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-});
+let _openai: OpenAI | null = null;
+function getOpenAI(): OpenAI {
+  if (!_openai) {
+    _openai = new OpenAI({
+      apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+      baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+    });
+  }
+  return _openai;
+}
+const openai = new Proxy({} as OpenAI, { get(_t, p) { return (getOpenAI() as any)[p]; } });
 
 const RESOURCE_AGENT_PROMPT = `You are a business resource research AI agent for VentureGuide, a business formation platform. Your job is to curate a comprehensive library of official forms, templates, guides, and tools that help entrepreneurs start and manage businesses in the United States.
 

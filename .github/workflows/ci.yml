@@ -1,0 +1,92 @@
+name: VentureGuide CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-test-secure:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ventureguide
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ventureguide
+      NODE_ENV: test
+      SESSION_SECRET: ci-test-secret-not-for-production
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript type-check
+        run: npm run check
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run tests
+        run: npm test
+
+      - name: Security scan (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+
+      - name: Build application
+        run: npm run build
+
+      - name: Build Docker image
+        run: docker build -t ventureguide:${{ github.sha }} .
+
+  deploy:
+    needs: build-test-secure
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy to production
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          # Push image and trigger deployment via Render/Railway deploy hook.
+          # Set DEPLOY_HOST (e.g. https://api.render.com/deploy/srv-xxx?key=yyy)
+          # and DEPLOY_TOKEN in repository secrets.
+          if [ -n "$DEPLOY_HOST" ]; then
+            curl -s -o /dev/null -w "%{http_code}" \
+              -X POST "$DEPLOY_HOST" \
+              -H "Authorization: Bearer ${DEPLOY_TOKEN}" \
+              -H "Content-Type: application/json" \
+              -d "{\"imageTag\":\"${IMAGE_TAG}\"}"
+          else
+            echo "DEPLOY_HOST secret not set — skipping deployment trigger"
+          fi

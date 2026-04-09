@@ -6,12 +6,13 @@ import { Badge } from "@/components/ui/badge";
 import {
   LayoutDashboard, FileText, ClipboardList, AlertCircle, Calendar,
   ChevronRight, Loader2, Download, Trash2, Play, CheckCircle2,
-  MapPin, Building2, Clock
+  MapPin, Building2, Clock, Zap, Crown, ShieldCheck
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { stripeApi } from "@/lib/api";
 
 interface WizardProgressData {
   id: number;
@@ -57,6 +58,43 @@ export default function Dashboard() {
   const [, setLocation] = useLocation();
   const { user, loading } = useAuth();
   const queryClient = useQueryClient();
+  const [upgrading, setUpgrading] = useState(false);
+  const [upgradeMessage, setUpgradeMessage] = useState<string | null>(null);
+
+  const isPro = user ? ["admin", "developer", "pro"].includes(user.role) : false;
+
+  // Detect Stripe redirect query params
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("upgrade") === "success") {
+      setUpgradeMessage("Payment successful! Your Pro plan is being activated.");
+      window.history.replaceState({}, "", "/dashboard");
+    } else if (params.get("upgrade") === "cancelled") {
+      setUpgradeMessage(null);
+      window.history.replaceState({}, "", "/dashboard");
+    }
+  }, []);
+
+  const handleUpgrade = async () => {
+    setUpgrading(true);
+    try {
+      const { url } = await stripeApi.createCheckoutSession();
+      if (url) window.location.href = url;
+    } catch {
+      setUpgrading(false);
+    }
+  };
+
+  const [managingSubscription, setManagingSubscription] = useState(false);
+  const handleManageSubscription = async () => {
+    setManagingSubscription(true);
+    try {
+      const { url } = await stripeApi.createPortalSession();
+      if (url) window.location.href = url;
+    } catch {
+      setManagingSubscription(false);
+    }
+  };
 
   useEffect(() => {
     if (!loading && !user) {
@@ -129,7 +167,7 @@ export default function Dashboard() {
 
   return (
     <Layout>
-      <div className="bg-gradient-to-b from-brand-50/50 to-white dark:from-slate-900 dark:to-slate-950 py-12 border-b border-slate-100 dark:border-slate-800">
+      <div className="bg-linear-to-b from-brand-50/50 to-white dark:from-slate-900 dark:to-slate-950 py-12 border-b border-slate-100 dark:border-slate-800">
         <div className="container mx-auto px-4 max-w-6xl">
           <div className="flex items-center gap-3 mb-2">
             <Badge variant="secondary" className="bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300 border-0">
@@ -213,12 +251,12 @@ export default function Dashboard() {
                       })}
                     </div>
 
-                    {progress.data?.businessName && (
+                    {!!progress.data?.businessName && (
                       <div className="flex flex-wrap gap-3 mt-2">
                         <div className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-700 rounded-lg px-3 py-1.5">
                           <Building2 className="h-3.5 w-3.5" />
-                          {progress.data.businessName as string}
-                          {progress.data.nameSuffix ? ` ${progress.data.nameSuffix}` : ""}
+                          {String(progress.data.businessName)}
+                          {progress.data.nameSuffix ? ` ${String(progress.data.nameSuffix)}` : ""}
                         </div>
                         {(progress.data.selectedState as { name: string } | undefined)?.name && (
                           <div className="flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-700 rounded-lg px-3 py-1.5">
@@ -281,7 +319,7 @@ export default function Dashboard() {
                         className="flex items-center justify-between p-4 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 transition-colors"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <FileText className="h-5 w-5 text-blue-500 flex-shrink-0" />
+                          <FileText className="h-5 w-5 text-blue-500 shrink-0" />
                           <div className="min-w-0">
                             <p className="font-medium text-slate-900 dark:text-white truncate">{doc.title}</p>
                             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -289,7 +327,7 @@ export default function Dashboard() {
                             </p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2 flex-shrink-0">
+                        <div className="flex items-center gap-2 shrink-0">
                           <Button
                             variant="ghost"
                             size="sm"
@@ -410,6 +448,100 @@ export default function Dashboard() {
                 </div>
               </CardContent>
             </Card>
+
+            {upgradeMessage && (
+              <div className="p-3 bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 rounded-lg">
+                <p className="text-sm text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  {upgradeMessage}
+                </p>
+              </div>
+            )}
+
+            {isPro ? (
+              <Card className="shadow-sm border-brand-300 dark:border-brand-700 bg-linear-to-br from-brand-50 to-indigo-50 dark:from-brand-900/20 dark:to-indigo-900/20" data-testid="card-pro-active">
+                <CardContent className="p-6">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="w-10 h-10 rounded-xl bg-brand-100 dark:bg-brand-900/50 flex items-center justify-center">
+                      <Crown className="h-5 w-5 text-brand-600 dark:text-brand-400" />
+                    </div>
+                    <div>
+                      <h3 className="font-semibold text-slate-900 dark:text-white">Pro Plan</h3>
+                      <Badge className="bg-brand-100 text-brand-700 border-brand-200 dark:bg-brand-900/50 dark:text-brand-300 dark:border-brand-700 mt-0.5">
+                        <CheckCircle2 className="h-3 w-3 mr-1" /> Active
+                      </Badge>
+                    </div>
+                  </div>
+                  <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-400 mb-4">
+                    {[
+                      "All 15 document templates",
+                      "Unlimited AI name generation",
+                      "Priority AI chat support",
+                      "Compliance deadline alerts",
+                      "Advanced checklist items",
+                    ].map((feat) => (
+                      <li key={feat} className="flex items-center gap-2">
+                        <ShieldCheck className="h-4 w-4 text-brand-600 dark:text-brand-400 shrink-0" />
+                        {feat}
+                      </li>
+                    ))}
+                  </ul>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleManageSubscription()}
+                    disabled={managingSubscription}
+                    className="w-full border-brand-300 text-brand-700 hover:bg-brand-50 dark:border-brand-700 dark:text-brand-300 dark:hover:bg-brand-900/30"
+                    data-testid="button-manage-subscription"
+                  >
+                    {managingSubscription ? (
+                      <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Loading...</>
+                    ) : (
+                      "Manage Subscription"
+                    )}
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : (
+              <Card className="shadow-lg border-0 overflow-hidden" data-testid="card-pro-upgrade">
+                <div className="bg-linear-to-br from-brand-600 via-brand-700 to-indigo-700 p-6 text-white relative">
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/2" />
+                  <div className="relative z-10">
+                    <div className="flex items-center gap-2 mb-3">
+                      <Crown className="h-5 w-5 text-brand-200" />
+                      <span className="text-sm font-semibold text-brand-200">Upgrade to Pro</span>
+                    </div>
+                    <p className="text-2xl font-bold mb-1">$9<span className="text-sm font-normal text-brand-200">/month</span></p>
+                    <p className="text-sm text-brand-100 mb-4">Unlock the full power of VentureGuide</p>
+                    <ul className="space-y-2 text-sm text-brand-100 mb-5">
+                      {[
+                        "All 15 document templates",
+                        "Unlimited AI tools",
+                        "Compliance alerts",
+                        "Priority support",
+                      ].map((feat) => (
+                        <li key={feat} className="flex items-center gap-2">
+                          <Zap className="h-3.5 w-3.5 text-brand-300 shrink-0" />
+                          {feat}
+                        </li>
+                      ))}
+                    </ul>
+                    <Button
+                      onClick={() => void handleUpgrade()}
+                      disabled={upgrading}
+                      className="w-full bg-white text-brand-700 hover:bg-white/90 shadow-lg"
+                      data-testid="button-dashboard-upgrade"
+                    >
+                      {upgrading ? (
+                        <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Processing...</>
+                      ) : (
+                        <><Crown className="h-4 w-4 mr-2" /> Upgrade Now</>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            )}
           </div>
         </div>
       </div>

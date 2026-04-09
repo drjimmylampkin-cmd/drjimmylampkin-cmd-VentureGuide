@@ -5,7 +5,11 @@ packages = ["unzip"]
 
 [agent]
 expertMode = true
-integrations = ["javascript_openai_ai_integrations:2.0.0", "stripe:2.0.0"]
+integrations = ["javascript_openai_ai_integrations:2.0.0", "stripe:1.0.0"]
+
+[integrations.stripe]
+stripeApiVersion = "2026-03-25.dahlia"
+autoExpandLists = true
 
 [workflows]
 runButton = "Project"
@@ -23,13 +27,13 @@ args = "Start application"
 name = "Start application"
 author = "agent"
 
+[workflows.workflow.metadata]
+outputType = "webview"
+
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "npm run dev"
 waitForPort = 5000
-
-[workflows.workflow.metadata]
-outputType = "webview"
 
 [[ports]]
 localPort = 5000
@@ -41,5 +45,5 @@ timeoutMs = 120000
 
 [deployment]
 deploymentTarget = "autoscale"
-run = ["npm", "run", "start"]
+run = ["node", "./dist/index.cjs"]
 build = ["npm", "run", "build"]

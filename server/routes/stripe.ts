@@ -1,8 +1,11 @@
 import type { Express, Request, Response } from "express";
-import { stripeService } from "../stripeService";
-import { getStripePublishableKey } from "../stripeClient";
-import { getUserById } from "../auth";
+import { storage } from "../storage";
+import { eventBus } from "../lib/event-bus";
 import { getSessionUserId } from "./auth";
+import { getUserById } from "../auth";
+import { getUncachableStripeClient, getStripePublishableKey } from "../stripeClient";
+import { WebhookHandlers } from "../webhookHandlers";
+import type Stripe from "stripe";
 
 export function registerStripeRoutes(app: Express): void {
   const getStripeErrorMessage = (error: unknown, fallback: string): string => {
@@ -20,84 +23,39 @@ export function registerStripeRoutes(app: Express): void {
       console.error("Error getting Stripe config:", error);
       res.status(500).json({ error: getStripeErrorMessage(error, "Failed to get Stripe configuration") });
     }
-  });
 
-  app.get("/api/products", async (_req: Request, res: Response) => {
     try {
-      const rows = await stripeService.listProductsWithPrices();
-      
-      const productsMap = new Map<string, any>();
-      for (const row of rows as any[]) {
-        if (!productsMap.has(row.product_id)) {
-          productsMap.set(row.product_id, {
-            id: row.product_id,
-            name: row.product_name,
-            description: row.product_description,
-            active: row.product_active,
-            metadata: row.product_metadata,
-            prices: []
-          });
-        }
-        if (row.price_id) {
-          productsMap.get(row.product_id).prices.push({
-            id: row.price_id,
-            unit_amount: row.unit_amount,
-            currency: row.currency,
-            recurring: row.recurring,
-            active: row.price_active,
-          });
-        }
+      const stripe = await getUncachableStripeClient();
+      const user = await getUserById(userId);
+
+      const customerParam: any =
+        user?.stripeCustomerId
+          ? { customer: user.stripeCustomerId }
+          : { customer_email: user?.email };
+
+      const origin = req.headers.origin ?? `${req.protocol}://${req.headers.host}`;
+
+      const products = await stripe.products.search({ query: "name:'VentureGuide Pro' AND active:'true'" });
+      let priceId: string | undefined;
+
+      if (products.data.length > 0) {
+        const prices = await stripe.prices.list({ product: products.data[0].id, active: true, type: 'recurring' });
+        priceId = prices.data.find(p => p.recurring?.interval === 'month')?.id;
       }
 
-      res.json({ data: Array.from(productsMap.values()) });
-    } catch (error) {
-      console.error("Error fetching products:", error);
-      res.status(500).json({ error: "Failed to fetch products" });
-    }
-  });
-
-  app.post("/api/checkout", async (req: Request, res: Response) => {
-    try {
-      const { priceId } = req.body;
-      
       if (!priceId) {
-        return res.status(400).json({ error: "Price ID is required" });
+        return res.status(500).json({ error: "Pro plan is not configured yet. Please run the seed script." });
       }
 
-      let checkoutEmail: string | null = null;
-      const userId = getSessionUserId(req);
-      if (userId) {
-        const user = await getUserById(userId);
-        if (user) {
-          checkoutEmail = user.email;
-        }
-      }
-      if (!checkoutEmail) {
-        checkoutEmail = req.body.email || null;
-      }
-
-      let customerId: string;
-      
-      if (checkoutEmail) {
-        const existingCustomer = await stripeService.getCustomerByEmail(checkoutEmail);
-        if (existingCustomer) {
-          customerId = existingCustomer.id as string;
-        } else {
-          const newCustomer = await stripeService.createCustomer(checkoutEmail);
-          customerId = newCustomer.id;
-        }
-      } else {
-        return res.status(400).json({ error: "Please log in or provide an email to subscribe" });
-      }
-
-      const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0] || req.get('host')}`;
-      
-      const session = await stripeService.createCheckoutSession(
-        customerId,
-        priceId,
-        `${baseUrl}/pricing?success=true`,
-        `${baseUrl}/pricing?canceled=true`
-      );
+      const session = await stripe.checkout.sessions.create({
+        ...customerParam,
+        mode: "subscription",
+        line_items: [{ price: priceId, quantity: 1 }],
+        success_url: `${origin}/dashboard?upgrade=success`,
+        cancel_url: `${origin}/dashboard?upgrade=cancelled`,
+        metadata: { userId },
+        allow_promotion_codes: true,
+      });
 
       res.json({ url: session.url });
     } catch (error) {
@@ -106,29 +64,25 @@ export function registerStripeRoutes(app: Express): void {
     }
   });
 
-  app.post("/api/customer-portal", async (req: Request, res: Response) => {
+  app.post("/api/stripe/create-portal-session", async (req: Request, res: Response) => {
+    const userId = getSessionUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "You must be logged in" });
+    }
+
     try {
-      const userId = getSessionUserId(req);
-      if (!userId) {
-        return res.status(401).json({ error: "Authentication required" });
-      }
-
       const user = await getUserById(userId);
-      if (!user) {
-        return res.status(401).json({ error: "User not found" });
+      if (!user?.stripeCustomerId) {
+        return res.status(400).json({ error: "No active subscription found" });
       }
 
-      const customer = await stripeService.getCustomerByEmail(user.email);
-      if (!customer) {
-        return res.status(404).json({ error: "No subscription found for this account" });
-      }
+      const stripe = await getUncachableStripeClient();
+      const origin = req.headers.origin ?? `${req.protocol}://${req.headers.host}`;
 
-      const baseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0] || req.get('host')}`;
-      
-      const session = await stripeService.createCustomerPortalSession(
-        customer.id as string,
-        `${baseUrl}/pricing`
-      );
+      const portalSession = await stripe.billingPortal.sessions.create({
+        customer: user.stripeCustomerId,
+        return_url: `${origin}/dashboard`,
+      });
 
       res.json({ url: session.url });
     } catch (error) {
@@ -137,21 +91,37 @@ export function registerStripeRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/subscription/status", async (req: Request, res: Response) => {
+  app.get("/api/stripe/config", async (_req: Request, res: Response) => {
     try {
-      const userId = getSessionUserId(req);
-      if (!userId) {
-        return res.json({ hasActiveSubscription: false });
+      const publishableKey = await getStripePublishableKey();
+      res.json({ publishableKey });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unknown error";
+      console.error("Failed to get Stripe config:", message);
+      res.status(500).json({ error: "Stripe is not configured" });
+    }
+  });
+
+  app.post(
+    "/api/stripe/webhook",
+    async (req: Request, res: Response) => {
+      const sig = req.headers["stripe-signature"];
+      if (!sig) {
+        return res.status(400).json({ error: "Missing stripe-signature header" });
       }
 
-      const user = await getUserById(userId);
-      if (!user) {
-        return res.json({ hasActiveSubscription: false });
+      const rawBody = req.rawBody;
+      if (!rawBody) {
+        return res.status(400).json({ error: "Missing raw request body" });
       }
 
-      const customer = await stripeService.getCustomerByEmail(user.email);
-      if (!customer) {
-        return res.json({ hasActiveSubscription: false });
+      try {
+        const signature = Array.isArray(sig) ? sig[0] : sig;
+        await WebhookHandlers.processWebhook(rawBody, signature);
+      } catch (err) {
+        // StripeSync is Replit-only — log and continue to manual processing below
+        const message = err instanceof Error ? err.message : "Unknown error";
+        console.warn("StripeSync webhook processing skipped (non-Replit env):", message);
       }
 
       const subscription = await stripeService.getActiveSubscriptionByCustomer(customer.id as string);
@@ -163,5 +133,5 @@ export function registerStripeRoutes(app: Express): void {
       console.error("Error checking subscription status:", error);
       res.status(500).json({ error: getStripeErrorMessage(error, "Failed to check subscription status") });
     }
-  });
+  );
 }
