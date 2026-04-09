@@ -7,10 +7,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import {
-  Sparkles, Loader2, ShieldCheck, AlertTriangle, Copy, Check, Building2, Lightbulb, ArrowRight
+  Sparkles, Loader2, ShieldCheck, AlertTriangle, Copy, Check, Building2, Lightbulb, ArrowRight, Crown, Lock
 } from "lucide-react";
 import { US_STATES } from "@/lib/data";
 import { Link } from "wouter";
+import { useAuth } from "@/lib/auth";
+import { ProUpgradeBanner } from "@/components/ui-custom/pro-upgrade-banner";
 
 interface NameSuggestion {
   name: string;
@@ -27,14 +29,18 @@ const INDUSTRIES = [
 ];
 
 export default function NameGenerator() {
+  const { user } = useAuth();
+  const isPro = user ? ["admin", "developer", "pro"].includes(user.role) : false;
   const [industry, setIndustry] = useState("");
   const [keywords, setKeywords] = useState("");
   const [state, setState] = useState("");
   const [entityType, setEntityType] = useState("");
+  const [nameStyle, setNameStyle] = useState("");
   const [loading, setLoading] = useState(false);
   const [names, setNames] = useState<NameSuggestion[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+  const [generateCount, setGenerateCount] = useState(0);
 
   const handleGenerate = async () => {
     if (!industry) return;
@@ -60,6 +66,7 @@ export default function NameGenerator() {
         return;
       }
       setNames(data.data);
+      setGenerateCount(prev => prev + 1);
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -147,10 +154,38 @@ export default function NameGenerator() {
                   </Select>
                 </div>
 
+                <div className="relative">
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <Label className="text-sm font-medium text-slate-700">Name Style</Label>
+                    {!isPro && (
+                      <Badge className="bg-brand-100 text-brand-700 border-brand-200 text-[10px] px-1.5 py-0">
+                        <Crown className="h-2.5 w-2.5 mr-0.5" /> Pro
+                      </Badge>
+                    )}
+                  </div>
+                  <Select value={nameStyle} onValueChange={setNameStyle} disabled={!isPro}>
+                    <SelectTrigger className={!isPro ? "opacity-60" : ""}>
+                      <SelectValue placeholder={isPro ? "Select style" : "Pro only"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="modern">Modern & Minimal</SelectItem>
+                      <SelectItem value="classic">Classic & Traditional</SelectItem>
+                      <SelectItem value="creative">Creative & Unique</SelectItem>
+                      <SelectItem value="geographic">Geographic & Regional</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {!isPro && (
+                    <p className="text-[10px] text-slate-400 mt-1 flex items-center gap-1">
+                      <Lock className="h-2.5 w-2.5" /> Upgrade to unlock name styles
+                    </p>
+                  )}
+                </div>
+
                 <Button
                   onClick={handleGenerate}
-                  disabled={!industry || loading}
+                  disabled={!industry || loading || (!isPro && generateCount >= 5)}
                   className="w-full bg-brand-600 hover:bg-brand-700"
+                  data-testid="button-generate-names"
                 >
                   {loading ? (
                     <>
@@ -164,6 +199,21 @@ export default function NameGenerator() {
                     </>
                   )}
                 </Button>
+
+                {!isPro && (
+                  <div className="text-center">
+                    <p className="text-xs text-slate-400">
+                      {generateCount}/5 free generations used
+                    </p>
+                    {generateCount >= 3 && (
+                      <Link href="/pricing">
+                        <span className="text-xs text-brand-600 font-medium hover:underline cursor-pointer">
+                          Upgrade for unlimited
+                        </span>
+                      </Link>
+                    )}
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>
@@ -233,7 +283,7 @@ export default function NameGenerator() {
                     variant="outline"
                     size="sm"
                     onClick={handleGenerate}
-                    disabled={loading}
+                    disabled={loading || (!isPro && generateCount >= 5)}
                     className="text-brand-600 border-brand-200 hover:bg-brand-50"
                   >
                     <Sparkles className="h-3.5 w-3.5 mr-1.5" />
@@ -296,11 +346,19 @@ export default function NameGenerator() {
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center">
                   <p className="text-sm text-slate-500">
                     Like a name? Click "Use Name" to start the formation wizard, or{" "}
-                    <button onClick={handleGenerate} className="text-brand-600 font-medium hover:underline" disabled={loading}>
+                    <button onClick={handleGenerate} className="text-brand-600 font-medium hover:underline disabled:opacity-50" disabled={loading || (!isPro && generateCount >= 5)}>
                       generate more suggestions
                     </button>.
                   </p>
                 </div>
+
+                {!isPro && (
+                  <ProUpgradeBanner
+                    variant="inline"
+                    title="Get More with Pro"
+                    description="Unlimited generations, advanced name styles, and priority AI processing."
+                  />
+                )}
               </div>
             )}
           </div>

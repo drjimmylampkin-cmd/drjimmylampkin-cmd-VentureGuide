@@ -54,7 +54,7 @@ export default function Register() {
 
             {error && (
               <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg p-3 mb-6 flex items-center gap-2">
-                <AlertCircle className="h-4 w-4 text-red-500 flex-shrink-0" />
+                <AlertCircle className="h-4 w-4 text-red-500 shrink-0" />
                 <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
               </div>
             )}

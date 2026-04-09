@@ -1,9 +1,10 @@
 import { Express, Request, Response } from "express";
 import { z } from "zod";
 import { db } from "../db";
-import { emailLeads } from "@shared/schema";
+import { emailLeads, users } from "@shared/schema";
 import { eq, desc, sql } from "drizzle-orm";
 import { hasPermission } from "../roleConfig";
+import { getSessionUserId } from "./auth";
 
 const emailLeadSchema = z.object({
   email: z.string().email("Invalid email address"),
@@ -36,9 +37,19 @@ export function registerEmailLeadRoutes(app: Express): void {
 
   app.get("/api/admin/email-leads", async (req: Request, res: Response) => {
     try {
-      const userRole = req.headers['x-user-role'] as string;
+      // Enforce session-based RBAC — reject insecure header-based auth
+      const userId = getSessionUserId(req);
+      if (!userId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
 
-      if (!userRole || !hasPermission(userRole as any, 'canManageUsers')) {
+      const [sessionUser] = await db
+        .select({ role: users.role })
+        .from(users)
+        .where(eq(users.id, userId))
+        .limit(1);
+
+      if (!sessionUser || !hasPermission(sessionUser.role as any, "canManageUsers")) {
         return res.status(403).json({ error: "Insufficient permissions" });
       }
 

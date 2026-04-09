@@ -1,7 +1,7 @@
 import type { Express, Request, Response } from "express";
 import { db } from "../db";
 import { fundingOptions } from "@shared/schema";
-import { eq, notInArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { runFundingAgent, seedFundingOptions } from "../fundingAgent";
 import { getUserById } from "../auth";
 import { hasPermission } from "../roleConfig";
@@ -32,18 +32,13 @@ export function registerFundingRoutes(app: Express): void {
     await seedFundingOptions();
   });
 
-  app.get("/api/funding", async (req: Request, res: Response) => {
+  app.get("/api/funding", async (_req: Request, res: Response) => {
     try {
-      const isPro = await checkProStatus(req);
-      let query = db.select().from(fundingOptions)
+      const options = await db.select().from(fundingOptions)
         .where(eq(fundingOptions.active, "true"))
         .orderBy(fundingOptions.category, fundingOptions.name);
 
-      const options = await query;
-      const filtered = isPro
-        ? options
-        : options.filter(o => !PRO_ONLY_CATEGORIES.includes(o.category));
-      res.json({ data: filtered });
+      res.json({ data: options });
     } catch (error) {
       console.error("Error fetching funding options:", error);
       res.status(500).json({ error: "Failed to fetch funding options" });

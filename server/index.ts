@@ -1,23 +1,16 @@
 import express, { type Request, Response, NextFunction } from "express";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
+import helmet from "helmet";
+import cors from "cors";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
-import { runMigrations } from 'stripe-replit-sync';
-import { getStripeSync } from './stripeClient';
-import { WebhookHandlers } from './webhookHandlers';
 import crypto from "crypto";
 import { observabilityMiddleware } from "./observability";
 
 const app = express();
 const httpServer = createServer(app);
-
-declare module "http" {
-  interface IncomingMessage {
-    rawBody: unknown;
-  }
-}
 
 declare module "express-session" {
   interface SessionData {
@@ -26,78 +19,6 @@ declare module "express-session" {
   }
 }
 
-async function initStripe() {
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) {
-    console.log('DATABASE_URL not set, skipping Stripe initialization');
-    return;
-  }
-
-  try {
-    console.log('Initializing Stripe schema...');
-    await runMigrations({ databaseUrl });
-    console.log('Stripe schema ready');
-
-    const stripeSync = await getStripeSync();
-
-    const domains = process.env.REPLIT_DOMAINS;
-    if (domains) {
-      console.log('Setting up managed webhook...');
-      const webhookBaseUrl = `https://${domains.split(',')[0]}`;
-      try {
-        const result = await stripeSync.findOrCreateManagedWebhook(
-          `${webhookBaseUrl}/api/stripe/webhook`
-        );
-        if (result?.webhook?.url) {
-          console.log(`Webhook configured: ${result.webhook.url}`);
-        } else {
-          console.log('Webhook setup completed (no URL returned)');
-        }
-      } catch (webhookError) {
-        console.log('Webhook setup skipped (may not be available in this environment)');
-      }
-    } else {
-      console.log('REPLIT_DOMAINS not set, skipping webhook setup');
-    }
-
-    console.log('Syncing Stripe data...');
-    stripeSync.syncBackfill()
-      .then(() => console.log('Stripe data synced'))
-      .catch((err: Error) => console.error('Error syncing Stripe data:', err));
-  } catch (error) {
-    console.error('Failed to initialize Stripe:', error);
-  }
-}
-
-initStripe();
-
-app.post(
-  '/api/stripe/webhook',
-  express.raw({ type: 'application/json' }),
-  async (req, res) => {
-    const signature = req.headers['stripe-signature'];
-
-    if (!signature) {
-      return res.status(400).json({ error: 'Missing stripe-signature' });
-    }
-
-    try {
-      const sig = Array.isArray(signature) ? signature[0] : signature;
-
-      if (!Buffer.isBuffer(req.body)) {
-        console.error('STRIPE WEBHOOK ERROR: req.body is not a Buffer');
-        return res.status(500).json({ error: 'Webhook processing error' });
-      }
-
-      await WebhookHandlers.processWebhook(req.body as Buffer, sig);
-      res.status(200).json({ received: true });
-    } catch (error: any) {
-      console.error('Webhook error:', error.message);
-      res.status(400).json({ error: 'Webhook processing error' });
-    }
-  }
-);
-
 const SESSION_SECRET = process.env.SESSION_SECRET || (
   process.env.NODE_ENV === "production"
     ? (() => { throw new Error("SESSION_SECRET environment variable is required in production"); })()
@@ -105,6 +26,54 @@ const SESSION_SECRET = process.env.SESSION_SECRET || (
 );
 
 app.set("trust proxy", 1);
+
+// Correlation ID must be first so all subsequent middleware can use req.requestId
+app.use(correlationIdMiddleware);
+
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || "http://localhost:5000")
+  .split(",")
+  .map(o => o.trim())
+  .filter(Boolean);
+
+const isAllowedOrigin = (origin: string): boolean => {
+  if (allowedOrigins.includes(origin)) return true;
+  if (origin.endsWith(".replit.dev") || origin.endsWith(".replit.app")) return true;
+  return false;
+};
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || isAllowedOrigin(origin)) return callback(null, true);
+      callback(new Error("Not allowed by CORS"));
+    },
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-Request-Id"],
+    exposedHeaders: ["X-Request-Id"],
+  })
+);
+
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'", "https://js.stripe.com"],
+        frameSrc: ["'self'", "https://js.stripe.com"],
+        connectSrc: ["'self'", "https://api.stripe.com"],
+        imgSrc: ["'self'", "data:", "https:"],
+        styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        styleSrcElem: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        fontSrc: ["'self'", "https://fonts.gstatic.com"],
+      },
+    },
+    referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+    hsts: process.env.NODE_ENV === "production"
+      ? { maxAge: 31536000, includeSubDomains: true }
+      : false,
+  })
+);
 
 const PgStore = connectPgSimple(session);
 app.use(
@@ -127,16 +96,9 @@ app.use(
   })
 );
 
-app.use((req: Request, res: Response, next: NextFunction) => {
-  res.setHeader("X-Content-Type-Options", "nosniff");
-  res.setHeader("X-Frame-Options", "SAMEORIGIN");
-  res.setHeader("X-XSS-Protection", "1; mode=block");
-  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+// Additional headers not covered by helmet
+app.use((_req: Request, res: Response, next: NextFunction) => {
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-  
-  if (process.env.NODE_ENV === "production") {
-    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
-  }
   next();
 });
 
@@ -170,11 +132,20 @@ const validateUrl = (req: Request, res: Response, next: NextFunction) => {
 
 app.use(validateUrl);
 
+// Augment the Express Request type to carry rawBody for Stripe webhook signature verification
+declare global {
+  namespace Express {
+    interface Request {
+      rawBody?: Buffer;
+    }
+  }
+}
+
 app.use(
   express.json({
     limit: "1mb",
     verify: (req, _res, buf) => {
-      req.rawBody = buf;
+      (req as Request & { rawBody?: Buffer }).rawBody = buf;
     },
   }),
 );
@@ -255,10 +226,21 @@ export function log(message: string, source = "express") {
   console.log(`${formattedTime} [${source}] ${message}`);
 }
 
+/** Emit a structured JSON log line (used for machine-parseable audit trails). */
+export function structuredLog(fields: Record<string, unknown>): void {
+  if (process.env.LOG_FORMAT === "json") {
+    console.log(JSON.stringify({ timestamp: new Date().toISOString(), ...fields }));
+  } else {
+    const { level = "info", message, ...rest } = fields;
+    const extra = Object.keys(rest).length ? ` ${JSON.stringify(rest)}` : "";
+    log(`[${level}] ${message}${extra}`, String(fields.source ?? "app"));
+  }
+}
+
 app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;
-  let capturedJsonResponse: Record<string, any> | undefined = undefined;
+  let capturedJsonResponse: Record<string, unknown> | undefined = undefined;
 
   const originalResJson = res.json;
   res.json = function (bodyJson, ...args) {
@@ -269,12 +251,19 @@ app.use((req, res, next) => {
   res.on("finish", () => {
     const duration = Date.now() - start;
     if (path.startsWith("/api")) {
-      let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
-      if (capturedJsonResponse) {
-        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
-      }
-
-      log(logLine);
+      structuredLog({
+        level: res.statusCode >= 500 ? "error" : res.statusCode >= 400 ? "warn" : "info",
+        source: "http",
+        message: `${req.method} ${path} ${res.statusCode}`,
+        method: req.method,
+        path,
+        status: res.statusCode,
+        durationMs: duration,
+        requestId: (req as Request & { requestId?: string }).requestId,
+        ...(capturedJsonResponse && process.env.NODE_ENV !== "production"
+          ? { responseBody: capturedJsonResponse }
+          : {}),
+      });
     }
   });
 
@@ -283,6 +272,31 @@ app.use((req, res, next) => {
 
 (async () => {
   await registerRoutes(httpServer, app);
+
+  try {
+    await ensureDefaultUsers();
+    log("Default users ensured");
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    log(`User seeding skipped or failed: ${message}`);
+  }
+
+  try {
+    const databaseUrl = process.env.DATABASE_URL;
+    if (databaseUrl) {
+      await runMigrations({ databaseUrl });
+      const stripeSync = await getStripeSync();
+      const webhookBaseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
+      await stripeSync.findOrCreateManagedWebhook(
+        `${webhookBaseUrl}/api/stripe/webhook`
+      );
+      await stripeSync.syncBackfill();
+      log("Stripe sync initialized successfully");
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    log(`Stripe init skipped or failed: ${message}`);
+  }
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
@@ -315,6 +329,7 @@ app.use((req, res, next) => {
     },
     () => {
       log(`serving on port ${port}`);
+      selfHealingAgent.start();
     },
   );
 })();

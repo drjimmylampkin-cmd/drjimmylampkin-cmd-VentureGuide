@@ -2,6 +2,14 @@ import Stripe from 'stripe';
 
 let connectionSettings: any;
 
+const SANDBOX_REAUTH_MESSAGE =
+  'Stripe sandbox connection expired. Re-authorize Stripe in your Replit account by clicking "Claim your sandbox", then try again.';
+
+function isExpiredClaimTokenError(payload: unknown): boolean {
+  const asText = JSON.stringify(payload ?? '').toLowerCase();
+  return asText.includes('expired claim token') || asText.includes('claim your sandbox');
+}
+
 async function getCredentials() {
   const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
   const xReplitToken = process.env.REPL_IDENTITY
@@ -11,36 +19,61 @@ async function getCredentials() {
       : null;
 
   if (!xReplitToken) {
-    throw new Error('X_REPLIT_TOKEN not found for repl/depl');
+    throw new Error('X-Replit-Token not found for repl/depl');
   }
 
   const connectorName = 'stripe';
   const isProduction = process.env.REPLIT_DEPLOYMENT === '1';
   const targetEnvironment = isProduction ? 'production' : 'development';
 
-  const url = new URL(`https://${hostname}/api/v2/connection`);
-  url.searchParams.set('include_secrets', 'true');
-  url.searchParams.set('connector_names', connectorName);
-  url.searchParams.set('environment', targetEnvironment);
+  async function fetchConnection(environment: string) {
+    const url = new URL(`https://${hostname}/api/v2/connection`);
+    url.searchParams.set('include_secrets', 'true');
+    url.searchParams.set('connector_names', connectorName);
+    url.searchParams.set('environment', environment);
 
-  const response = await fetch(url.toString(), {
-    headers: {
-      'Accept': 'application/json',
-      'X-Replit-Token': xReplitToken
+    const response = await fetch(url.toString(), {
+      headers: {
+        'Accept': 'application/json',
+        'X-Replit-Token': xReplitToken!
+      }
+    });
+
+    const data = await response.json();
+    const conn = data.items?.[0];
+    if (conn?.settings?.publishable && conn?.settings?.secret) {
+      return conn;
     }
-  });
+    return null;
+  }
+
+  let connection = await fetchConnection(targetEnvironment);
 
   const data = await response.json();
+
+  if (!response.ok) {
+    if (isExpiredClaimTokenError(data)) {
+      throw new Error(SANDBOX_REAUTH_MESSAGE);
+    }
+
+    throw new Error(
+      `Failed to fetch Stripe ${targetEnvironment} connection settings (status ${response.status})`
+    );
+  }
+
+  if (isExpiredClaimTokenError(data)) {
+    throw new Error(SANDBOX_REAUTH_MESSAGE);
+  }
   
   connectionSettings = data.items?.[0];
 
-  if (!connectionSettings || (!connectionSettings.settings.publishable || !connectionSettings.settings.secret)) {
-    throw new Error(`Stripe ${targetEnvironment} connection not found`);
+  if (!connection) {
+    throw new Error(`Stripe connection not found (tried ${targetEnvironment}${isProduction ? ' and development' : ''})`);
   }
 
   return {
-    publishableKey: connectionSettings.settings.publishable,
-    secretKey: connectionSettings.settings.secret,
+    publishableKey: connection.settings.publishable,
+    secretKey: connection.settings.secret,
   };
 }
 
@@ -48,7 +81,7 @@ export async function getUncachableStripeClient() {
   const { secretKey } = await getCredentials();
 
   return new Stripe(secretKey, {
-    apiVersion: '2025-12-15.clover',
+    apiVersion: '2025-08-27.basil' as any,
   });
 }
 

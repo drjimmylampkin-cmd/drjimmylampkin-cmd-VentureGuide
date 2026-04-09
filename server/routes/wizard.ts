@@ -34,7 +34,7 @@ export function registerWizardRoutes(app: Express): void {
 
       const { currentStep, data: wizardData, completed } = req.body;
 
-      if (typeof currentStep !== "number" || currentStep < 1 || currentStep > 9) {
+      if (typeof currentStep !== "number" || currentStep < 1 || currentStep > 10) {
         return res.status(400).json({ error: "Invalid step number" });
       }
 

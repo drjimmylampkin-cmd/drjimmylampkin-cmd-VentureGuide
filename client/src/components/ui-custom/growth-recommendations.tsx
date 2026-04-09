@@ -115,7 +115,7 @@ function RecommendationCard({ recommendation, index }: { recommendation: GrowthR
                     <ul className="space-y-2">
                       {recommendation.actionItems.map((item, i) => (
                         <li key={i} className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-400">
-                          <div className="w-5 h-5 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-600 dark:text-brand-400 flex items-center justify-center text-xs font-medium flex-shrink-0 mt-0.5">
+                          <div className="w-5 h-5 rounded-full bg-brand-100 dark:bg-brand-900/50 text-brand-600 dark:text-brand-400 flex items-center justify-center text-xs font-medium shrink-0 mt-0.5">
                             {i + 1}
                           </div>
                           {item}
@@ -172,7 +172,7 @@ export function GrowthRecommendations() {
   };
 
   return (
-    <section className="py-24 bg-gradient-to-b from-white to-slate-50 dark:from-slate-900 dark:to-slate-800/50" id="recommendations">
+    <section className="py-24 bg-linear-to-b from-white to-slate-50 dark:from-slate-900 dark:to-slate-800/50" id="recommendations">
       <div className="container mx-auto px-4">
         <div className="text-center max-w-3xl mx-auto mb-12">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 text-sm font-medium mb-4 border border-brand-100 dark:border-brand-800">

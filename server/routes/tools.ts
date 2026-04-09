@@ -9,28 +9,6 @@ const nameGeneratorSchema = z.object({
   entityType: z.enum(["LLC", "Corporation", "Both"]).optional(),
 });
 
-const NAME_GENERATOR_PROMPT = `You are a business naming expert for VentureGuide, a business formation platform. Generate business name suggestions that follow these strict rules:
-
-NAMING RULES:
-1. Names MUST be low-risk and generic — avoid anything suggesting regulated or high-risk industries (gambling, crypto, cannabis, firearms, adult content, etc.)
-2. Names MUST end with one of these exact suffixes: Management, Consulting, Logistics, Enterprises, Solutions, Group, Partners, Holdings, LLC
-3. Names should sound professional and trustworthy for banking, payment processing, and merchant account approval
-4. Names should be easy to spell, pronounce, and remember
-5. Do NOT use names that are too similar to famous brands or trademarked terms
-6. Names should be broad enough to not limit future business pivots
-
-For each name, provide:
-- The full business name (including suffix)
-- A risk rating: "low" (generic, safe for banking) or "medium" (slightly more specific but still acceptable)
-- A brief explanation (1 sentence) of why this name works
-
-Return EXACTLY a JSON array with 8 name suggestions. Each object must have these exact fields:
-- "name": string (the full business name)
-- "risk": "low" or "medium"
-- "explanation": string (why this name is a good choice)
-
-Return ONLY the JSON array, no markdown, no extra text.`;
-
 export function registerToolRoutes(app: Express): void {
   app.post("/api/tools/name-generator", async (req: Request, res: Response) => {
     try {
@@ -102,9 +80,14 @@ export function registerToolRoutes(app: Express): void {
       const names = filtered.slice(0, 10);
 
       res.json({ data: names });
-    } catch (error) {
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Unknown error";
+      if (message.includes("AI returned")) {
+        return res.status(502).json({ error: `${message}. Please try again.` });
+      }
       console.error("Error generating business names:", error);
       res.status(500).json({ error: "Failed to generate business names. Please try again." });
     }
   });
 }
+

@@ -259,6 +259,24 @@ export function FormationWizard() {
     },
   });
 
+  const { data: step7Partners } = useQuery<{ data: WizardPartner[] }>({
+    queryKey: ["/api/partners", "wizardStep", 7],
+    queryFn: async () => {
+      const res = await fetch("/api/partners?wizardStep=7");
+      if (!res.ok) throw new Error("Failed to load partners");
+      return res.json();
+    },
+  });
+
+  const { data: step8Partners } = useQuery<{ data: WizardPartner[] }>({
+    queryKey: ["/api/partners", "wizardStep", 8],
+    queryFn: async () => {
+      const res = await fetch("/api/partners?wizardStep=8");
+      if (!res.ok) throw new Error("Failed to load partners");
+      return res.json();
+    },
+  });
+
   const { data: step10Partners } = useQuery<{ data: WizardPartner[] }>({
     queryKey: ["/api/partners", "wizardStep", 10],
     queryFn: async () => {
@@ -1339,6 +1357,48 @@ export function FormationWizard() {
                   </label>
                 </RadioGroup>
 
+                {step7Partners?.data && step7Partners.data.length > 0 && (
+                  <div className="border-t border-slate-100 dark:border-slate-700 pt-6">
+                    <div className="flex items-center gap-2 mb-4">
+                      <Handshake className="h-5 w-5 text-brand-600" />
+                      <p className="font-semibold text-slate-900 dark:text-white">Recommended Email Providers</p>
+                    </div>
+                    <div className="space-y-3">
+                      {step7Partners.data.map((partner) => (
+                        <div key={partner.id} className={`p-4 rounded-xl border-2 ${partner.recommended === "true" ? "border-brand-200 bg-brand-50/50 dark:bg-brand-900/20" : "border-slate-200 dark:border-slate-700"}`}>
+                          <div className="flex items-start justify-between mb-2">
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-slate-900 dark:text-white">{partner.name}</span>
+                                {partner.recommended === "true" && (
+                                  <Badge className="bg-brand-100 text-brand-700 border-brand-200 text-xs gap-1">
+                                    <Star className="h-3 w-3 fill-brand-500" /> Recommended
+                                  </Badge>
+                                )}
+                              </div>
+                              <p className="text-sm text-slate-500 mt-1">{partner.description}</p>
+                            </div>
+                          </div>
+                          {partner.features && (
+                            <ul className="flex flex-wrap gap-x-4 gap-y-1 mt-2 mb-3">
+                              {partner.features.slice(0, 3).map((f, i) => (
+                                <li key={i} className="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400">
+                                  <Check className="h-3 w-3 text-emerald-500" /> {f}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <a href={`/api/partners/${partner.id}/redirect?ref=wizard-step7`} target="_blank" rel="noopener noreferrer">
+                            <Button variant="outline" size="sm" className="gap-1" data-testid={`button-partner-step7-${partner.id}`}>
+                              Visit {partner.name} <ExternalLink className="h-3 w-3" />
+                            </Button>
+                          </a>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <Button 
                   onClick={nextStep}
                   disabled={!emailProvider}
@@ -1502,6 +1562,48 @@ export function FormationWizard() {
                     <div className="flex items-center gap-1.5"><Check className="h-3 w-3 text-emerald-500" /> Clear call-to-action buttons</div>
                   </div>
                 </div>
+
+                {step8Partners?.data && step8Partners.data.length > 0 && (
+                  <div className="border-t border-slate-100 dark:border-slate-700 pt-6">
+                    <div className="flex items-center gap-2 mb-4">
+                      <Handshake className="h-5 w-5 text-brand-600" />
+                      <p className="font-semibold text-slate-900 dark:text-white">Recommended Website Builders</p>
+                    </div>
+                    <div className="space-y-3">
+                      {step8Partners.data.map((partner) => (
+                        <div key={partner.id} className={`p-4 rounded-xl border-2 ${partner.recommended === "true" ? "border-brand-200 bg-brand-50/50 dark:bg-brand-900/20" : "border-slate-200 dark:border-slate-700"}`}>
+                          <div className="flex items-start justify-between mb-2">
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-semibold text-slate-900 dark:text-white">{partner.name}</span>
+                                {partner.recommended === "true" && (
+                                  <Badge className="bg-brand-100 text-brand-700 border-brand-200 text-xs gap-1">
+                                    <Star className="h-3 w-3 fill-brand-500" /> Recommended
+                                  </Badge>
+                                )}
+                              </div>
+                              <p className="text-sm text-slate-500 mt-1">{partner.description}</p>
+                            </div>
+                          </div>
+                          {partner.features && (
+                            <ul className="flex flex-wrap gap-x-4 gap-y-1 mt-2 mb-3">
+                              {partner.features.slice(0, 3).map((f, i) => (
+                                <li key={i} className="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-400">
+                                  <Check className="h-3 w-3 text-emerald-500" /> {f}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <a href={`/api/partners/${partner.id}/redirect?ref=wizard-step8`} target="_blank" rel="noopener noreferrer">
+                            <Button variant="outline" size="sm" className="gap-1" data-testid={`button-partner-step8-${partner.id}`}>
+                              Visit {partner.name} <ExternalLink className="h-3 w-3" />
+                            </Button>
+                          </a>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <Button 
                   onClick={nextStep}

@@ -1,9 +1,13 @@
 import type { Express, Request, Response } from "express";
-import OpenAI from "openai";
 import { z } from "zod";
 import { db } from "../db";
-import { conversations, messages } from "@shared/schema";
-import { eq, desc } from "drizzle-orm";
+import { conversations } from "@shared/schema";
+import { eq } from "drizzle-orm";
+import { conversationService, openai } from "../services/conversation.service";
+import { getSessionUserId } from "./auth";
+
+// Re-export openai for tools.ts compatibility
+export { openai };
 
 const createConversationSchema = z.object({
   title: z.string().max(200).optional(),
@@ -65,10 +69,14 @@ Use quick reply suggestions when helpful by including them in your response as: 
 export { getOpenAIClient };
 
 export function registerConversationRoutes(app: Express): void {
-  app.get("/api/conversations", async (_req: Request, res: Response) => {
+  app.get("/api/conversations", async (req: Request, res: Response) => {
+    const userId = getSessionUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     try {
-      const allConversations = await db.select().from(conversations).orderBy(desc(conversations.createdAt));
-      res.json(allConversations);
+      const all = await conversationService.listAll(userId);
+      res.json(all);
     } catch (error) {
       console.error("Error fetching conversations:", error);
       res.status(500).json({ error: "Failed to fetch conversations" });
@@ -76,16 +84,16 @@ export function registerConversationRoutes(app: Express): void {
   });
 
   app.post("/api/conversations", async (req: Request, res: Response) => {
+    const userId = getSessionUserId(req);
+    if (!userId) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
     try {
       const parsed = createConversationSchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid request", details: parsed.error.issues });
       }
-      const { title, context } = parsed.data;
-      const [conversation] = await db.insert(conversations).values({ 
-        title: title || "New Chat",
-        context: context || null
-      }).returning();
+      const conversation = await conversationService.create(parsed.data, userId);
       res.status(201).json(conversation);
     } catch (error) {
       console.error("Error creating conversation:", error);
@@ -96,10 +104,11 @@ export function registerConversationRoutes(app: Express): void {
   app.get("/api/conversations/:id/messages", async (req: Request, res: Response) => {
     try {
       const conversationId = parseInt(req.params.id);
-      const allMessages = await db.select().from(messages)
-        .where(eq(messages.conversationId, conversationId))
-        .orderBy(messages.createdAt);
-      res.json(allMessages);
+      if (isNaN(conversationId)) {
+        return res.status(400).json({ error: "Invalid conversation ID" });
+      }
+      const msgs = await conversationService.getMessages(conversationId);
+      res.json(msgs);
     } catch (error) {
       console.error("Error fetching messages:", error);
       res.status(500).json({ error: "Failed to fetch messages" });
@@ -119,27 +128,12 @@ export function registerConversationRoutes(app: Express): void {
       }
       const { content, context } = parsed.data;
 
-      const [userMessage] = await db.insert(messages).values({
-        conversationId,
-        role: "user",
-        content,
-        metadata: context ? { context } : null
-      }).returning();
+      const userMessage = await conversationService.saveUserMessage(conversationId, content, context as Record<string, unknown> | undefined);
 
-      const history = await db.select().from(messages)
-        .where(eq(messages.conversationId, conversationId))
-        .orderBy(messages.createdAt);
-
-      const chatMessages: OpenAI.ChatCompletionMessageParam[] = [
-        { role: "system", content: SYSTEM_PROMPT },
-        ...history.map((m) => ({
-          role: m.role as "user" | "assistant",
-          content: m.content,
-        })),
-      ];
+      const chatMessages = await conversationService.buildChatHistory(conversationId);
 
       if (context) {
-        const contextInfo = `[User context: Currently on ${context.page || "unknown page"}${context.wizardStep ? `, wizard step ${context.wizardStep}` : ""}]`;
+        const contextInfo = `[User context: Currently on ${context.page ?? "unknown page"}${context.wizardStep ? `, wizard step ${context.wizardStep}` : ""}]`;
         chatMessages.push({ role: "system", content: contextInfo });
       }
 
@@ -165,18 +159,14 @@ export function registerConversationRoutes(app: Express): void {
       let fullResponse = "";
 
       for await (const chunk of stream) {
-        const delta = chunk.choices[0]?.delta?.content || "";
+        const delta = chunk.choices[0]?.delta?.content ?? "";
         if (delta) {
           fullResponse += delta;
           res.write(`data: ${JSON.stringify({ content: delta })}\n\n`);
         }
       }
 
-      await db.insert(messages).values({
-        conversationId,
-        role: "assistant",
-        content: fullResponse
-      });
+      await conversationService.saveAssistantMessage(conversationId, fullResponse);
 
       res.write(`data: ${JSON.stringify({ done: true, userMessage })}\n\n`);
       res.end();
@@ -198,27 +188,28 @@ export function registerConversationRoutes(app: Express): void {
         return res.status(400).json({ error: "Invalid conversation ID" });
       }
 
-      const [existingConversation] = await db.select()
+      const [existing] = await db
+        .select()
         .from(conversations)
         .where(eq(conversations.id, conversationId));
-      
-      if (!existingConversation) {
+
+      if (!existing) {
         return res.status(404).json({ error: "Conversation not found" });
       }
-      
-      await db.update(conversations)
+
+      await db
+        .update(conversations)
         .set({ status: "handoff_requested" })
         .where(eq(conversations.id, conversationId));
 
-      await db.insert(messages).values({
+      await conversationService.saveAssistantMessage(
         conversationId,
-        role: "system",
-        content: "User requested to speak with a human agent. A team member will review this conversation and follow up shortly."
-      });
+        "User requested to speak with a human agent. A team member will review this conversation and follow up shortly.",
+      );
 
-      res.json({ 
-        success: true, 
-        message: "Your request has been submitted. Our team will review your conversation and reach out soon." 
+      res.json({
+        success: true,
+        message: "Your request has been submitted. Our team will review your conversation and reach out soon.",
       });
     } catch (error) {
       console.error("Error requesting handoff:", error);
