@@ -1,12 +1,43 @@
 import type { Express, Request, Response } from "express";
 import { db } from "../db";
 import { users as usersTable } from "@shared/schema";
-import { authenticateUser, getUserById, createUser, getUserByEmail } from "../auth";
+import {
+  authenticateUser,
+  getUserById,
+  createUser,
+  getUserByEmail,
+} from "../auth";
 import { hasPermission } from "../roleConfig";
 import { eq } from "drizzle-orm";
 import { eventBus } from "../lib/event-bus";
+import { captureException, captureMessage } from "../lib/observability";
+import {
+  buildPasswordResetUrl,
+  deliverPasswordResetEmail,
+  isPrivilegedSupportSession,
+} from "../services/password-reset";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
+
+const PASSWORD_RULES_MESSAGE =
+  "Password must be at least 8 characters and contain uppercase, lowercase, and a number";
+const PASSWORD_RESET_SUCCESS_MESSAGE =
+  "If that email exists, a reset link has been sent.";
+
+function isStrongPassword(password: string): boolean {
+  return (
+    password.length >= 8 &&
+    /[A-Z]/.test(password) &&
+    /[a-z]/.test(password) &&
+    /[0-9]/.test(password)
+  );
+}
+
+function getRequestOrigin(req: Request): string {
+  const originHeader = req.headers.origin;
+  const origin = Array.isArray(originHeader) ? originHeader[0] : originHeader;
+  return origin ?? `${req.protocol}://${req.get("host")}`;
+}
 
 export function getSessionUserId(req: Request): string | null {
   return (req.session as any)?.userId || null;
@@ -18,7 +49,9 @@ export function registerAuthRoutes(app: Express): void {
       let { username, email, password } = req.body;
 
       if (!username || !email || !password) {
-        return res.status(400).json({ error: "Username, email, and password are required" });
+        return res
+          .status(400)
+          .json({ error: "Username, email, and password are required" });
       }
 
       // Normalization
@@ -27,19 +60,31 @@ export function registerAuthRoutes(app: Express): void {
 
       // Validation
       if (username.length < 3 || username.length > 50) {
-        return res.status(400).json({ error: "Username must be between 3 and 50 characters" });
+        return res
+          .status(400)
+          .json({ error: "Username must be between 3 and 50 characters" });
       }
 
       if (!/^[a-zA-Z0-9_]+$/.test(username)) {
-        return res.status(400).json({ error: "Username can only contain letters, numbers, and underscores" });
+        return res
+          .status(400)
+          .json({
+            error:
+              "Username can only contain letters, numbers, and underscores",
+          });
       }
 
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         return res.status(400).json({ error: "Invalid email format" });
       }
 
-      if (password.length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password)) {
-        return res.status(400).json({ error: "Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, and one number" });
+      if (!isStrongPassword(password)) {
+        return res
+          .status(400)
+          .json({
+            error:
+              "Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, and one number",
+          });
       }
 
       // Check for existing user
@@ -48,7 +93,11 @@ export function registerAuthRoutes(app: Express): void {
         return res.status(400).json({ error: "Email already in use" });
       }
 
-      const existingUsername = await db.select().from(usersTable).where(eq(usersTable.username, username)).limit(1);
+      const existingUsername = await db
+        .select()
+        .from(usersTable)
+        .where(eq(usersTable.username, username))
+        .limit(1);
       if (existingUsername.length > 0) {
         return res.status(400).json({ error: "Username already taken" });
       }
@@ -60,9 +109,23 @@ export function registerAuthRoutes(app: Express): void {
 
       req.session.save((err) => {
         if (err) {
+<<<<<<< HEAD
           console.error("Session save error:", err);
           if (!res.headersSent) {
             return res.status(500).json({ error: "Registration failed. Please try again." });
+=======
+          console.error("Session regeneration error:", err);
+          return res.status(500).json({ error: "Registration failed" });
+        }
+
+        (req.session as any).userId = user.id;
+        (req.session as any).userRole = user.role;
+
+        req.session.save((err) => {
+          if (err) {
+            console.error("Session save error:", err);
+            return res.status(500).json({ error: "Registration failed" });
+>>>>>>> 32253deb (WIP: local changes before syncing with origin)
           }
           return;
         }
@@ -76,6 +139,7 @@ export function registerAuthRoutes(app: Express): void {
               role: user.role,
             },
           });
+<<<<<<< HEAD
         }
         eventBus.emit("user.registered", { userId: user.id, email: user.email, role: user.role });
       });
@@ -86,6 +150,20 @@ export function registerAuthRoutes(app: Express): void {
         }
         console.error("Registration error:", error);
         res.status(500).json({ error: "Registration failed" });
+=======
+          eventBus.emit("user.registered", {
+            userId: user.id,
+            email: user.email,
+            role: user.role,
+          });
+        });
+      });
+    } catch (error: any) {
+      if (error.code === "23505") {
+        return res
+          .status(400)
+          .json({ error: "Username or email already exists" });
+>>>>>>> 32253deb (WIP: local changes before syncing with origin)
       }
     }
   });
@@ -93,9 +171,15 @@ export function registerAuthRoutes(app: Express): void {
   app.post("/api/auth/login", async (req: Request, res: Response) => {
     try {
       const { username, password } = req.body;
-      
+
       if (!username || !password) {
+<<<<<<< HEAD
         return res.status(400).json({ error: "Username or email and password are required" });
+=======
+        return res
+          .status(400)
+          .json({ error: "Username and password are required" });
+>>>>>>> 32253deb (WIP: local changes before syncing with origin)
       }
 
       const user = await authenticateUser(username, password);
@@ -109,6 +193,7 @@ export function registerAuthRoutes(app: Express): void {
 
       req.session.save((err) => {
         if (err) {
+<<<<<<< HEAD
           console.error("Session save error:", err);
           if (!res.headersSent) {
             return res.status(500).json({ error: "Authentication failed. Please try again." });
@@ -116,6 +201,20 @@ export function registerAuthRoutes(app: Express): void {
           return;
         }
         if (!res.headersSent) {
+=======
+          console.error("Session regeneration error:", err);
+          return res.status(500).json({ error: "Authentication failed" });
+        }
+
+        (req.session as any).userId = user.id;
+        (req.session as any).userRole = user.role;
+
+        req.session.save((err) => {
+          if (err) {
+            console.error("Session save error:", err);
+            return res.status(500).json({ error: "Authentication failed" });
+          }
+>>>>>>> 32253deb (WIP: local changes before syncing with origin)
           res.json({
             success: true,
             user: {
@@ -149,13 +248,13 @@ export function registerAuthRoutes(app: Express): void {
   app.get("/api/auth/me", async (req: Request, res: Response) => {
     try {
       const userId = getSessionUserId(req);
-      
+
       if (!userId) {
         return res.status(401).json({ error: "Not authenticated" });
       }
 
       const user = await getUserById(userId);
-      
+
       if (!user) {
         req.session.destroy(() => {});
         return res.status(404).json({ error: "User not found" });
@@ -171,18 +270,20 @@ export function registerAuthRoutes(app: Express): void {
   app.get("/api/users", async (req: Request, res: Response) => {
     try {
       const userRole = (req.session as any)?.userRole;
-      
-      if (!userRole || !hasPermission(userRole as any, 'canManageUsers')) {
+
+      if (!userRole || !hasPermission(userRole as any, "canManageUsers")) {
         return res.status(403).json({ error: "Insufficient permissions" });
       }
 
-      const allUsers = await db.select({
-        id: usersTable.id,
-        username: usersTable.username,
-        email: usersTable.email,
-        role: usersTable.role,
-        createdAt: usersTable.createdAt,
-      }).from(usersTable);
+      const allUsers = await db
+        .select({
+          id: usersTable.id,
+          username: usersTable.username,
+          email: usersTable.email,
+          role: usersTable.role,
+          createdAt: usersTable.createdAt,
+        })
+        .from(usersTable);
 
       res.json({ users: allUsers });
     } catch (error) {
@@ -192,58 +293,179 @@ export function registerAuthRoutes(app: Express): void {
   });
 
   app.post("/api/auth/forgot-password", async (req: Request, res: Response) => {
+    const requestId = (req as Request & { requestId?: string }).requestId;
+
     try {
-      const { email } = req.body;
+      const email =
+        typeof req.body?.email === "string"
+          ? req.body.email.trim().toLowerCase()
+          : "";
       if (!email) {
         return res.status(400).json({ error: "Email is required" });
       }
 
-      const user = await getUserByEmail(email.toLowerCase());
-      // Always respond with success to prevent email enumeration
+      const user = await getUserByEmail(email);
+      const successResponse: Record<string, unknown> = {
+        success: true,
+        message: PASSWORD_RESET_SUCCESS_MESSAGE,
+      };
+
+      // Always respond with success to prevent email enumeration.
       if (!user) {
-        return res.json({ success: true, message: "If that email exists, a reset link has been sent." });
+        return res.json(successResponse);
       }
 
       const token = randomBytes(32).toString("hex");
       const expiry = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
 
-      await db.update(usersTable)
+      await db
+        .update(usersTable)
         .set({ passwordResetToken: token, passwordResetExpiry: expiry })
         .where(eq(usersTable.id, user.id));
 
-      // Log the token for now; integrate a mail service to send the link
-      console.info(`[password-reset] Token for ${email}: ${token}`);
-      eventBus.emit("user.passwordResetRequested", { userId: user.id, email: user.email, token });
+      const origin = getRequestOrigin(req);
+      let deliveryMode: "email" | "admin-review" = "admin-review";
+      let previewUrl: string | undefined;
 
-      res.json({ success: true, message: "If that email exists, a reset link has been sent." });
+      try {
+        const delivery = await deliverPasswordResetEmail({
+          email: user.email,
+          token,
+          origin,
+          requestId,
+        });
+        deliveryMode = delivery.mode;
+        previewUrl = delivery.resetUrl;
+      } catch (deliveryError) {
+        captureException(deliveryError, "auth.forgot-password.delivery", {
+          email,
+          requestId,
+        });
+        previewUrl = buildPasswordResetUrl(token, origin);
+      }
+
+      eventBus.emit("user.passwordResetRequested", {
+        userId: user.id,
+        email: user.email,
+        delivery: deliveryMode,
+      });
+
+      if (deliveryMode === "admin-review") {
+        captureMessage(
+          "warn",
+          "auth.forgot-password",
+          "Password reset stored for admin review because email delivery is not configured.",
+          { email, requestId },
+        );
+
+        if (
+          isPrivilegedSupportSession(req) &&
+          previewUrl &&
+          process.env.NODE_ENV !== "production"
+        ) {
+          successResponse.debug = {
+            mode: "admin-review",
+            resetUrl: previewUrl,
+            expiresAt: expiry.toISOString(),
+          };
+        }
+      }
+
+      res.json(successResponse);
     } catch (error) {
-      console.error("Forgot-password error:", error);
+      captureException(error, "auth.forgot-password", { requestId });
       res.status(500).json({ error: "Failed to process request" });
     }
   });
+
+  app.get(
+    "/api/auth/password-reset-preview",
+    async (req: Request, res: Response) => {
+      try {
+        const userRole = (req.session as any)?.userRole;
+        if (!userRole || !hasPermission(userRole as any, "canManageUsers")) {
+          return res.status(403).json({ error: "Insufficient permissions" });
+        }
+
+        const email =
+          typeof req.query.email === "string"
+            ? req.query.email.trim().toLowerCase()
+            : "";
+        if (!email) {
+          return res.status(400).json({ error: "Email is required" });
+        }
+
+        const [user] = await db
+          .select()
+          .from(usersTable)
+          .where(eq(usersTable.email, email))
+          .limit(1);
+
+        if (
+          !user?.passwordResetToken ||
+          !user.passwordResetExpiry ||
+          user.passwordResetExpiry < new Date()
+        ) {
+          return res
+            .status(404)
+            .json({ error: "No active password reset request found" });
+        }
+
+        res.json({
+          success: true,
+          email,
+          resetUrl: buildPasswordResetUrl(
+            user.passwordResetToken,
+            getRequestOrigin(req),
+          ),
+          expiresAt: user.passwordResetExpiry.toISOString(),
+        });
+      } catch (error) {
+        captureException(error, "auth.password-reset-preview", {
+          requestId: (req as Request & { requestId?: string }).requestId,
+        });
+        res.status(500).json({ error: "Failed to load reset preview" });
+      }
+    },
+  );
 
   app.post("/api/auth/reset-password", async (req: Request, res: Response) => {
     try {
       const { token, password } = req.body;
       if (!token || !password) {
-        return res.status(400).json({ error: "Token and new password are required" });
+        return res
+          .status(400)
+          .json({ error: "Token and new password are required" });
       }
 
-      if (password.length < 8 || !/[A-Z]/.test(password) || !/[a-z]/.test(password) || !/[0-9]/.test(password)) {
-        return res.status(400).json({ error: "Password must be at least 8 characters and contain uppercase, lowercase, and a number" });
+      if (!isStrongPassword(password)) {
+        return res.status(400).json({ error: PASSWORD_RULES_MESSAGE });
       }
 
-      const [user] = await db.select().from(usersTable)
+      const [user] = await db
+        .select()
+        .from(usersTable)
         .where(eq(usersTable.passwordResetToken, token))
         .limit(1);
 
-      if (!user || !user.passwordResetExpiry || user.passwordResetExpiry < new Date()) {
-        return res.status(400).json({ error: "Invalid or expired reset token" });
+      if (
+        !user ||
+        !user.passwordResetExpiry ||
+        user.passwordResetExpiry < new Date()
+      ) {
+        return res
+          .status(400)
+          .json({ error: "Invalid or expired reset token" });
       }
 
       const hashedPassword = await bcrypt.hash(password, 10);
-      await db.update(usersTable)
-        .set({ password: hashedPassword, passwordResetToken: null, passwordResetExpiry: null })
+      await db
+        .update(usersTable)
+        .set({
+          password: hashedPassword,
+          passwordResetToken: null,
+          passwordResetExpiry: null,
+        })
         .where(eq(usersTable.id, user.id));
 
       res.json({ success: true, message: "Password updated successfully" });
@@ -257,10 +479,14 @@ export function registerAuthRoutes(app: Express): void {
     try {
       const { token } = req.query;
       if (!token || typeof token !== "string") {
-        return res.status(400).json({ error: "Verification token is required" });
+        return res
+          .status(400)
+          .json({ error: "Verification token is required" });
       }
 
-      const [user] = await db.select().from(usersTable)
+      const [user] = await db
+        .select()
+        .from(usersTable)
         .where(eq(usersTable.emailVerificationToken, token))
         .limit(1);
 
@@ -268,7 +494,8 @@ export function registerAuthRoutes(app: Express): void {
         return res.status(400).json({ error: "Invalid verification token" });
       }
 
-      await db.update(usersTable)
+      await db
+        .update(usersTable)
         .set({ emailVerified: "true", emailVerificationToken: null })
         .where(eq(usersTable.id, user.id));
 
@@ -278,5 +505,4 @@ export function registerAuthRoutes(app: Express): void {
       res.status(500).json({ error: "Failed to verify email" });
     }
   });
-
 }

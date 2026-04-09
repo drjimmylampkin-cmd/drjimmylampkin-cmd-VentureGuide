@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, Lock, AlertCircle, CheckCircle2 } from "lucide-react";
 import { Link, useSearch } from "wouter";
+import { authApi } from "@/lib/api";
 
 export default function ResetPassword() {
   const search = useSearch();
@@ -25,20 +26,10 @@ export default function ResetPassword() {
     setError(null);
 
     try {
-      const res = await fetch("/api/auth/reset-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ token, password }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Reset failed");
-      } else {
-        setSuccess(true);
-      }
-    } catch {
-      setError("Network error. Please try again.");
+      await authApi.resetPassword(token, password);
+      setSuccess(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Reset failed");
     } finally {
       setLoading(false);
     }
@@ -53,7 +44,9 @@ export default function ResetPassword() {
               <div className="w-12 h-12 bg-brand-100 dark:bg-brand-900/50 rounded-xl flex items-center justify-center mx-auto mb-4">
                 <Lock className="h-6 w-6 text-brand-600 dark:text-brand-400" />
               </div>
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Set new password</h1>
+              <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+                Set new password
+              </h1>
               <p className="text-slate-500 dark:text-slate-400 mt-2">
                 Choose a strong password for your account
               </p>
@@ -66,7 +59,10 @@ export default function ResetPassword() {
                   <p className="text-sm text-emerald-700 dark:text-emerald-300 mb-2">
                     Password updated successfully!
                   </p>
-                  <Link href="/login" className="text-sm font-medium text-emerald-700 dark:text-emerald-300 underline">
+                  <Link
+                    href="/login"
+                    className="text-sm font-medium text-emerald-700 dark:text-emerald-300 underline"
+                  >
                     Sign in with your new password
                   </Link>
                 </div>
@@ -83,7 +79,9 @@ export default function ResetPassword() {
                 {error && (
                   <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg p-3 mb-6 flex items-center gap-2">
                     <AlertCircle className="h-4 w-4 text-red-500 flex-shrink-0" />
-                    <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+                    <p className="text-sm text-red-700 dark:text-red-300">
+                      {error}
+                    </p>
                   </div>
                 )}
                 <form onSubmit={handleSubmit} className="space-y-4">
@@ -132,7 +130,10 @@ export default function ResetPassword() {
             )}
 
             <p className="text-center text-sm text-slate-500 dark:text-slate-400 mt-6">
-              <Link href="/login" className="text-brand-600 dark:text-brand-400 hover:text-brand-700 font-medium">
+              <Link
+                href="/login"
+                className="text-brand-600 dark:text-brand-400 hover:text-brand-700 font-medium"
+              >
                 Back to sign in
               </Link>
             </p>

@@ -15,21 +15,27 @@ import { registerToolRoutes } from "./routes/tools";
 import { registerPartnerRoutes } from "./routes/partners";
 import { registerEmailLeadRoutes } from "./routes/email-leads";
 import { registerWizardRoutes } from "./routes/wizard";
+<<<<<<< HEAD
 import { hasDatabaseConfig, hasOpenAIConfig } from "./startupTasks";
 import { getMetricsSnapshot } from "./observability";
 import { getJob, listJobs } from "./jobQueue";
+=======
+import { registerStripeRoutes } from "./routes/stripe";
+import { registerChecklistRoutes } from "./routes/checklist";
+import { captureClientError } from "./lib/observability";
+>>>>>>> 32253deb (WIP: local changes before syncing with origin)
 
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 100,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { message: "Too many requests, please try again later." }
+  message: { message: "Too many requests, please try again later." },
 });
 
 export async function registerRoutes(
   httpServer: Server,
-  app: Express
+  app: Express,
 ): Promise<Server> {
   // ── API versioning: /api/v1/* is an alias for /api/* ──────────────────────
   app.use((req: Request, _res: Response, next: NextFunction) => {
@@ -54,6 +60,7 @@ export async function registerRoutes(
     });
   });
 
+<<<<<<< HEAD
   app.get("/api/metrics", (_req: Request, res: Response) => {
     res.json(getMetricsSnapshot());
   });
@@ -66,9 +73,39 @@ export async function registerRoutes(
     const job = getJob(req.params.jobId);
     if (!job) {
       return res.status(404).json({ error: "Job not found" });
+=======
+  // ── Readiness (DB connectivity check) ─────────────────────────────────────
+  app.get("/api/ready", async (_req: Request, res: Response) => {
+    try {
+      await db.execute(sql`SELECT 1`);
+      res.json({
+        status: "ready",
+        db: "ok",
+        timestamp: new Date().toISOString(),
+      });
+    } catch {
+      res
+        .status(503)
+        .json({
+          status: "degraded",
+          db: "error",
+          timestamp: new Date().toISOString(),
+        });
+>>>>>>> 32253deb (WIP: local changes before syncing with origin)
     }
     return res.json({ data: job });
   });
+
+  app.post(
+    "/api/observability/client-error",
+    async (req: Request, res: Response) => {
+      await captureClientError({
+        ...(req.body as Record<string, unknown>),
+        requestId: (req as Request & { requestId?: string }).requestId,
+      });
+      res.status(202).json({ ok: true });
+    },
+  );
 
   registerAuthRoutes(app);
   registerConversationRoutes(app);
@@ -84,11 +121,14 @@ export async function registerRoutes(
   registerChecklistRoutes(app);
 
   // ── API Docs (Swagger UI) ──────────────────────────────────────────────────
-  app.use("/docs", swaggerUi.serve, swaggerUi.setup(openApiSpec as Record<string, unknown>, {
-    customSiteTitle: "VentureGuide API Docs",
-    swaggerOptions: { persistAuthorization: true },
-  }));
+  app.use(
+    "/docs",
+    swaggerUi.serve,
+    swaggerUi.setup(openApiSpec as Record<string, unknown>, {
+      customSiteTitle: "VentureGuide API Docs",
+      swaggerOptions: { persistAuthorization: true },
+    }),
+  );
 
   return httpServer;
 }
-

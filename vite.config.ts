@@ -39,6 +39,39 @@ export default defineConfig({
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          "react-vendor": [
+            "react",
+            "react-dom",
+            "wouter",
+            "@tanstack/react-query",
+          ],
+          "ui-vendor": [
+            "framer-motion",
+            "lucide-react",
+            "next-themes",
+            "sonner",
+          ],
+          "radix-vendor": [
+            "@radix-ui/react-accordion",
+            "@radix-ui/react-alert-dialog",
+            "@radix-ui/react-avatar",
+            "@radix-ui/react-checkbox",
+            "@radix-ui/react-dialog",
+            "@radix-ui/react-dropdown-menu",
+            "@radix-ui/react-popover",
+            "@radix-ui/react-progress",
+            "@radix-ui/react-select",
+            "@radix-ui/react-tabs",
+            "@radix-ui/react-toast",
+            "@radix-ui/react-tooltip",
+          ],
+          "data-vendor": ["date-fns", "recharts", "d3-geo", "topojson-client"],
+        },
+      },
+    },
   },
   server: {
     host: "0.0.0.0",

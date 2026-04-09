@@ -19,6 +19,7 @@ import { EventEmitter } from "events";
 // ─── Event Catalogue ─────────────────────────────────────────────────────────
 
 export interface EventMap {
+<<<<<<< HEAD
   "user.registered":    { userId: string; email: string; role: string };
   "user.loggedIn":      { userId: string };
   "user.passwordResetRequested": { userId: string; email: string; token: string };
@@ -26,9 +27,45 @@ export interface EventMap {
   "agent.refresh":      { agentType?: "funding" | "compliance" | "resources"; source?: string; endpoint?: string; recovered?: boolean; alert?: boolean; consecutiveFailures?: number };
   "partner.clicked":    { partnerId: number; referrerPage: string };
   "email.captured":     { email: string; source: string };
+=======
+  "user.registered": { userId: string; email: string; role: string };
+  "user.loggedIn": { userId: string };
+  "user.passwordResetRequested": {
+    userId: string;
+    email: string;
+    delivery: "email" | "admin-review";
+  };
+  "document.generated": {
+    userId: string | null;
+    templateSlug: string;
+    category: string;
+  };
+  "agent.refresh": {
+    agentType?: "funding" | "compliance" | "resources";
+    source?: string;
+    endpoint?: string;
+    recovered?: boolean;
+    alert?: boolean;
+    consecutiveFailures?: number;
+  };
+  "partner.clicked": { partnerId: number; referrerPage: string };
+  "email.captured": { email: string; source: string };
+>>>>>>> 32253deb (WIP: local changes before syncing with origin)
   "conversation.created": { conversationId: number };
-  "handoff.requested":  { conversationId: number; userId: string | null };
-  "stripe.event":       { type: string; objectId: string };
+  "handoff.requested": { conversationId: number; userId: string | null };
+  "stripe.event": { type: string; objectId: string };
+  "app.error": {
+    source: string;
+    message: string;
+    requestId?: string;
+    status?: number;
+  };
+  "client.error": {
+    message: string;
+    url?: string;
+    userAgent?: string;
+    kind?: string;
+  };
 }
 
 // ─── Typed EventEmitter ───────────────────────────────────────────────────────
@@ -70,7 +107,10 @@ if (process.env.NODE_ENV !== "production") {
   const LOGGABLE_EVENTS = Object.keys({} as EventMap) as (keyof EventMap)[];
   // Listen broadly via the prototype workaround
   const originalEmit = eventBus.emit.bind(eventBus);
-  eventBus.emit = function <K extends keyof EventMap>(event: K, payload: EventMap[K]): boolean {
+  eventBus.emit = function <K extends keyof EventMap>(
+    event: K,
+    payload: EventMap[K],
+  ): boolean {
     // eslint-disable-next-line no-console
     console.log(`[event-bus] ${event}`, JSON.stringify(payload));
     return originalEmit(event, payload);

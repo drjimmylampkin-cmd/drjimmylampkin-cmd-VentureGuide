@@ -9,7 +9,13 @@
     "build": "tsx script/build.ts",
     "start": "NODE_ENV=production node dist/index.cjs",
     "check": "tsc",
+<<<<<<< HEAD
     "test": "tsx --test \"server/**/*.test.ts\"",
+=======
+    "lint": "npm run check",
+    "test": "vitest run",
+    "test:watch": "vitest",
+>>>>>>> 32253deb (WIP: local changes before syncing with origin)
     "db:push": "drizzle-kit push"
   },
   "dependencies": {
@@ -103,6 +109,7 @@
     "@types/node": "^20.19.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@types/supertest": "^7.2.0",
     "@types/swagger-jsdoc": "^6.0.4",
     "@types/swagger-ui-express": "^4.1.8",
     "@types/ws": "^8.5.13",
@@ -111,10 +118,12 @@
     "drizzle-kit": "^0.31.4",
     "esbuild": "^0.25.0",
     "postcss": "^8.5.6",
+    "supertest": "^7.2.2",
     "tailwindcss": "^4.1.14",
     "tsx": "^4.20.5",
     "typescript": "5.6.3",
-    "vite": "^7.1.9"
+    "vite": "^7.1.9",
+    "vitest": "^4.1.4"
   },
   "optionalDependencies": {
     "bufferutil": "^4.0.8"

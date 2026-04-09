@@ -25,7 +25,7 @@ async function request<T>(
   if (!res.ok) {
     let message = res.statusText;
     try {
-      const json = await res.json() as { error?: string; message?: string };
+      const json = (await res.json()) as { error?: string; message?: string };
       message = json.error ?? json.message ?? message;
     } catch {
       /* text body or empty */
@@ -110,7 +110,12 @@ export interface DocumentTemplate {
   description: string;
   category: string;
   proOnly: string;
-  inputFields: Array<{ key: string; label: string; type: string; required: boolean }>;
+  inputFields: Array<{
+    key: string;
+    label: string;
+    type: string;
+    required: boolean;
+  }>;
 }
 
 export interface GeneratedDocument {
@@ -170,10 +175,29 @@ export interface ReadinessStatus {
 export const authApi = {
   me: () => request<{ user: User } | null>("GET", "/api/auth/me"),
   login: (username: string, password: string) =>
-    request<{ success: boolean; user: User }>("POST", "/api/auth/login", { username, password }),
+    request<{ success: boolean; user: User }>("POST", "/api/auth/login", {
+      username,
+      password,
+    }),
   register: (username: string, email: string, password: string) =>
-    request<{ success: boolean; user: User }>("POST", "/api/auth/register", { username, email, password }),
+    request<{ success: boolean; user: User }>("POST", "/api/auth/register", {
+      username,
+      email,
+      password,
+    }),
   logout: () => request<{ success: boolean }>("POST", "/api/auth/logout"),
+  forgotPassword: (email: string) =>
+    request<{
+      success: boolean;
+      message: string;
+      debug?: { mode: string; resetUrl: string; expiresAt: string };
+    }>("POST", "/api/auth/forgot-password", { email }),
+  resetPassword: (token: string, password: string) =>
+    request<{ success: boolean; message: string }>(
+      "POST",
+      "/api/auth/reset-password",
+      { token, password },
+    ),
 };
 
 // ─── Conversations ────────────────────────────────────────────────────────────
@@ -184,54 +208,90 @@ export const conversationsApi = {
     request<Conversation>("POST", "/api/conversations", { title, context }),
   getMessages: (conversationId: number) =>
     request<Message[]>("GET", `/api/conversations/${conversationId}/messages`),
-  sendMessage: (conversationId: number, content: string, context?: Record<string, unknown>) =>
-    request<Message>("POST", `/api/conversations/${conversationId}/messages`, { content, context }),
+  sendMessage: (
+    conversationId: number,
+    content: string,
+    context?: Record<string, unknown>,
+  ) =>
+    request<Message>("POST", `/api/conversations/${conversationId}/messages`, {
+      content,
+      context,
+    }),
   handoff: (conversationId: number, reason?: string) =>
-    request<{ success: boolean }>("POST", `/api/conversations/${conversationId}/handoff`, { reason }),
+    request<{ success: boolean }>(
+      "POST",
+      `/api/conversations/${conversationId}/handoff`,
+      { reason },
+    ),
 };
 
 // ─── Funding ──────────────────────────────────────────────────────────────────
 
 export const fundingApi = {
   list: () => request<{ data: FundingOption[] }>("GET", "/api/funding"),
-  refreshAgent: () => request<{ success: boolean }>("POST", "/api/agents/funding/refresh"),
+  refreshAgent: () =>
+    request<{ success: boolean }>("POST", "/api/agents/funding/refresh"),
 };
 
 // ─── Resources ────────────────────────────────────────────────────────────────
 
 export const resourcesApi = {
   list: () => request<{ data: Resource[] }>("GET", "/api/resources"),
-  refreshAgent: () => request<{ success: boolean }>("POST", "/api/agents/resources/refresh"),
+  refreshAgent: () =>
+    request<{ success: boolean }>("POST", "/api/agents/resources/refresh"),
 };
 
 // ─── Compliance ───────────────────────────────────────────────────────────────
 
 export const complianceApi = {
-  listStates: () => request<{ data: StateCompliance[] }>("GET", "/api/compliance/states"),
-  getState: (abbr: string) => request<{ data: StateCompliance }>("GET", `/api/compliance/states/${abbr}`),
-  refreshAgent: () => request<{ success: boolean }>("POST", "/api/agents/compliance/refresh"),
+  listStates: () =>
+    request<{ data: StateCompliance[] }>("GET", "/api/compliance/states"),
+  getState: (abbr: string) =>
+    request<{ data: StateCompliance }>("GET", `/api/compliance/states/${abbr}`),
+  refreshAgent: () =>
+    request<{ success: boolean }>("POST", "/api/agents/compliance/refresh"),
 };
 
 // ─── Documents ────────────────────────────────────────────────────────────────
 
 export const documentsApi = {
-  listTypes: () => request<{ data: DocumentTemplate[] }>("GET", "/api/documents/types"),
+  listTypes: () =>
+    request<{ data: DocumentTemplate[] }>("GET", "/api/documents/types"),
   generate: (templateSlug: string, inputs: Record<string, string>) =>
-    request<{ data: GeneratedDocument }>("POST", "/api/documents/generate", { templateSlug, inputs }),
+    request<{ data: GeneratedDocument }>("POST", "/api/documents/generate", {
+      templateSlug,
+      inputs,
+    }),
 };
 
 // ─── Tools ────────────────────────────────────────────────────────────────────
 
 export const toolsApi = {
-  generateNames: (industry: string, keywords?: string, state?: string, entityType?: "LLC" | "Corporation" | "Both") =>
-    request<{ data: NameSuggestion[] }>("POST", "/api/tools/name-generator", { industry, keywords, state, entityType }),
+  generateNames: (
+    industry: string,
+    keywords?: string,
+    state?: string,
+    entityType?: "LLC" | "Corporation" | "Both",
+  ) =>
+    request<{ data: NameSuggestion[] }>("POST", "/api/tools/name-generator", {
+      industry,
+      keywords,
+      state,
+      entityType,
+    }),
 };
 
 // ─── Partners ─────────────────────────────────────────────────────────────────
 
 export const partnersApi = {
   list: (params?: { category?: string; wizardStep?: number }) => {
-    const qs = params ? `?${new URLSearchParams(Object.entries(params).filter(([, v]) => v != null).map(([k, v]) => [k, String(v)]))}` : "";
+    const qs = params
+      ? `?${new URLSearchParams(
+          Object.entries(params)
+            .filter(([, v]) => v != null)
+            .map(([k, v]) => [k, String(v)]),
+        )}`
+      : "";
     return request<{ data: Partner[] }>("GET", `/api/partners${qs}`);
   },
 };
@@ -240,23 +300,39 @@ export const partnersApi = {
 
 export const emailLeadsApi = {
   capture: (email: string, source: string, context?: Record<string, unknown>) =>
-    request<{ success: boolean; id: number }>("POST", "/api/email-leads", { email, source, context }),
+    request<{ success: boolean; id: number }>("POST", "/api/email-leads", {
+      email,
+      source,
+      context,
+    }),
 };
 
 // ─── Wizard ───────────────────────────────────────────────────────────────────
 
 export const wizardApi = {
-  getProgress: () => request<{ data: WizardProgress | null }>("GET", "/api/wizard/progress"),
-  saveProgress: (currentStep: number, data: Record<string, unknown>, completed?: boolean) =>
-    request<{ data: WizardProgress }>("PUT", "/api/wizard/progress", { currentStep, data, completed }),
-  listDocuments: () => request<{ data: GeneratedDocument[] }>("GET", "/api/user/documents"),
-  deleteDocument: (id: number) => request<{ success: boolean }>("DELETE", `/api/user/documents/${id}`),
+  getProgress: () =>
+    request<{ data: WizardProgress | null }>("GET", "/api/wizard/progress"),
+  saveProgress: (
+    currentStep: number,
+    data: Record<string, unknown>,
+    completed?: boolean,
+  ) =>
+    request<{ data: WizardProgress }>("PUT", "/api/wizard/progress", {
+      currentStep,
+      data,
+      completed,
+    }),
+  listDocuments: () =>
+    request<{ data: GeneratedDocument[] }>("GET", "/api/user/documents"),
+  deleteDocument: (id: number) =>
+    request<{ success: boolean }>("DELETE", `/api/user/documents/${id}`),
 };
 
 // ─── Stripe ───────────────────────────────────────────────────────────────────
 
 export const stripeApi = {
-  getConfig: () => request<{ publishableKey: string }>("GET", "/api/stripe/config"),
+  getConfig: () =>
+    request<{ publishableKey: string }>("GET", "/api/stripe/config"),
   createCheckoutSession: () =>
     request<{ url: string }>("POST", "/api/stripe/create-checkout-session"),
   createPortalSession: () =>

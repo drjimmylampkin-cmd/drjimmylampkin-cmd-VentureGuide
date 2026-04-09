@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Loader2, Mail, AlertCircle, CheckCircle2 } from "lucide-react";
 import { Link } from "wouter";
+import { authApi } from "@/lib/api";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
@@ -18,20 +19,10 @@ export default function ForgotPassword() {
     setError(null);
 
     try {
-      const res = await fetch("/api/auth/forgot-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ email }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Request failed");
-      } else {
-        setSubmitted(true);
-      }
-    } catch {
-      setError("Network error. Please try again.");
+      await authApi.forgotPassword(email);
+      setSubmitted(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Request failed");
     } finally {
       setLoading(false);
     }
@@ -46,7 +37,9 @@ export default function ForgotPassword() {
               <div className="w-12 h-12 bg-brand-100 dark:bg-brand-900/50 rounded-xl flex items-center justify-center mx-auto mb-4">
                 <Mail className="h-6 w-6 text-brand-600 dark:text-brand-400" />
               </div>
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Reset your password</h1>
+              <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+                Reset your password
+              </h1>
               <p className="text-slate-500 dark:text-slate-400 mt-2">
                 Enter your email and we'll send a reset link
               </p>
@@ -56,7 +49,8 @@ export default function ForgotPassword() {
               <div className="bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 rounded-lg p-4 flex items-start gap-3">
                 <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                 <p className="text-sm text-emerald-700 dark:text-emerald-300">
-                  If that email address is in our system, you'll receive a reset link shortly.
+                  If that email address is in our system, you'll receive a reset
+                  link shortly.
                 </p>
               </div>
             ) : (
@@ -64,7 +58,9 @@ export default function ForgotPassword() {
                 {error && (
                   <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg p-3 mb-6 flex items-center gap-2">
                     <AlertCircle className="h-4 w-4 text-red-500 flex-shrink-0" />
-                    <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+                    <p className="text-sm text-red-700 dark:text-red-300">
+                      {error}
+                    </p>
                   </div>
                 )}
                 <form onSubmit={handleSubmit} className="space-y-4">
@@ -100,7 +96,10 @@ export default function ForgotPassword() {
             )}
 
             <p className="text-center text-sm text-slate-500 dark:text-slate-400 mt-6">
-              <Link href="/login" className="text-brand-600 dark:text-brand-400 hover:text-brand-700 font-medium">
+              <Link
+                href="/login"
+                className="text-brand-600 dark:text-brand-400 hover:text-brand-700 font-medium"
+              >
                 Back to sign in
               </Link>
             </p>

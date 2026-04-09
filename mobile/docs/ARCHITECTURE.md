@@ -42,7 +42,7 @@ mobile/
 │   │
 │   ├── screens/               # Screen components
 │   │   ├── HomeScreen.tsx     # Landing/dashboard
-│   │   ├── FormationScreen.tsx # 8-step wizard
+│   │   ├── FormationScreen.tsx # adapted 8-step mobile wizard (web keeps the full 10-step flow)
 │   │   ├── ResourcesScreen.tsx # Business resources
 │   │   ├── FundingScreen.tsx  # Banking & funding options
 │   │   ├── SettingsScreen.tsx # User preferences
@@ -71,11 +71,11 @@ mobile/
 
 Code in this directory is designed to work identically on web and mobile:
 
-| File | Contents | Usage |
-|------|----------|-------|
-| `data.ts` | Static business data, types | Same data on all platforms |
-| `types.ts` | TypeScript interfaces | Type safety across platforms |
-| `api.ts` | API client | Adapted for React Native fetch |
+| File       | Contents                    | Usage                          |
+| ---------- | --------------------------- | ------------------------------ |
+| `data.ts`  | Static business data, types | Same data on all platforms     |
+| `types.ts` | TypeScript interfaces       | Type safety across platforms   |
+| `api.ts`   | API client                  | Adapted for React Native fetch |
 
 **Key Principle:** Shared code should have no platform-specific imports. Any React Native or DOM-specific code must be in platform directories.
 
@@ -83,12 +83,12 @@ Code in this directory is designed to work identically on web and mobile:
 
 This directory contains mobile-specific implementations:
 
-| File | Purpose | Web Equivalent |
-|------|---------|----------------|
-| `storage.ts` | AsyncStorage | localStorage/sessionStorage |
-| `notifications.ts` | Push notifications | None (or web push) |
-| `permissions.ts` | Device permissions | Browser permissions API |
-| `fileAccess.ts` | File system | File API |
+| File               | Purpose            | Web Equivalent              |
+| ------------------ | ------------------ | --------------------------- |
+| `storage.ts`       | AsyncStorage       | localStorage/sessionStorage |
+| `notifications.ts` | Push notifications | None (or web push)          |
+| `permissions.ts`   | Device permissions | Browser permissions API     |
+| `fileAccess.ts`    | File system        | File API                    |
 
 **Pattern:** Each platform file exports a service object with async methods, allowing for easy mocking and testing.
 
@@ -131,16 +131,19 @@ export type MainTabParamList = {
 ## State Management
 
 ### Local Component State
+
 - Form inputs and UI state
 - Wizard step progress
 - Chat message history
 
 ### React Query (Server State)
+
 - API responses cached and managed
 - Background refetching
 - Optimistic updates
 
 ### AsyncStorage (Persistent State)
+
 - User preferences (notifications, theme)
 - Formation wizard progress
 - Session data
@@ -148,29 +151,32 @@ export type MainTabParamList = {
 ## API Communication
 
 ### Standard Requests
+
 ```typescript
-const response = await api.get<Conversation[]>('/api/conversations');
+const response = await api.get<Conversation[]>("/api/conversations");
 ```
 
 ### Streaming Requests (Chat)
+
 ```typescript
 await streamingRequest(
   `/api/conversations/${id}/messages`,
   { content: text },
-  (chunk) => appendToMessage(chunk)
+  (chunk) => appendToMessage(chunk),
 );
 ```
 
 ### Platform-Aware Base URL
+
 ```typescript
 const getBaseUrl = (): string => {
   if (__DEV__) {
-    if (Platform.OS === 'android') {
-      return 'http://10.0.2.2:5000'; // Android emulator
+    if (Platform.OS === "android") {
+      return "http://10.0.2.2:5000"; // Android emulator
     }
-    return 'http://localhost:5000'; // iOS simulator
+    return "http://localhost:5000"; // iOS simulator
   }
-  return 'https://api.ventureguide.com';
+  return "https://api.ventureguide.com";
 };
 ```
 
@@ -179,6 +185,7 @@ const getBaseUrl = (): string => {
 ### Permissions
 
 **iOS** - Declarative in Info.plist + runtime check:
+
 ```typescript
 // Defined in app.json/Info.plist
 "NSCameraUsageDescription": "VentureGuide uses the camera..."
@@ -188,6 +195,7 @@ const { status } = await ImagePicker.requestCameraPermissionsAsync();
 ```
 
 **Android** - Manifest + runtime request:
+
 ```typescript
 // Defined in app.json/AndroidManifest.xml
 "permissions": ["CAMERA"]
@@ -202,11 +210,13 @@ const granted = await PermissionsAndroid.request(
 ### Notifications
 
 **iOS:**
+
 - Requires explicit permission request
 - Notification content set in code
 - Uses APNs (Apple Push Notification service)
 
 **Android:**
+
 - Notification channels required (Android 8+)
 - Different notification styling options
 - Uses FCM (Firebase Cloud Messaging)
@@ -214,11 +224,13 @@ const granted = await PermissionsAndroid.request(
 ### File Access
 
 **iOS:**
+
 - Sandboxed document directory
 - iCloud backup considerations
 - Photo library access via ImagePicker
 
 **Android:**
+
 - Scoped storage (Android 10+)
 - Different file access patterns by OS version
 - SAF for document selection

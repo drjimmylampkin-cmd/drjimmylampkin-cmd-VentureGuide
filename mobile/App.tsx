@@ -1,14 +1,15 @@
-import React, { useEffect, useState } from 'react';
-import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { NavigationContainer } from '@react-navigation/native';
-import { View, Image, StyleSheet, Animated } from 'react-native';
+import React, { useEffect, useState } from "react";
+import { StatusBar } from "expo-status-bar";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { NavigationContainer } from "@react-navigation/native";
+import { View, Image, StyleSheet, Animated } from "react-native";
 
-import RootNavigator from './src/navigation/RootNavigator';
-import { NotificationService } from './src/platform/notifications';
-import { StorageService } from './src/platform/storage';
+import RootNavigator from "./src/navigation/RootNavigator";
+import { NotificationService } from "./src/platform/notifications";
+import { StorageService } from "./src/platform/storage";
+import { initializeMobileMonitoring } from "./src/shared/monitoring";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -57,7 +58,7 @@ function SplashScreen({ onComplete }: { onComplete: () => void }) {
       ]}
     >
       <Image
-        source={require('./assets/icon.png')}
+        source={require("./assets/icon.png")}
         style={styles.splashLogo}
         resizeMode="contain"
       />
@@ -71,8 +72,9 @@ export default function App() {
 
   useEffect(() => {
     async function initialize() {
+      initializeMobileMonitoring();
       await NotificationService.initialize();
-      const hasSeenSplash = await StorageService.get('hasSeenSplash');
+      const hasSeenSplash = await StorageService.get("hasSeenSplash");
       if (hasSeenSplash) {
         setShowSplash(false);
       }
@@ -82,7 +84,7 @@ export default function App() {
   }, []);
 
   const handleSplashComplete = async () => {
-    await StorageService.set('hasSeenSplash', 'true');
+    await StorageService.set("hasSeenSplash", "true");
     setShowSplash(false);
   };
 
@@ -111,9 +113,9 @@ export default function App() {
 const styles = StyleSheet.create({
   splashContainer: {
     flex: 1,
-    backgroundColor: '#1e3a5f',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "#1e3a5f",
+    justifyContent: "center",
+    alignItems: "center",
   },
   splashLogo: {
     width: 150,

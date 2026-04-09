@@ -7,7 +7,16 @@ import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import crypto from "crypto";
+<<<<<<< HEAD
 import { observabilityMiddleware } from "./observability";
+=======
+import { correlationIdMiddleware } from "./middleware/correlation-id";
+import { selfHealingAgent } from "./agents/self-healing";
+import { runMigrations } from "stripe-replit-sync";
+import { getStripeSync } from "./stripeClient";
+import { getEnvironmentWarnings, runtimeEnv } from "./env";
+import { captureException, captureMessage } from "./lib/observability";
+>>>>>>> 32253deb (WIP: local changes before syncing with origin)
 
 const app = express();
 const httpServer = createServer(app);
@@ -19,25 +28,34 @@ declare module "express-session" {
   }
 }
 
-const SESSION_SECRET = process.env.SESSION_SECRET || (
-  process.env.NODE_ENV === "production"
-    ? (() => { throw new Error("SESSION_SECRET environment variable is required in production"); })()
-    : crypto.randomBytes(32).toString("hex")
-);
+const SESSION_SECRET =
+  runtimeEnv.SESSION_SECRET ||
+  (process.env.NODE_ENV === "production"
+    ? (() => {
+        throw new Error(
+          "SESSION_SECRET environment variable is required in production",
+        );
+      })()
+    : crypto.randomBytes(32).toString("hex"));
 
 app.set("trust proxy", 1);
+
+for (const warning of getEnvironmentWarnings()) {
+  captureMessage("warn", "env", warning);
+}
 
 // Correlation ID must be first so all subsequent middleware can use req.requestId
 app.use(correlationIdMiddleware);
 
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || "http://localhost:5000")
   .split(",")
-  .map(o => o.trim())
+  .map((o) => o.trim())
   .filter(Boolean);
 
 const isAllowedOrigin = (origin: string): boolean => {
   if (allowedOrigins.includes(origin)) return true;
-  if (origin.endsWith(".replit.dev") || origin.endsWith(".replit.app")) return true;
+  if (origin.endsWith(".replit.dev") || origin.endsWith(".replit.app"))
+    return true;
   return false;
 };
 
@@ -51,7 +69,7 @@ app.use(
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization", "X-Request-Id"],
     exposedHeaders: ["X-Request-Id"],
-  })
+  }),
 );
 
 app.use(
@@ -64,22 +82,27 @@ app.use(
         connectSrc: ["'self'", "https://api.stripe.com"],
         imgSrc: ["'self'", "data:", "https:"],
         styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-        styleSrcElem: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+        styleSrcElem: [
+          "'self'",
+          "'unsafe-inline'",
+          "https://fonts.googleapis.com",
+        ],
         fontSrc: ["'self'", "https://fonts.gstatic.com"],
       },
     },
     referrerPolicy: { policy: "strict-origin-when-cross-origin" },
-    hsts: process.env.NODE_ENV === "production"
-      ? { maxAge: 31536000, includeSubDomains: true }
-      : false,
-  })
+    hsts:
+      process.env.NODE_ENV === "production"
+        ? { maxAge: 31536000, includeSubDomains: true }
+        : false,
+  }),
 );
 
 const PgStore = connectPgSimple(session);
 app.use(
   session({
     store: new PgStore({
-      conString: process.env.DATABASE_URL,
+      conString: runtimeEnv.DATABASE_URL,
       createTableIfMissing: true,
     }),
     secret: SESSION_SECRET,
@@ -93,12 +116,15 @@ app.use(
       sameSite: "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000,
     },
-  })
+  }),
 );
 
 // Additional headers not covered by helmet
 app.use((_req: Request, res: Response, next: NextFunction) => {
-  res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  res.setHeader(
+    "Permissions-Policy",
+    "camera=(), microphone=(), geolocation=()",
+  );
   next();
 });
 
@@ -111,7 +137,7 @@ const URL_SUSPICIOUS_PATTERNS = [
 
 const validateUrl = (req: Request, res: Response, next: NextFunction) => {
   const rawUrl = req.url || "";
-  
+
   try {
     const decodedUrl = decodeURIComponent(rawUrl);
     for (const pattern of URL_SUSPICIOUS_PATTERNS) {
@@ -119,14 +145,13 @@ const validateUrl = (req: Request, res: Response, next: NextFunction) => {
         return res.status(400).json({ error: "Invalid request" });
       }
     }
-  } catch {
-  }
-  
+  } catch {}
+
   const contentLength = parseInt(req.headers["content-length"] || "0", 10);
   if (contentLength > 1024 * 1024) {
     return res.status(413).json({ error: "Payload too large" });
   }
-  
+
   next();
 };
 
@@ -177,8 +202,11 @@ function decodeAllLayers(str: string): string {
     }
     iterations++;
   }
-  return decoded.replace(/&#(\d+);/g, (_, num) => String.fromCharCode(parseInt(num, 10)))
-                .replace(/&#x([0-9a-fA-F]+);/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  return decoded
+    .replace(/&#(\d+);/g, (_, num) => String.fromCharCode(parseInt(num, 10)))
+    .replace(/&#x([0-9a-fA-F]+);/gi, (_, hex) =>
+      String.fromCharCode(parseInt(hex, 16)),
+    );
 }
 
 function containsDangerousContent(value: unknown): boolean {
@@ -190,19 +218,23 @@ function containsDangerousContent(value: unknown): boolean {
       }
     }
   } else if (Array.isArray(value)) {
-    return value.some(item => containsDangerousContent(item));
+    return value.some((item) => containsDangerousContent(item));
   } else if (value && typeof value === "object") {
     const obj = value as Record<string, unknown>;
     for (const key of Object.keys(obj)) {
       if (containsDangerousContent(key)) return true;
     }
-    return Object.values(obj).some(v => containsDangerousContent(v));
+    return Object.values(obj).some((v) => containsDangerousContent(v));
   }
   return false;
 }
 
 const validateBody = (req: Request, res: Response, next: NextFunction) => {
-  if (req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS") {
+  if (
+    req.method !== "GET" &&
+    req.method !== "HEAD" &&
+    req.method !== "OPTIONS"
+  ) {
     if (req.body && typeof req.body === "object") {
       if (containsDangerousContent(req.body)) {
         return res.status(400).json({ error: "Invalid content detected" });
@@ -229,13 +261,23 @@ export function log(message: string, source = "express") {
 /** Emit a structured JSON log line (used for machine-parseable audit trails). */
 export function structuredLog(fields: Record<string, unknown>): void {
   if (process.env.LOG_FORMAT === "json") {
-    console.log(JSON.stringify({ timestamp: new Date().toISOString(), ...fields }));
+    console.log(
+      JSON.stringify({ timestamp: new Date().toISOString(), ...fields }),
+    );
   } else {
     const { level = "info", message, ...rest } = fields;
     const extra = Object.keys(rest).length ? ` ${JSON.stringify(rest)}` : "";
     log(`[${level}] ${message}${extra}`, String(fields.source ?? "app"));
   }
 }
+
+process.on("unhandledRejection", (reason) => {
+  captureException(reason, "process.unhandledRejection");
+});
+
+process.on("uncaughtException", (error) => {
+  captureException(error, "process.uncaughtException");
+});
 
 app.use((req, res, next) => {
   const start = Date.now();
@@ -252,7 +294,12 @@ app.use((req, res, next) => {
     const duration = Date.now() - start;
     if (path.startsWith("/api")) {
       structuredLog({
-        level: res.statusCode >= 500 ? "error" : res.statusCode >= 400 ? "warn" : "info",
+        level:
+          res.statusCode >= 500
+            ? "error"
+            : res.statusCode >= 400
+              ? "warn"
+              : "info",
         source: "http",
         message: `${req.method} ${path} ${res.statusCode}`,
         method: req.method,
@@ -274,6 +321,7 @@ app.use((req, res, next) => {
   await registerRoutes(httpServer, app);
 
   try {
+<<<<<<< HEAD
     await ensureDefaultUsers();
     log("Default users ensured");
   } catch (err) {
@@ -283,13 +331,24 @@ app.use((req, res, next) => {
 
   try {
     const databaseUrl = process.env.DATABASE_URL;
+=======
+    const databaseUrl = runtimeEnv.DATABASE_URL;
+>>>>>>> 32253deb (WIP: local changes before syncing with origin)
     if (databaseUrl) {
       await runMigrations({ databaseUrl });
       const stripeSync = await getStripeSync();
-      const webhookBaseUrl = `https://${process.env.REPLIT_DOMAINS?.split(',')[0]}`;
-      await stripeSync.findOrCreateManagedWebhook(
-        `${webhookBaseUrl}/api/stripe/webhook`
-      );
+      if (runtimeEnv.REPLIT_DOMAINS) {
+        const webhookBaseUrl = `https://${runtimeEnv.REPLIT_DOMAINS.split(",")[0]}`;
+        await stripeSync.findOrCreateManagedWebhook(
+          `${webhookBaseUrl}/api/stripe/webhook`,
+        );
+      } else {
+        captureMessage(
+          "warn",
+          "stripe.init",
+          "REPLIT_DOMAINS is not set; skipping managed webhook registration.",
+        );
+      }
       await stripeSync.syncBackfill();
       log("Stripe sync initialized successfully");
     }
@@ -298,11 +357,21 @@ app.use((req, res, next) => {
     log(`Stripe init skipped or failed: ${message}`);
   }
 
-  app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+  app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";
 
+<<<<<<< HEAD
     console.error("Unhandled route error:", err);
+=======
+    captureException(err, "express.error-middleware", {
+      status,
+      path: req.path,
+      method: req.method,
+      requestId: (req as Request & { requestId?: string }).requestId,
+    });
+
+>>>>>>> 32253deb (WIP: local changes before syncing with origin)
     res.status(status).json({ message });
   });
 

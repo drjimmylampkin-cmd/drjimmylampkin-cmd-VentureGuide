@@ -1,34 +1,39 @@
 import { Switch, Route, useLocation } from "wouter";
-import React, { useState, useEffect } from "react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import NotFound from "@/pages/not-found";
-import Home from "@/pages/home";
-import Formation from "@/pages/formation";
-import Resources from "@/pages/resources";
-import Funding from "@/pages/funding";
-import Compliance from "@/pages/compliance";
-import Documents from "@/pages/documents";
-import Login from "@/pages/login";
-import Register from "@/pages/register";
-import NameGenerator from "@/pages/name-generator";
-import Checklist from "@/pages/checklist";
-import Partners from "@/pages/partners";
-import Privacy from "@/pages/privacy";
-import Terms from "@/pages/terms";
-import Dashboard from "@/pages/dashboard";
-import Pricing from "@/pages/pricing";
-import ForgotPassword from "@/pages/forgot-password";
-import ResetPassword from "@/pages/reset-password";
-import Admin from "@/pages/admin";
 import { motion, AnimatePresence } from "framer-motion";
 import { NetworkStatus } from "@/components/ui-custom/network-status";
-import { ChatWidget } from "@/components/ui-custom/chat-widget";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { ThemeProvider } from "@/lib/theme";
 import faviconLogo from "/favicon.png";
+
+const NotFound = lazy(() => import("@/pages/not-found"));
+const Home = lazy(() => import("@/pages/home"));
+const Formation = lazy(() => import("@/pages/formation"));
+const Resources = lazy(() => import("@/pages/resources"));
+const Funding = lazy(() => import("@/pages/funding"));
+const Compliance = lazy(() => import("@/pages/compliance"));
+const Documents = lazy(() => import("@/pages/documents"));
+const Login = lazy(() => import("@/pages/login"));
+const Register = lazy(() => import("@/pages/register"));
+const NameGenerator = lazy(() => import("@/pages/name-generator"));
+const Checklist = lazy(() => import("@/pages/checklist"));
+const Partners = lazy(() => import("@/pages/partners"));
+const Privacy = lazy(() => import("@/pages/privacy"));
+const Terms = lazy(() => import("@/pages/terms"));
+const Dashboard = lazy(() => import("@/pages/dashboard"));
+const Pricing = lazy(() => import("@/pages/pricing"));
+const ForgotPassword = lazy(() => import("@/pages/forgot-password"));
+const ResetPassword = lazy(() => import("@/pages/reset-password"));
+const Admin = lazy(() => import("@/pages/admin"));
+const ChatWidget = lazy(() =>
+  import("@/components/ui-custom/chat-widget").then((module) => ({
+    default: module.ChatWidget,
+  })),
+);
 
 function SplashScreen({ onComplete }: { onComplete: () => void }) {
   useEffect(() => {
@@ -55,9 +60,9 @@ function SplashScreen({ onComplete }: { onComplete: () => void }) {
           className="mb-6"
         >
           <div className="w-24 h-24 mx-auto bg-white/15 backdrop-blur-sm rounded-3xl flex items-center justify-center shadow-2xl border border-white/20">
-            <img 
-              src={faviconLogo} 
-              alt="VentureGuide Logo" 
+            <img
+              src={faviconLogo}
+              alt="VentureGuide Logo"
               className="w-16 h-16 object-contain"
             />
           </div>
@@ -108,7 +113,21 @@ function SplashScreen({ onComplete }: { onComplete: () => void }) {
  * ProtectedRoute — redirects unauthenticated visitors to /login.
  * Must be rendered inside AuthProvider.
  */
-function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
+function RouteSkeleton() {
+  return (
+    <div className="min-h-[40vh] flex items-center justify-center">
+      <div className="w-8 h-8 border-4 border-brand-500 border-t-transparent rounded-full animate-spin" />
+    </div>
+  );
+}
+
+function ProtectedRoute({
+  component: Component,
+}: {
+  component:
+    | React.ComponentType
+    | React.LazyExoticComponent<React.ComponentType<any>>;
+}) {
   const { user, loading } = useAuth();
   const [, navigate] = useLocation();
 
@@ -186,25 +205,25 @@ function App() {
 
   return (
     <ThemeProvider>
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <TooltipProvider>
-          <NetworkStatus />
-          <AnimatePresence onExitComplete={handleSplashExitComplete}>
-            {showSplash && (
-              <SplashScreen onComplete={handleSplashComplete} />
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <TooltipProvider>
+            <NetworkStatus />
+            <AnimatePresence onExitComplete={handleSplashExitComplete}>
+              {showSplash && <SplashScreen onComplete={handleSplashComplete} />}
+            </AnimatePresence>
+            {contentReady && (
+              <>
+                <Toaster />
+                <Suspense fallback={<RouteSkeleton />}>
+                  <Router />
+                  <ChatWidget />
+                </Suspense>
+              </>
             )}
-          </AnimatePresence>
-          {contentReady && (
-            <>
-              <Toaster />
-              <Router />
-              <ChatWidget />
-            </>
-          )}
-        </TooltipProvider>
-      </AuthProvider>
-    </QueryClientProvider>
+          </TooltipProvider>
+        </AuthProvider>
+      </QueryClientProvider>
     </ThemeProvider>
   );
 }

@@ -5,7 +5,8 @@ Cross-platform mobile application for VentureGuide business formation guidance p
 ## Quick Start
 
 ### Prerequisites
-- Node.js 18+ 
+
+- Node.js 18+
 - npm or yarn
 - Expo CLI (`npm install -g expo-cli`)
 - iOS Simulator (Mac) or Android Studio (for emulator)
@@ -62,7 +63,7 @@ mobile/
 
 ## Architecture
 
-This mobile app is built with React Native (Expo) and maximizes code reuse from the VentureGuide web application:
+This mobile app is built with React Native (Expo) and maximizes code reuse from the VentureGuide web application. The mobile experience intentionally focuses on an adapted 8-step flow for on-the-go use, while the web app retains the full 10-step experience:
 
 - **Shared Code:** Business logic, data, and types from `src/shared/`
 - **Platform Code:** iOS/Android specific implementations in `src/platform/`
@@ -72,7 +73,7 @@ See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for detailed architecture inf
 
 ## Key Features
 
-- 8-step business formation wizard
+- Adapted 8-step mobile business formation wizard (paired with the full 10-step web experience)
 - AI-powered chat assistant
 - Competitor comparison
 - Resources and funding guides
@@ -82,11 +83,13 @@ See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for detailed architecture inf
 ## Platform-Specific Considerations
 
 ### iOS
+
 - Requires Xcode for native builds
 - Uses iOS-specific permissions (Info.plist)
 - App Store submission via App Store Connect
 
-### Android  
+### Android
+
 - Requires Android Studio for native builds
 - Uses Android-specific permissions (Manifest)
 - Play Store submission via Google Play Console
