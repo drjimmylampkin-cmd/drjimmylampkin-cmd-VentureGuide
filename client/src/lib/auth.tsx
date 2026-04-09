@@ -50,15 +50,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify({ username, password }),
       });
 
-      const data = await res.json();
-
       if (!res.ok) {
-        return { success: false, error: data.error || "Login failed" };
+        // Check if response is JSON
+        const contentType = res.headers.get("content-type");
+        if (contentType && contentType.includes("application/json")) {
+          const data = await res.json();
+          return { success: false, error: data.error || "Login failed" };
+        }
+        return { success: false, error: "Login failed. Please try again." };
       }
 
+      const data = await res.json();
       setUser(data.user);
       return { success: true };
-    } catch {
+    } catch (error) {
+      console.error("Login error:", error);
       return { success: false, error: "Network error. Please try again." };
     }
   }, []);
@@ -72,15 +78,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify({ username, email, password }),
       });
 
-      const data = await res.json();
-
       if (!res.ok) {
-        return { success: false, error: data.error || "Registration failed" };
+        // Check if response is JSON
+        const contentType = res.headers.get("content-type");
+        if (contentType && contentType.includes("application/json")) {
+          const data = await res.json();
+          return { success: false, error: data.error || "Registration failed" };
+        }
+        return { success: false, error: "Registration failed. Please try again." };
       }
 
+      const data = await res.json();
       setUser(data.user);
       return { success: true };
-    } catch {
+    } catch (error) {
+      console.error("Registration error:", error);
       return { success: false, error: "Network error. Please try again." };
     }
   }, []);
