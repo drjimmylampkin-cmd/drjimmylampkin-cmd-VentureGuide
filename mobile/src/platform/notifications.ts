@@ -1,7 +1,7 @@
-import * as Notifications from 'expo-notifications';
-import * as Device from 'expo-device';
-import { Platform } from 'react-native';
-import Constants from 'expo-constants';
+import * as Notifications from "expo-notifications";
+import * as Device from "expo-device";
+import { Platform } from "react-native";
+import Constants from "expo-constants";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -13,32 +13,33 @@ Notifications.setNotificationHandler({
 
 export const NotificationService = {
   async initialize(): Promise<void> {
-    if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('default', {
-        name: 'VentureGuide',
+    if (Platform.OS === "android") {
+      await Notifications.setNotificationChannelAsync("default", {
+        name: "VentureGuide",
         importance: Notifications.AndroidImportance.MAX,
         vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#1e3a5f',
+        lightColor: "#1e3a5f",
       });
     }
   },
 
   async requestPermissions(): Promise<boolean> {
     if (!Device.isDevice) {
-      console.log('Push notifications require a physical device');
+      console.log("Push notifications require a physical device");
       return false;
     }
 
-    const { status: existingStatus } = await Notifications.getPermissionsAsync();
+    const { status: existingStatus } =
+      await Notifications.getPermissionsAsync();
     let finalStatus = existingStatus;
 
-    if (existingStatus !== 'granted') {
+    if (existingStatus !== "granted") {
       const { status } = await Notifications.requestPermissionsAsync();
       finalStatus = status;
     }
 
-    if (finalStatus !== 'granted') {
-      console.log('Failed to get push token for push notification');
+    if (finalStatus !== "granted") {
+      console.log("Failed to get push token for push notification");
       return false;
     }
 
@@ -50,14 +51,16 @@ export const NotificationService = {
       const hasPermission = await this.requestPermissions();
       if (!hasPermission) return null;
 
-      const projectId = Constants.expoConfig?.extra?.eas?.projectId;
-      const token = await Notifications.getExpoPushTokenAsync({
-        projectId,
-      });
-      
+      const projectId = Constants.expoConfig?.extra?.eas?.projectId as
+        | string
+        | undefined;
+      const token = projectId
+        ? await Notifications.getExpoPushTokenAsync({ projectId })
+        : await Notifications.getExpoPushTokenAsync();
+
       return token.data;
     } catch (error) {
-      console.error('Error getting push token:', error);
+      console.error("Error getting push token:", error);
       return null;
     }
   },
@@ -65,7 +68,7 @@ export const NotificationService = {
   async scheduleLocalNotification(
     title: string,
     body: string,
-    trigger?: Notifications.NotificationTriggerInput
+    trigger?: Notifications.NotificationTriggerInput,
   ): Promise<string> {
     return await Notifications.scheduleNotificationAsync({
       content: {
@@ -79,9 +82,9 @@ export const NotificationService = {
 
   async scheduleFormationReminder(stepName: string): Promise<string> {
     return await this.scheduleLocalNotification(
-      'Continue Your Business Formation',
+      "Continue Your Business Formation",
       `You left off at: ${stepName}. Complete your business formation today!`,
-      { seconds: 60 * 60 * 24 }
+      { seconds: 60 * 60 * 24 },
     );
   },
 
@@ -94,13 +97,13 @@ export const NotificationService = {
   },
 
   addNotificationReceivedListener(
-    callback: (notification: Notifications.Notification) => void
+    callback: (notification: Notifications.Notification) => void,
   ): Notifications.Subscription {
     return Notifications.addNotificationReceivedListener(callback);
   },
 
   addNotificationResponseReceivedListener(
-    callback: (response: Notifications.NotificationResponse) => void
+    callback: (response: Notifications.NotificationResponse) => void,
   ): Notifications.Subscription {
     return Notifications.addNotificationResponseReceivedListener(callback);
   },

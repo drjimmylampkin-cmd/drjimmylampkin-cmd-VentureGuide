@@ -1,4 +1,5 @@
 import type { Express, Request, Response } from "express";
+import OpenAI from "openai";
 import { z } from "zod";
 import { db } from "../db";
 import { conversations } from "@shared/schema";
@@ -16,11 +17,13 @@ const createConversationSchema = z.object({
 
 const sendMessageSchema = z.object({
   content: z.string().min(1).max(4000),
-  context: z.object({
-    page: z.string().optional(),
-    wizardStep: z.number().optional(),
-    timestamp: z.string().optional(),
-  }).optional(),
+  context: z
+    .object({
+      page: z.string().optional(),
+      wizardStep: z.number().optional(),
+      timestamp: z.string().optional(),
+    })
+    .optional(),
 });
 
 let openaiClient: OpenAI | null = null;
@@ -30,7 +33,8 @@ function getOpenAIClient(): OpenAI | null {
     return openaiClient;
   }
 
-  const apiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY;
+  const apiKey =
+    process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY;
   if (!apiKey) {
     return null;
   }
@@ -91,9 +95,14 @@ export function registerConversationRoutes(app: Express): void {
     try {
       const parsed = createConversationSchema.safeParse(req.body);
       if (!parsed.success) {
-        return res.status(400).json({ error: "Invalid request", details: parsed.error.issues });
+        return res
+          .status(400)
+          .json({ error: "Invalid request", details: parsed.error.issues });
       }
-      const conversation = await conversationService.create(parsed.data, userId);
+      const conversation = await conversationService.create(
+        parsed.data,
+        userId,
+      );
       res.status(201).json(conversation);
     } catch (error) {
       console.error("Error creating conversation:", error);
@@ -101,119 +110,142 @@ export function registerConversationRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/conversations/:id/messages", async (req: Request, res: Response) => {
-    try {
-      const conversationId = parseInt(req.params.id);
-      if (isNaN(conversationId)) {
-        return res.status(400).json({ error: "Invalid conversation ID" });
+  app.get(
+    "/api/conversations/:id/messages",
+    async (req: Request, res: Response) => {
+      try {
+        const conversationId = parseInt(req.params.id);
+        if (isNaN(conversationId)) {
+          return res.status(400).json({ error: "Invalid conversation ID" });
+        }
+        const msgs = await conversationService.getMessages(conversationId);
+        res.json(msgs);
+      } catch (error) {
+        console.error("Error fetching messages:", error);
+        res.status(500).json({ error: "Failed to fetch messages" });
       }
-      const msgs = await conversationService.getMessages(conversationId);
-      res.json(msgs);
-    } catch (error) {
-      console.error("Error fetching messages:", error);
-      res.status(500).json({ error: "Failed to fetch messages" });
-    }
-  });
+    },
+  );
 
-  app.post("/api/conversations/:id/messages", async (req: Request, res: Response) => {
-    try {
-      const conversationId = parseInt(req.params.id);
-      if (isNaN(conversationId)) {
-        return res.status(400).json({ error: "Invalid conversation ID" });
-      }
-      
-      const parsed = sendMessageSchema.safeParse(req.body);
-      if (!parsed.success) {
-        return res.status(400).json({ error: "Invalid request", details: parsed.error.issues });
-      }
-      const { content, context } = parsed.data;
+  app.post(
+    "/api/conversations/:id/messages",
+    async (req: Request, res: Response) => {
+      try {
+        const conversationId = parseInt(req.params.id);
+        if (isNaN(conversationId)) {
+          return res.status(400).json({ error: "Invalid conversation ID" });
+        }
 
-      const userMessage = await conversationService.saveUserMessage(conversationId, content, context as Record<string, unknown> | undefined);
+        const parsed = sendMessageSchema.safeParse(req.body);
+        if (!parsed.success) {
+          return res
+            .status(400)
+            .json({ error: "Invalid request", details: parsed.error.issues });
+        }
+        const { content, context } = parsed.data;
 
-      const chatMessages = await conversationService.buildChatHistory(conversationId);
+        const userMessage = await conversationService.saveUserMessage(
+          conversationId,
+          content,
+          context as Record<string, unknown> | undefined,
+        );
 
-      if (context) {
-        const contextInfo = `[User context: Currently on ${context.page ?? "unknown page"}${context.wizardStep ? `, wizard step ${context.wizardStep}` : ""}]`;
-        chatMessages.push({ role: "system", content: contextInfo });
-      }
+        const chatMessages =
+          await conversationService.buildChatHistory(conversationId);
 
-      res.setHeader("Content-Type", "text/event-stream");
-      res.setHeader("Cache-Control", "no-cache");
-      res.setHeader("Connection", "keep-alive");
+        if (context) {
+          const contextInfo = `[User context: Currently on ${context.page ?? "unknown page"}${context.wizardStep ? `, wizard step ${context.wizardStep}` : ""}]`;
+          chatMessages.push({ role: "system", content: contextInfo });
+        }
 
-      const openai = getOpenAIClient();
-      if (!openai) {
-        return res.status(503).json({
-          error: "AI service unavailable",
-          details: "OPENAI_API_KEY (or AI_INTEGRATIONS_OPENAI_API_KEY) is not configured.",
+        res.setHeader("Content-Type", "text/event-stream");
+        res.setHeader("Cache-Control", "no-cache");
+        res.setHeader("Connection", "keep-alive");
+
+        const openai = getOpenAIClient();
+        if (!openai) {
+          return res.status(503).json({
+            error: "AI service unavailable",
+            details:
+              "OPENAI_API_KEY (or AI_INTEGRATIONS_OPENAI_API_KEY) is not configured.",
+          });
+        }
+
+        const stream = await openai.chat.completions.create({
+          model: "gpt-4.1",
+          messages: chatMessages,
+          stream: true,
+          max_tokens: 1024,
         });
-      }
 
-      const stream = await openai.chat.completions.create({
-        model: "gpt-4.1",
-        messages: chatMessages,
-        stream: true,
-        max_tokens: 1024,
-      });
+        let fullResponse = "";
 
-      let fullResponse = "";
+        for await (const chunk of stream) {
+          const delta = chunk.choices[0]?.delta?.content ?? "";
+          if (delta) {
+            fullResponse += delta;
+            res.write(`data: ${JSON.stringify({ content: delta })}\n\n`);
+          }
+        }
 
-      for await (const chunk of stream) {
-        const delta = chunk.choices[0]?.delta?.content ?? "";
-        if (delta) {
-          fullResponse += delta;
-          res.write(`data: ${JSON.stringify({ content: delta })}\n\n`);
+        await conversationService.saveAssistantMessage(
+          conversationId,
+          fullResponse,
+        );
+
+        res.write(`data: ${JSON.stringify({ done: true, userMessage })}\n\n`);
+        res.end();
+      } catch (error) {
+        console.error("Error sending message:", error);
+        if (res.headersSent) {
+          res.write(
+            `data: ${JSON.stringify({ error: "Failed to get response" })}\n\n`,
+          );
+          res.end();
+        } else {
+          res.status(500).json({ error: "Failed to send message" });
         }
       }
+    },
+  );
 
-      await conversationService.saveAssistantMessage(conversationId, fullResponse);
+  app.post(
+    "/api/conversations/:id/handoff",
+    async (req: Request, res: Response) => {
+      try {
+        const conversationId = parseInt(req.params.id);
+        if (isNaN(conversationId)) {
+          return res.status(400).json({ error: "Invalid conversation ID" });
+        }
 
-      res.write(`data: ${JSON.stringify({ done: true, userMessage })}\n\n`);
-      res.end();
-    } catch (error) {
-      console.error("Error sending message:", error);
-      if (res.headersSent) {
-        res.write(`data: ${JSON.stringify({ error: "Failed to get response" })}\n\n`);
-        res.end();
-      } else {
-        res.status(500).json({ error: "Failed to send message" });
+        const [existing] = await db
+          .select()
+          .from(conversations)
+          .where(eq(conversations.id, conversationId));
+
+        if (!existing) {
+          return res.status(404).json({ error: "Conversation not found" });
+        }
+
+        await db
+          .update(conversations)
+          .set({ status: "handoff_requested" })
+          .where(eq(conversations.id, conversationId));
+
+        await conversationService.saveAssistantMessage(
+          conversationId,
+          "User requested to speak with a human agent. A team member will review this conversation and follow up shortly.",
+        );
+
+        res.json({
+          success: true,
+          message:
+            "Your request has been submitted. Our team will review your conversation and reach out soon.",
+        });
+      } catch (error) {
+        console.error("Error requesting handoff:", error);
+        res.status(500).json({ error: "Failed to request human assistance" });
       }
-    }
-  });
-
-  app.post("/api/conversations/:id/handoff", async (req: Request, res: Response) => {
-    try {
-      const conversationId = parseInt(req.params.id);
-      if (isNaN(conversationId)) {
-        return res.status(400).json({ error: "Invalid conversation ID" });
-      }
-
-      const [existing] = await db
-        .select()
-        .from(conversations)
-        .where(eq(conversations.id, conversationId));
-
-      if (!existing) {
-        return res.status(404).json({ error: "Conversation not found" });
-      }
-
-      await db
-        .update(conversations)
-        .set({ status: "handoff_requested" })
-        .where(eq(conversations.id, conversationId));
-
-      await conversationService.saveAssistantMessage(
-        conversationId,
-        "User requested to speak with a human agent. A team member will review this conversation and follow up shortly.",
-      );
-
-      res.json({
-        success: true,
-        message: "Your request has been submitted. Our team will review your conversation and reach out soon.",
-      });
-    } catch (error) {
-      console.error("Error requesting handoff:", error);
-      res.status(500).json({ error: "Failed to request human assistance" });
-    }
-  });
+    },
+  );
 }

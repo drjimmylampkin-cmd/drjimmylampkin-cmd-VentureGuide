@@ -1,4 +1,4 @@
-import React from 'react';
+import React from "react";
 import {
   View,
   Text,
@@ -6,118 +6,137 @@ import {
   StyleSheet,
   Linking,
   TouchableOpacity,
-} from 'react-native';
-import { RouteProp, useRoute, useNavigation } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
+} from "react-native";
+import { RouteProp, useRoute } from "@react-navigation/native";
+import { Ionicons } from "@expo/vector-icons";
 
-import { RootStackParamList } from '../navigation/RootNavigator';
-import { FORMATION_STEPS } from '../shared/data';
+import { RootStackParamList } from "../navigation/RootNavigator";
+import { FORMATION_STEPS } from "../shared/data";
 
-type StepDetailRouteProp = RouteProp<RootStackParamList, 'StepDetail'>;
+type StepDetailRouteProp = RouteProp<RootStackParamList, "StepDetail">;
 
-const STEP_DETAILS: Record<number, {
-  whyImportant: string;
-  howTo: string[];
-  resources: { name: string; url: string }[];
-}> = {
+const STEP_DETAILS: Record<
+  number,
+  {
+    whyImportant: string;
+    howTo: string[];
+    resources: { name: string; url: string }[];
+  }
+> = {
   1: {
-    whyImportant: 'Your business name is your first impression. A low-risk, generic name helps avoid trademark issues and provides flexibility as your business grows.',
+    whyImportant:
+      "Your business name is your first impression. A low-risk, generic name helps avoid trademark issues and provides flexibility as your business grows.",
     howTo: [
-      'Choose generic suffixes like Management, Consulting, Logistics, or Enterprises',
-      'Avoid trademarked terms or famous brand names',
-      'Keep it professional and easy to spell',
-      'Consider how it sounds when spoken',
+      "Choose generic suffixes like Management, Consulting, Logistics, or Enterprises",
+      "Avoid trademarked terms or famous brand names",
+      "Keep it professional and easy to spell",
+      "Consider how it sounds when spoken",
     ],
     resources: [
-      { name: 'USPTO Trademark Search', url: 'https://www.uspto.gov/trademarks/search' },
+      {
+        name: "USPTO Trademark Search",
+        url: "https://www.uspto.gov/trademarks/search",
+      },
     ],
   },
   2: {
-    whyImportant: 'Checking name availability prevents legal issues and ensures you can register in your chosen state.',
+    whyImportant:
+      "Checking name availability prevents legal issues and ensures you can register in your chosen state.",
     howTo: [
-      'Search your state Secretary of State database',
-      'Check USPTO trademark database',
-      'Search domain availability',
-      'Check social media handles',
+      "Search your state Secretary of State database",
+      "Check USPTO trademark database",
+      "Search domain availability",
+      "Check social media handles",
     ],
     resources: [
-      { name: 'USPTO Trademark Search', url: 'https://www.uspto.gov/trademarks/search' },
+      {
+        name: "USPTO Trademark Search",
+        url: "https://www.uspto.gov/trademarks/search",
+      },
     ],
   },
   3: {
-    whyImportant: 'Your formation state affects taxes, privacy, and annual requirements. Starting in your home state is usually simplest.',
+    whyImportant:
+      "Your formation state affects taxes, privacy, and annual requirements. Starting in your home state is usually simplest.",
     howTo: [
-      'Start with your home state for simplicity',
-      'Consider Wyoming, Delaware, or Nevada for holding companies',
-      'Compare annual fees and franchise taxes',
-      'Check privacy protections if important to you',
+      "Start with your home state for simplicity",
+      "Consider Wyoming, Delaware, or Nevada for holding companies",
+      "Compare annual fees and franchise taxes",
+      "Check privacy protections if important to you",
     ],
     resources: [
-      { name: 'SBA State Guide', url: 'https://www.sba.gov/business-guide/launch-your-business/choose-business-structure' },
+      {
+        name: "SBA State Guide",
+        url: "https://www.sba.gov/business-guide/launch-your-business/choose-business-structure",
+      },
     ],
   },
   4: {
-    whyImportant: 'A proper business address establishes credibility and separates personal from business matters.',
+    whyImportant:
+      "A proper business address establishes credibility and separates personal from business matters.",
     howTo: [
-      'Never use a PO Box for formation',
-      'Avoid residential addresses for privacy',
-      'Consider a virtual office or registered agent address',
-      'Ensure the address can receive legal mail',
+      "Never use a PO Box for formation",
+      "Avoid residential addresses for privacy",
+      "Consider a virtual office or registered agent address",
+      "Ensure the address can receive legal mail",
     ],
     resources: [],
   },
   5: {
-    whyImportant: 'NAICS codes classify your business for government statistics and some financing applications.',
+    whyImportant:
+      "NAICS codes classify your business for government statistics and some financing applications.",
     howTo: [
-      'Use generic codes for flexibility: 551112, 523920, 541611',
-      'Choose based on primary business activity',
-      'You can have multiple NAICS codes',
-      'This can be updated later if needed',
+      "Use generic codes for flexibility: 551112, 523920, 541611",
+      "Choose based on primary business activity",
+      "You can have multiple NAICS codes",
+      "This can be updated later if needed",
     ],
     resources: [
-      { name: 'NAICS Code Lookup', url: 'https://www.naics.com/search/' },
+      { name: "NAICS Code Lookup", url: "https://www.naics.com/search/" },
     ],
   },
   6: {
-    whyImportant: 'A professional email builds credibility and keeps business communications separate.',
+    whyImportant:
+      "A professional email builds credibility and keeps business communications separate.",
     howTo: [
-      'Use your business domain (yourname@yourbusiness.com)',
-      'Set up through Google Workspace, Microsoft 365, or GoDaddy',
-      'Create role-based emails (info@, support@, etc.)',
-      'Forward to personal email initially if needed',
+      "Use your business domain (yourname@yourbusiness.com)",
+      "Set up through Google Workspace, Microsoft 365, or GoDaddy",
+      "Create role-based emails (info@, support@, etc.)",
+      "Forward to personal email initially if needed",
     ],
     resources: [
-      { name: 'Google Workspace', url: 'https://workspace.google.com' },
+      { name: "Google Workspace", url: "https://workspace.google.com" },
     ],
   },
   7: {
-    whyImportant: '411 directory listing helps establish business legitimacy for credit applications and verifications.',
+    whyImportant:
+      "411 directory listing helps establish business legitimacy for credit applications and verifications.",
     howTo: [
-      'List your business in 411 directory assistance',
-      'Ensure consistent business name and phone',
-      'This helps with business credit building',
-      'Required by some lenders and creditors',
+      "List your business in 411 directory assistance",
+      "Ensure consistent business name and phone",
+      "This helps with business credit building",
+      "Required by some lenders and creditors",
     ],
     resources: [],
   },
   8: {
-    whyImportant: 'A separate business bank account is essential for liability protection and clean financial records.',
+    whyImportant:
+      "A separate business bank account is essential for liability protection and clean financial records.",
     howTo: [
-      'Choose a business-friendly bank (Mercury, Relay, Bluevine)',
-      'Bring your EIN, formation documents, and operating agreement',
-      'Look for no-fee or low-fee options',
-      'Consider banks that offer business credit',
+      "Choose a business-friendly bank (Mercury, Relay, Bluevine)",
+      "Bring your EIN, formation documents, and operating agreement",
+      "Look for no-fee or low-fee options",
+      "Consider banks that offer business credit",
     ],
     resources: [
-      { name: 'Mercury Banking', url: 'https://mercury.com' },
-      { name: 'Relay Banking', url: 'https://relayfi.com' },
+      { name: "Mercury Banking", url: "https://mercury.com" },
+      { name: "Relay Banking", url: "https://relayfi.com" },
     ],
   },
 };
 
 export default function StepDetailScreen() {
   const route = useRoute<StepDetailRouteProp>();
-  const navigation = useNavigation();
   const step = FORMATION_STEPS.find((s) => s.id === route.params.stepId);
   const details = STEP_DETAILS[route.params.stepId];
 
@@ -196,104 +215,104 @@ export default function StepDetailScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
+    backgroundColor: "#f8fafc",
   },
   header: {
-    backgroundColor: '#1e3a5f',
+    backgroundColor: "#1e3a5f",
     padding: 24,
-    alignItems: 'center',
+    alignItems: "center",
   },
   stepNumber: {
     width: 48,
     height: 48,
     borderRadius: 24,
-    backgroundColor: '#3b82f6',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "#3b82f6",
+    justifyContent: "center",
+    alignItems: "center",
     marginBottom: 16,
   },
   stepNumberText: {
     fontSize: 20,
-    fontWeight: 'bold',
-    color: '#fff',
+    fontWeight: "bold",
+    color: "#fff",
   },
   title: {
     fontSize: 24,
-    fontWeight: 'bold',
-    color: '#fff',
+    fontWeight: "bold",
+    color: "#fff",
     marginBottom: 8,
-    textAlign: 'center',
+    textAlign: "center",
   },
   description: {
     fontSize: 16,
-    color: '#94a3b8',
-    textAlign: 'center',
+    color: "#94a3b8",
+    textAlign: "center",
   },
   section: {
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     padding: 20,
     marginTop: 12,
   },
   sectionTitle: {
     fontSize: 18,
-    fontWeight: 'bold',
-    color: '#1e293b',
+    fontWeight: "bold",
+    color: "#1e293b",
     marginBottom: 16,
   },
   sectionText: {
     fontSize: 16,
-    color: '#64748b',
+    color: "#64748b",
     lineHeight: 24,
   },
   howToItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
+    flexDirection: "row",
+    alignItems: "flex-start",
     marginBottom: 16,
   },
   howToNumber: {
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#eff6ff',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "#eff6ff",
+    justifyContent: "center",
+    alignItems: "center",
     marginRight: 12,
   },
   howToNumberText: {
     fontSize: 14,
-    fontWeight: 'bold',
-    color: '#3b82f6',
+    fontWeight: "bold",
+    color: "#3b82f6",
   },
   howToText: {
     fontSize: 16,
-    color: '#1e293b',
+    color: "#1e293b",
     flex: 1,
     lineHeight: 24,
   },
   tipItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#fef3c7',
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#fef3c7",
     padding: 12,
     borderRadius: 8,
     marginBottom: 8,
   },
   tipText: {
     fontSize: 14,
-    color: '#92400e',
+    color: "#92400e",
     marginLeft: 12,
     flex: 1,
   },
   resourceItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingVertical: 12,
     borderBottomWidth: 1,
-    borderBottomColor: '#e2e8f0',
+    borderBottomColor: "#e2e8f0",
   },
   resourceText: {
     fontSize: 16,
-    color: '#3b82f6',
+    color: "#3b82f6",
     marginLeft: 12,
     flex: 1,
   },

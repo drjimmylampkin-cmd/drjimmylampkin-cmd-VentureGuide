@@ -2,263 +2,143 @@
 
 ## Overview
 
-VentureGuide Mobile is a cross-platform mobile application built with React Native (Expo) that provides the same business formation guidance as the web application. This document outlines the architecture, code organization, and patterns used.
+`mobile/` is an Expo-managed React Native workspace that complements the main VentureGuide web app. It focuses on a mobile-first entrepreneur experience while reusing shared data, API helpers, and business concepts from the broader monorepo.
 
 ## Technology Stack
 
 - **Framework:** React Native with Expo SDK 51
 - **Language:** TypeScript
-- **Navigation:** React Navigation 6
-- **State Management:** React Query (TanStack Query) + React hooks
-- **Storage:** AsyncStorage for local persistence
-- **API Communication:** Fetch API with streaming support
-- **UI:** Custom components with Expo vector icons
+- **Navigation:** React Navigation (`@react-navigation/native`, bottom tabs, native stack)
+- **Server State:** TanStack React Query
+- **Persistence:** AsyncStorage via `StorageService`
+- **Platform Services:** Expo notifications, permissions, and file handling helpers
 
-## Project Structure
+## App Startup Flow
 
-```
+`App.tsx` is the runtime entry point and currently does four main things:
+
+1. Creates the shared React Query client
+2. Initializes mobile monitoring with `initializeMobileMonitoring()`
+3. Starts notifications through `NotificationService.initialize()`
+4. Uses `StorageService` to decide whether to show the animated splash screen before rendering navigation
+
+## Current Project Structure
+
+```text
 mobile/
-├── App.tsx                    # App entry point, providers, splash screen
-├── app.json                   # Expo configuration
-├── package.json               # Dependencies
-├── tsconfig.json              # TypeScript configuration
-│
-├── assets/                    # Static assets (icons, splash, images)
-│
+├── App.tsx
+├── app.json
+├── package.json
 ├── src/
-│   ├── shared/                # Code shared with web application
-│   │   ├── data.ts            # Business data (states, competitors, etc.)
-│   │   ├── types.ts           # TypeScript type definitions
-│   │   └── api.ts             # API client and utilities
-│   │
-│   ├── platform/              # Platform-specific implementations
-│   │   ├── storage.ts         # AsyncStorage wrapper
-│   │   ├── notifications.ts   # Push notification handling
-│   │   ├── permissions.ts     # Permission requests (camera, location)
-│   │   └── fileAccess.ts      # File system operations
-│   │
-│   ├── navigation/            # Navigation configuration
-│   │   └── RootNavigator.tsx  # Tab and stack navigators
-│   │
-│   ├── screens/               # Screen components
-│   │   ├── HomeScreen.tsx     # Landing/dashboard
-│   │   ├── FormationScreen.tsx # adapted 8-step mobile wizard (web keeps the full 10-step flow)
-│   │   ├── ResourcesScreen.tsx # Business resources
-│   │   ├── FundingScreen.tsx  # Banking & funding options
-│   │   ├── SettingsScreen.tsx # User preferences
-│   │   ├── ChatScreen.tsx     # AI assistant chat
+│   ├── navigation/
+│   │   └── RootNavigator.tsx
+│   ├── platform/
+│   │   ├── fileAccess.ts
+│   │   ├── notifications.ts
+│   │   ├── permissions.ts
+│   │   └── storage.ts
+│   ├── screens/
+│   │   ├── HomeScreen.tsx
+│   │   ├── FormationScreen.tsx
+│   │   ├── ResourcesScreen.tsx
+│   │   ├── FundingScreen.tsx
+│   │   ├── SettingsScreen.tsx
+│   │   ├── ChatScreen.tsx
+│   │   ├── ChecklistScreen.tsx
+│   │   ├── ComplianceScreen.tsx
+│   │   ├── DocumentsScreen.tsx
+│   │   ├── PartnersScreen.tsx
 │   │   ├── CompetitorDetailScreen.tsx
 │   │   └── StepDetailScreen.tsx
-│   │
-│   ├── components/            # Reusable UI components
-│   │   └── (component files)
-│   │
-│   ├── hooks/                 # Custom React hooks
-│   │   └── (hook files)
-│   │
-│   └── utils/                 # Utility functions
-│       └── (utility files)
-│
-└── docs/                      # Documentation
-    ├── ARCHITECTURE.md        # This file
-    ├── PLATFORM_TESTING.md    # Testing guide
-    └── STORE_OPTIMIZATION.md  # ASO guide
+│   └── shared/
+│       ├── api.ts
+│       ├── data.ts
+│       ├── monitoring.ts
+│       └── types.ts
+└── docs/
+    ├── ARCHITECTURE.md
+    ├── PLATFORM_TESTING.md
+    └── STORE_OPTIMIZATION.md
 ```
 
-## Code Sharing Strategy
+## Navigation Model
 
-### Shared Code (`src/shared/`)
+`src/navigation/RootNavigator.tsx` currently exposes:
 
-Code in this directory is designed to work identically on web and mobile:
+### Bottom Tabs
 
-| File       | Contents                    | Usage                          |
-| ---------- | --------------------------- | ------------------------------ |
-| `data.ts`  | Static business data, types | Same data on all platforms     |
-| `types.ts` | TypeScript interfaces       | Type safety across platforms   |
-| `api.ts`   | API client                  | Adapted for React Native fetch |
+- `Home`
+- `Formation`
+- `Resources`
+- `Funding`
+- `Settings`
 
-**Key Principle:** Shared code should have no platform-specific imports. Any React Native or DOM-specific code must be in platform directories.
+### Stack Screens
 
-### Platform-Specific Code (`src/platform/`)
+- `Chat`
+- `CompetitorDetail`
+- `StepDetail`
 
-This directory contains mobile-specific implementations:
+Additional screens such as checklist, compliance, documents, and partners already exist in `src/screens/` and can be wired into navigation as the mobile experience expands.
 
-| File               | Purpose            | Web Equivalent              |
-| ------------------ | ------------------ | --------------------------- |
-| `storage.ts`       | AsyncStorage       | localStorage/sessionStorage |
-| `notifications.ts` | Push notifications | None (or web push)          |
-| `permissions.ts`   | Device permissions | Browser permissions API     |
-| `fileAccess.ts`    | File system        | File API                    |
+## Current Implementation Gaps
 
-**Pattern:** Each platform file exports a service object with async methods, allowing for easy mocking and testing.
+- `ChecklistScreen`, `ComplianceScreen`, `DocumentsScreen`, and `PartnersScreen` are present in the codebase but are not yet exposed in the default navigation structure.
+- `DocumentsScreen` currently acts as a web handoff rather than a full native document-generation experience.
+- `SettingsScreen` persists a `darkMode` preference, but the visible toggle remains disabled until app-wide theming support is fully implemented.
+- Production mobile readiness still depends on replacing placeholder EAS and API configuration values in `app.json` and `src/shared/api.ts`.
 
-## Navigation Architecture
+## Shared vs Platform-Specific Code
 
-```
-RootNavigator (Stack)
-├── MainTabs (Bottom Tab Navigator)
-│   ├── Home Tab → HomeScreen
-│   ├── Formation Tab → FormationScreen
-│   ├── Resources Tab → ResourcesScreen
-│   ├── Funding Tab → FundingScreen
-│   └── Settings Tab → SettingsScreen
-│
-├── Chat → ChatScreen (Modal/Stack)
-├── CompetitorDetail → CompetitorDetailScreen
-└── StepDetail → StepDetailScreen
-```
+### `src/shared/`
 
-### Navigation Type Safety
+| File            | Purpose                                                 |
+| --------------- | ------------------------------------------------------- |
+| `api.ts`        | Platform-aware API client and streaming request helpers |
+| `data.ts`       | Shared business reference data                          |
+| `monitoring.ts` | Mobile monitoring bootstrap helpers                     |
+| `types.ts`      | Shared TypeScript models                                |
 
-```typescript
-// Type definitions for navigation params
-export type RootStackParamList = {
-  MainTabs: undefined;
-  Chat: undefined;
-  CompetitorDetail: { competitorId: string };
-  StepDetail: { stepId: number };
-};
+### `src/platform/`
 
-export type MainTabParamList = {
-  Home: undefined;
-  Formation: undefined;
-  Resources: undefined;
-  Funding: undefined;
-  Settings: undefined;
-};
-```
+| File               | Purpose                                          |
+| ------------------ | ------------------------------------------------ |
+| `storage.ts`       | AsyncStorage wrapper for lightweight persistence |
+| `notifications.ts` | Expo notification setup and handling             |
+| `permissions.ts`   | Device permission utilities                      |
+| `fileAccess.ts`    | File-system and sharing helpers                  |
 
-## State Management
+## State Management Patterns
 
-### Local Component State
+- **React Query** handles server data caching and retries
+- **Local component state** handles form input, screen UI, and chat interaction state
+- **AsyncStorage** is used for lightweight persistence such as splash-screen status and mobile preferences
 
-- Form inputs and UI state
-- Wizard step progress
-- Chat message history
+## Networking
 
-### React Query (Server State)
+The mobile app resolves its API base URL in `src/shared/api.ts`:
 
-- API responses cached and managed
-- Background refetching
-- Optimistic updates
+- **iOS simulator:** `http://localhost:5000`
+- **Android emulator:** `http://10.0.2.2:5000`
+- **Production:** `Constants.expoConfig?.extra?.apiUrl` with a placeholder fallback URL
 
-### AsyncStorage (Persistent State)
+This means local mobile development assumes the root VentureGuide server is already running on port `5000`.
 
-- User preferences (notifications, theme)
-- Formation wizard progress
-- Session data
+## Platform Notes
 
-## API Communication
+- `app.json` defines the iOS bundle ID and Android package as `com.ventureguide.app`
+- Camera, photo library, and location permission messages are configured in Expo app metadata
+- Notification appearance is configured through the `expo-notifications` plugin
+- The app currently uses the Expo managed workflow rather than checked-in native `ios/` or `android/` projects
 
-### Standard Requests
+## Release Path
 
-```typescript
-const response = await api.get<Conversation[]>("/api/conversations");
+Use EAS for preview and production builds:
+
+```bash
+cd mobile
+npm run build:ios
+npm run build:android
 ```
 
-### Streaming Requests (Chat)
-
-```typescript
-await streamingRequest(
-  `/api/conversations/${id}/messages`,
-  { content: text },
-  (chunk) => appendToMessage(chunk),
-);
-```
-
-### Platform-Aware Base URL
-
-```typescript
-const getBaseUrl = (): string => {
-  if (__DEV__) {
-    if (Platform.OS === "android") {
-      return "http://10.0.2.2:5000"; // Android emulator
-    }
-    return "http://localhost:5000"; // iOS simulator
-  }
-  return "https://api.ventureguide.com";
-};
-```
-
-## Platform-Specific Handling
-
-### Permissions
-
-**iOS** - Declarative in Info.plist + runtime check:
-
-```typescript
-// Defined in app.json/Info.plist
-"NSCameraUsageDescription": "VentureGuide uses the camera..."
-
-// Runtime check in code
-const { status } = await ImagePicker.requestCameraPermissionsAsync();
-```
-
-**Android** - Manifest + runtime request:
-
-```typescript
-// Defined in app.json/AndroidManifest.xml
-"permissions": ["CAMERA"]
-
-// Runtime request
-const granted = await PermissionsAndroid.request(
-  PermissionsAndroid.PERMISSIONS.CAMERA,
-  { title: 'Camera Permission', ... }
-);
-```
-
-### Notifications
-
-**iOS:**
-
-- Requires explicit permission request
-- Notification content set in code
-- Uses APNs (Apple Push Notification service)
-
-**Android:**
-
-- Notification channels required (Android 8+)
-- Different notification styling options
-- Uses FCM (Firebase Cloud Messaging)
-
-### File Access
-
-**iOS:**
-
-- Sandboxed document directory
-- iCloud backup considerations
-- Photo library access via ImagePicker
-
-**Android:**
-
-- Scoped storage (Android 10+)
-- Different file access patterns by OS version
-- SAF for document selection
-
-## Security Considerations
-
-1. **API Keys:** Never stored in code, use environment variables
-2. **Sensitive Data:** Use secure storage (not plain AsyncStorage for secrets)
-3. **Network:** HTTPS only in production
-4. **Input Validation:** Server-side validation for all inputs
-5. **Token Storage:** Use secure enclave when available
-
-## Performance Optimizations
-
-1. **List Rendering:** FlatList with proper keyExtractor
-2. **Image Caching:** Expo image caching
-3. **Code Splitting:** Lazy loading for detail screens
-4. **Memoization:** useMemo/useCallback where beneficial
-5. **Bundle Size:** Tree shaking, no unused imports
-
-## Testing Strategy
-
-See [PLATFORM_TESTING.md](./PLATFORM_TESTING.md) for detailed testing guidelines.
-
-## Deployment
-
-1. **Development:** `expo start` with development client
-2. **Preview:** EAS Build for internal testing
-3. **Production:** EAS Submit to App Store/Play Store
-
-See [STORE_OPTIMIZATION.md](./STORE_OPTIMIZATION.md) for store submission guidelines.
+See [PLATFORM_TESTING.md](./PLATFORM_TESTING.md) for validation steps and [STORE_OPTIMIZATION.md](./STORE_OPTIMIZATION.md) for release guidance.

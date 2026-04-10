@@ -9,12 +9,25 @@ const nameGeneratorSchema = z.object({
   entityType: z.enum(["LLC", "Corporation", "Both"]).optional(),
 });
 
+const NAME_GENERATOR_PROMPT = `You are VentureGuide's naming assistant for new entrepreneurs.
+Return only valid JSON as an array of objects with this exact shape:
+[{"name":"Example Management LLC","risk":"low","explanation":"Why it works"}]
+
+Rules:
+- Provide 8 options.
+- Favor practical, low-risk names suitable for business formation.
+- Avoid trademarks, celebrity names, and heavily regulated/high-risk wording.
+- Prefer endings like Management, Consulting, Solutions, Holdings, Group, Partners, Enterprises, or LLC.
+- Keep the explanations short, practical, and plain-English.`;
+
 export function registerToolRoutes(app: Express): void {
   app.post("/api/tools/name-generator", async (req: Request, res: Response) => {
     try {
       const parsed = nameGeneratorSchema.safeParse(req.body);
       if (!parsed.success) {
-        return res.status(400).json({ error: "Invalid request", details: parsed.error.issues });
+        return res
+          .status(400)
+          .json({ error: "Invalid request", details: parsed.error.issues });
       }
 
       const { industry, keywords, state, entityType } = parsed.data;
@@ -22,14 +35,17 @@ export function registerToolRoutes(app: Express): void {
       if (!openai) {
         return res.status(503).json({
           error: "AI service unavailable",
-          details: "OPENAI_API_KEY (or AI_INTEGRATIONS_OPENAI_API_KEY) is not configured.",
+          details:
+            "OPENAI_API_KEY (or AI_INTEGRATIONS_OPENAI_API_KEY) is not configured.",
         });
       }
 
       let userPrompt = `Generate 8 business name suggestions for someone in the ${industry} industry.`;
-      if (keywords) userPrompt += ` They want to incorporate these keywords or themes: ${keywords}.`;
+      if (keywords)
+        userPrompt += ` They want to incorporate these keywords or themes: ${keywords}.`;
       if (state) userPrompt += ` The business will be registered in ${state}.`;
-      if (entityType && entityType !== "Both") userPrompt += ` The entity type will be ${entityType}.`;
+      if (entityType && entityType !== "Both")
+        userPrompt += ` The entity type will be ${entityType}.`;
 
       const completion = await openai.chat.completions.create({
         model: "gpt-4.1",
@@ -42,30 +58,66 @@ export function registerToolRoutes(app: Express): void {
       });
 
       const raw = completion.choices[0]?.message?.content?.trim() || "[]";
-      const cleaned = raw.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+      const cleaned = raw
+        .replace(/```json\n?/g, "")
+        .replace(/```\n?/g, "")
+        .trim();
 
       let jsonData: unknown;
       try {
         jsonData = JSON.parse(cleaned);
       } catch {
         console.error("AI returned non-JSON output:", cleaned.slice(0, 200));
-        return res.status(502).json({ error: "AI returned an unexpected format. Please try again." });
+        return res
+          .status(502)
+          .json({
+            error: "AI returned an unexpected format. Please try again.",
+          });
       }
 
-      const nameSchema = z.array(z.object({
-        name: z.string().min(1),
-        risk: z.enum(["low", "medium"]),
-        explanation: z.string().min(1),
-      })).min(5);
+      const nameSchema = z
+        .array(
+          z.object({
+            name: z.string().min(1),
+            risk: z.enum(["low", "medium"]),
+            explanation: z.string().min(1),
+          }),
+        )
+        .min(5);
 
       const parsed2 = nameSchema.safeParse(jsonData);
       if (!parsed2.success) {
         console.error("AI output validation failed:", parsed2.error);
-        return res.status(502).json({ error: "AI returned invalid name suggestions. Please try again." });
+        return res
+          .status(502)
+          .json({
+            error: "AI returned invalid name suggestions. Please try again.",
+          });
       }
 
-      const ALLOWED_SUFFIXES = ["Management", "Consulting", "Logistics", "Enterprises", "Solutions", "Group", "Partners", "Holdings", "LLC"];
-      const HIGH_RISK_TERMS = ["cannabis", "crypto", "gambling", "firearms", "adult", "cbd", "thc", "bitcoin", "casino", "dispensary"];
+      const ALLOWED_SUFFIXES = [
+        "Management",
+        "Consulting",
+        "Logistics",
+        "Enterprises",
+        "Solutions",
+        "Group",
+        "Partners",
+        "Holdings",
+        "LLC",
+      ];
+      const HIGH_RISK_TERMS = [
+        "cannabis",
+        "crypto",
+        "gambling",
+        "firearms",
+        "adult",
+        "cbd",
+        "thc",
+        "bitcoin",
+        "casino",
+        "dispensary",
+      ];
 
       const filtered = parsed2.data.filter((s) => {
         const lower = s.name.toLowerCase();
@@ -74,7 +126,12 @@ export function registerToolRoutes(app: Express): void {
       });
 
       if (filtered.length < 5) {
-        return res.status(502).json({ error: "AI returned too few valid name suggestions. Please try again." });
+        return res
+          .status(502)
+          .json({
+            error:
+              "AI returned too few valid name suggestions. Please try again.",
+          });
       }
 
       const names = filtered.slice(0, 10);
@@ -86,8 +143,11 @@ export function registerToolRoutes(app: Express): void {
         return res.status(502).json({ error: `${message}. Please try again.` });
       }
       console.error("Error generating business names:", error);
-      res.status(500).json({ error: "Failed to generate business names. Please try again." });
+      res
+        .status(500)
+        .json({
+          error: "Failed to generate business names. Please try again.",
+        });
     }
   });
 }
-

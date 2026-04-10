@@ -1,21 +1,20 @@
-import * as FileSystem from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
-import { Platform } from 'react-native';
+import * as FileSystem from "expo-file-system";
+import * as Sharing from "expo-sharing";
 
 export const FileService = {
   get documentDirectory(): string {
-    return FileSystem.documentDirectory || '';
+    return FileSystem.documentDirectory || "";
   },
 
   get cacheDirectory(): string {
-    return FileSystem.cacheDirectory || '';
+    return FileSystem.cacheDirectory || "";
   },
 
   async readFile(filePath: string): Promise<string> {
     try {
       return await FileSystem.readAsStringAsync(filePath);
     } catch (error) {
-      console.error('Error reading file:', error);
+      console.error("Error reading file:", error);
       throw error;
     }
   },
@@ -24,7 +23,7 @@ export const FileService = {
     try {
       await FileSystem.writeAsStringAsync(filePath, content);
     } catch (error) {
-      console.error('Error writing file:', error);
+      console.error("Error writing file:", error);
       throw error;
     }
   },
@@ -33,7 +32,7 @@ export const FileService = {
     try {
       await FileSystem.deleteAsync(filePath, { idempotent: true });
     } catch (error) {
-      console.error('Error deleting file:', error);
+      console.error("Error deleting file:", error);
       throw error;
     }
   },
@@ -41,7 +40,7 @@ export const FileService = {
   async downloadFile(
     url: string,
     destinationPath: string,
-    onProgress?: (progress: number) => void
+    onProgress?: (progress: number) => void,
   ): Promise<string> {
     const callback = onProgress
       ? (downloadProgress: FileSystem.DownloadProgressData) => {
@@ -56,19 +55,19 @@ export const FileService = {
       url,
       destinationPath,
       {},
-      callback
+      callback,
     );
 
     const result = await downloadResumable.downloadAsync();
-    if (!result) throw new Error('Download failed');
+    if (!result) throw new Error("Download failed");
     return result.uri;
   },
 
   async shareFile(filePath: string): Promise<void> {
     const isAvailable = await Sharing.isAvailableAsync();
-    
+
     if (!isAvailable) {
-      throw new Error('Sharing is not available on this device');
+      throw new Error("Sharing is not available on this device");
     }
 
     await Sharing.shareAsync(filePath);
@@ -81,7 +80,9 @@ export const FileService = {
   async ensureDirectoryExists(directoryPath: string): Promise<void> {
     const info = await FileSystem.getInfoAsync(directoryPath);
     if (!info.exists) {
-      await FileSystem.makeDirectoryAsync(directoryPath, { intermediates: true });
+      await FileSystem.makeDirectoryAsync(directoryPath, {
+        intermediates: true,
+      });
     }
   },
 
@@ -89,7 +90,7 @@ export const FileService = {
     try {
       return await FileSystem.readDirectoryAsync(directoryPath);
     } catch (error) {
-      console.error('Error listing directory:', error);
+      console.error("Error listing directory:", error);
       return [];
     }
   },
@@ -114,14 +115,14 @@ export const FileService = {
 
   async saveFormationDocument(
     content: string,
-    documentType: string
+    documentType: string,
   ): Promise<string> {
     const directory = this.getFormationDocumentsPath();
     await this.ensureDirectoryExists(directory);
-    
-    const filename = this.generateFilename(documentType, 'json');
+
+    const filename = this.generateFilename(documentType, "json");
     const filePath = `${directory}${filename}`;
-    
+
     await this.writeFile(filePath, content);
     return filePath;
   },

@@ -3,7 +3,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import {
-  Check, Crown, Sparkles, ArrowRight, Star, Loader2
+  Check,
+  Crown,
+  Sparkles,
+  ArrowRight,
+  Star,
+  Loader2,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { Link } from "wouter";
@@ -12,39 +17,47 @@ import { stripeApi } from "@/lib/api";
 import { useState } from "react";
 
 const FREE_FEATURES = [
-  { text: "10-step Formation Wizard", included: true },
-  { text: "50 State Coverage", included: true },
-  { text: "AI Business Name Generator (5/day)", included: true },
-  { text: "Post-Formation Checklist (basic)", included: true },
-  { text: "State Compliance Data & Fees", included: true },
-  { text: "Funding Directory (103 options)", included: true },
-  { text: "Resource Library", included: true },
-  { text: "Basic Document Templates (4)", included: true },
-  { text: "AI Chat Assistant", included: true },
-  { text: "Partner Recommendations", included: true },
+  "10-step Formation Wizard",
+  "50-state compliance data",
+  "AI Business Name Generator (5/day)",
+  "Basic post-formation checklist",
+  "Funding and resource library",
+  "Basic document templates",
+  "Dashboard and saved progress",
+  "AI chat assistant",
 ];
 
 const PRO_FEATURES = [
-  { text: "Everything in Free", included: true, highlight: false },
-  { text: "All 15 Document Templates", included: true, highlight: true },
-  { text: "Unlimited AI Name Generation", included: true, highlight: true },
-  { text: "Advanced Checklist Items", included: true, highlight: true },
-  { text: "Priority AI Chat Support", included: true, highlight: true },
-  { text: "Compliance Deadline Alerts", included: true, highlight: true },
-  { text: "Advanced Business Analytics", included: true, highlight: true },
-  { text: "Export Documents as PDF", included: true, highlight: true },
-  { text: "Custom Document Branding", included: true, highlight: true },
-  { text: "Early Access to New Features", included: true, highlight: true },
+  "Everything in Free",
+  "All 15 document templates",
+  "Unlimited AI name generation",
+  "Advanced checklist items",
+  "Compliance alerts",
+  "Saved document downloads",
+  "Priority support",
+  "Subscription management from your dashboard",
 ];
 
-export default function Pricing() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [checkoutLoading, setCheckoutLoading] = useState(false);
-  const [portalLoading, setPortalLoading] = useState(false);
-  const { toast } = useToast();
-  const { user } = useAuth();
-  const { isPro } = useSubscription();
+const COMPARISON_TABLE = [
+  { feature: "Formation wizard", free: "Included", pro: "Included" },
+  { feature: "AI name generations", free: "5 per day", pro: "Unlimited" },
+  {
+    feature: "Document templates",
+    free: "Starter set",
+    pro: "All 15 templates",
+  },
+  { feature: "Checklist guidance", free: "Core items", pro: "Advanced items" },
+  {
+    feature: "Compliance reminders",
+    free: "View deadlines",
+    pro: "Priority alerts",
+  },
+  {
+    feature: "Saved document downloads",
+    free: "Basic access",
+    pro: "Included",
+  },
+];
 
 const TESTIMONIALS = [
   {
@@ -69,7 +82,9 @@ const TESTIMONIALS = [
 
 export default function Pricing() {
   const { user } = useAuth();
-  const isPro = user ? ["admin", "developer", "pro"].includes(user.role) : false;
+  const isPro = user
+    ? ["admin", "developer", "pro"].includes(user.role)
+    : false;
   const [upgrading, setUpgrading] = useState(false);
 
   const handleUpgrade = async () => {
@@ -77,13 +92,19 @@ export default function Pricing() {
       window.location.href = "/register";
       return;
     }
+
     setUpgrading(true);
     try {
       const { url } = await stripeApi.createCheckoutSession();
-      if (url) window.location.href = url;
+      if (url) {
+        window.location.href = url;
+        return;
+      }
     } catch {
-      setUpgrading(false);
+      // no-op: fall through to reset state
     }
+
+    setUpgrading(false);
   };
 
   return (
@@ -95,15 +116,23 @@ export default function Pricing() {
             animate={{ opacity: 1, y: 0 }}
             className="text-center max-w-3xl mx-auto mb-16"
           >
-            <Badge variant="outline" className="mb-4 px-3 py-1 border-brand-200 text-brand-600 dark:text-brand-400 dark:border-brand-700" data-testid="badge-pricing">
+            <Badge
+              variant="outline"
+              className="mb-4 px-3 py-1 border-brand-200 text-brand-600 dark:text-brand-400 dark:border-brand-700"
+              data-testid="badge-pricing"
+            >
               Simple Pricing
             </Badge>
-            <h1 className="text-4xl md:text-5xl font-heading font-bold text-slate-900 dark:text-white mb-6" data-testid="text-pricing-title">
-              Start free. Upgrade when you're ready.
+            <h1
+              className="text-4xl md:text-5xl font-heading font-bold text-slate-900 dark:text-white mb-6"
+              data-testid="text-pricing-title"
+            >
+              Start free. Upgrade when you need more firepower.
             </h1>
             <p className="text-lg text-slate-600 dark:text-slate-400">
-              Our free plan has everything you need to form your business. 
-              Pro unlocks advanced tools for serious entrepreneurs.
+              The free plan covers the core business-formation journey. Pro adds
+              more documents, more AI usage, and faster support for growing
+              founders.
             </p>
           </motion.div>
 
@@ -113,26 +142,43 @@ export default function Pricing() {
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.1 }}
             >
-              <Card className="h-full border-slate-200 dark:border-slate-700 relative overflow-hidden" data-testid="card-free-plan">
+              <Card
+                className="h-full border-slate-200 dark:border-slate-700"
+                data-testid="card-free-plan"
+              >
                 <CardContent className="p-8">
                   <div className="mb-6">
-                    <h3 className="text-xl font-heading font-bold text-slate-900 dark:text-white mb-1">Free</h3>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">Everything to get started</p>
+                    <h3 className="text-xl font-heading font-bold text-slate-900 dark:text-white mb-1">
+                      Free
+                    </h3>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">
+                      Everything needed to get started
+                    </p>
                   </div>
                   <div className="mb-8">
-                    <span className="text-5xl font-bold text-slate-900 dark:text-white">$0</span>
-                    <span className="text-slate-500 dark:text-slate-400 ml-2">forever</span>
+                    <span className="text-5xl font-bold text-slate-900 dark:text-white">
+                      $0
+                    </span>
+                    <span className="text-slate-500 dark:text-slate-400 ml-2">
+                      forever
+                    </span>
                   </div>
                   <Link href="/guide">
-                    <Button variant="outline" className="w-full mb-8 h-12 text-base" data-testid="button-get-started-free">
+                    <Button
+                      variant="outline"
+                      className="w-full mb-8 h-12 text-base"
+                      data-testid="button-get-started-free"
+                    >
                       Get Started Free
                     </Button>
                   </Link>
                   <ul className="space-y-3">
-                    {FREE_FEATURES.map((feature, i) => (
-                      <li key={i} className="flex items-start gap-3">
+                    {FREE_FEATURES.map((feature) => (
+                      <li key={feature} className="flex items-start gap-3">
                         <Check className="h-5 w-5 text-emerald-500 mt-0.5 shrink-0" />
-                        <span className="text-sm text-slate-700 dark:text-slate-300">{feature.text}</span>
+                        <span className="text-sm text-slate-700 dark:text-slate-300">
+                          {feature}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -145,7 +191,10 @@ export default function Pricing() {
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.2 }}
             >
-              <Card className="h-full border-2 border-brand-500 dark:border-brand-400 relative overflow-hidden shadow-xl shadow-brand-500/10" data-testid="card-pro-plan">
+              <Card
+                className="h-full border-2 border-brand-500 dark:border-brand-400 relative overflow-hidden shadow-xl shadow-brand-500/10"
+                data-testid="card-pro-plan"
+              >
                 <div className="absolute top-0 left-0 right-0 bg-linear-to-r from-brand-500 to-brand-600 text-white text-center text-sm font-semibold py-2">
                   <Crown className="h-4 w-4 inline mr-1.5" />
                   Most Popular
@@ -156,14 +205,24 @@ export default function Pricing() {
                       Pro
                       <Sparkles className="h-5 w-5 text-brand-500" />
                     </h3>
-                    <p className="text-sm text-slate-500 dark:text-slate-400">For serious entrepreneurs</p>
+                    <p className="text-sm text-slate-500 dark:text-slate-400">
+                      For serious entrepreneurs
+                    </p>
                   </div>
                   <div className="mb-8">
-                    <span className="text-5xl font-bold text-slate-900 dark:text-white">$9</span>
-                    <span className="text-slate-500 dark:text-slate-400 ml-2">/month</span>
+                    <span className="text-5xl font-bold text-slate-900 dark:text-white">
+                      $9
+                    </span>
+                    <span className="text-slate-500 dark:text-slate-400 ml-2">
+                      /month
+                    </span>
                   </div>
                   {isPro ? (
-                    <Button className="w-full mb-8 h-12 text-base bg-emerald-600 hover:bg-emerald-700" disabled data-testid="button-current-plan">
+                    <Button
+                      className="w-full mb-8 h-12 text-base bg-emerald-600 hover:bg-emerald-700"
+                      disabled
+                      data-testid="button-current-plan"
+                    >
                       <Check className="h-5 w-5 mr-2" /> Current Plan
                     </Button>
                   ) : (
@@ -174,18 +233,23 @@ export default function Pricing() {
                       data-testid="button-upgrade-pro"
                     >
                       {upgrading ? (
-                        <><Loader2 className="h-5 w-5 mr-2 animate-spin" /> Processing...</>
+                        <>
+                          <Loader2 className="h-5 w-5 mr-2 animate-spin" />
+                          Processing...
+                        </>
                       ) : (
-                        <>Upgrade to Pro <ArrowRight className="h-5 w-5 ml-2" /></>
+                        <>
+                          Upgrade to Pro <ArrowRight className="h-5 w-5 ml-2" />
+                        </>
                       )}
                     </Button>
                   )}
                   <ul className="space-y-3">
-                    {PRO_FEATURES.map((feature, i) => (
-                      <li key={i} className="flex items-start gap-3">
-                        <Check className={`h-5 w-5 mt-0.5 shrink-0 ${feature.highlight ? "text-brand-500" : "text-emerald-500"}`} />
-                        <span className={`text-sm ${feature.highlight ? "text-slate-900 dark:text-white font-medium" : "text-slate-700 dark:text-slate-300"}`}>
-                          {feature.text}
+                    {PRO_FEATURES.map((feature) => (
+                      <li key={feature} className="flex items-start gap-3">
+                        <Check className="h-5 w-5 mt-0.5 shrink-0 text-brand-500" />
+                        <span className="text-sm text-slate-900 dark:text-white font-medium">
+                          {feature}
                         </span>
                       </li>
                     ))}
@@ -205,15 +269,31 @@ export default function Pricing() {
           <div className="max-w-3xl mx-auto">
             <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
               <div className="grid grid-cols-3 bg-slate-50 dark:bg-slate-700 border-b border-slate-200 dark:border-slate-600">
-                <div className="p-4 font-semibold text-slate-700 dark:text-slate-300">Feature</div>
-                <div className="p-4 font-semibold text-slate-600 dark:text-slate-400 text-center">Free</div>
-                <div className="p-4 font-semibold text-brand-600 dark:text-brand-400 text-center bg-brand-50 dark:bg-brand-900/30">Pro</div>
+                <div className="p-4 font-semibold text-slate-700 dark:text-slate-300">
+                  Feature
+                </div>
+                <div className="p-4 font-semibold text-slate-600 dark:text-slate-400 text-center">
+                  Free
+                </div>
+                <div className="p-4 font-semibold text-brand-600 dark:text-brand-400 text-center bg-brand-50 dark:bg-brand-900/30">
+                  Pro
+                </div>
               </div>
               {COMPARISON_TABLE.map((row, i) => (
-                <div key={i} className="grid grid-cols-3 border-b border-slate-100 dark:border-slate-700 last:border-0" data-testid={`row-comparison-${i}`}>
-                  <div className="p-4 text-sm text-slate-700 dark:text-slate-300">{row.feature}</div>
-                  <div className="p-4 text-sm text-center text-slate-500 dark:text-slate-400">{row.free}</div>
-                  <div className="p-4 text-sm text-center text-brand-600 dark:text-brand-400 bg-brand-50/50 dark:bg-brand-900/10 font-medium">{row.pro}</div>
+                <div
+                  key={i}
+                  className="grid grid-cols-3 border-b border-slate-100 dark:border-slate-700 last:border-0"
+                  data-testid={`row-comparison-${i}`}
+                >
+                  <div className="p-4 text-sm text-slate-700 dark:text-slate-300">
+                    {row.feature}
+                  </div>
+                  <div className="p-4 text-sm text-center text-slate-500 dark:text-slate-400">
+                    {row.free}
+                  </div>
+                  <div className="p-4 text-sm text-center text-brand-600 dark:text-brand-400 bg-brand-50/50 dark:bg-brand-900/10 font-medium">
+                    {row.pro}
+                  </div>
                 </div>
               ))}
             </div>
@@ -238,17 +318,29 @@ export default function Pricing() {
                 transition={{ delay: i * 0.1 }}
                 viewport={{ once: true }}
               >
-                <Card className="h-full border-slate-200 dark:border-slate-700" data-testid={`card-testimonial-${i}`}>
+                <Card
+                  className="h-full border-slate-200 dark:border-slate-700"
+                  data-testid={`card-testimonial-${i}`}
+                >
                   <CardContent className="p-6">
                     <div className="flex gap-0.5 mb-4">
                       {Array.from({ length: t.rating }).map((_, j) => (
-                        <Star key={j} className="h-4 w-4 fill-amber-400 text-amber-400" />
+                        <Star
+                          key={j}
+                          className="h-4 w-4 fill-amber-400 text-amber-400"
+                        />
                       ))}
                     </div>
-                    <p className="text-slate-700 dark:text-slate-300 text-sm mb-4 leading-relaxed">"{t.text}"</p>
+                    <p className="text-slate-700 dark:text-slate-300 text-sm mb-4 leading-relaxed">
+                      "{t.text}"
+                    </p>
                     <div>
-                      <div className="font-semibold text-sm text-slate-900 dark:text-white">{t.name}</div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">{t.role}</div>
+                      <div className="font-semibold text-sm text-slate-900 dark:text-white">
+                        {t.name}
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
+                        {t.role}
+                      </div>
                     </div>
                   </CardContent>
                 </Card>
@@ -267,28 +359,32 @@ export default function Pricing() {
             {[
               {
                 q: "Is the free plan really free?",
-                a: "Yes! Our free plan includes the complete formation wizard, state compliance data, funding directory, and basic document templates. No credit card required.",
+                a: "Yes. The free plan includes the formation wizard, compliance data, funding resources, and starter document templates. No credit card required.",
               },
               {
                 q: "Can I cancel Pro anytime?",
-                a: "Absolutely. Cancel anytime from your dashboard. You'll keep Pro access until the end of your billing period.",
+                a: "Absolutely. Cancel from your dashboard and keep Pro access until the end of the current billing period.",
               },
               {
                 q: "What payment methods do you accept?",
-                a: "We accept all major credit cards, debit cards, and Apple Pay through our secure Stripe payment processing.",
+                a: "We accept major credit and debit cards through Stripe.",
               },
               {
                 q: "Do I need Pro to form my business?",
-                a: "No. The free plan has everything you need for formation. Pro is for entrepreneurs who want advanced documents, unlimited AI tools, and compliance alerts.",
-              },
-              {
-                q: "Is there a discount for annual billing?",
-                a: "We're working on annual plans with savings. Sign up for Pro monthly and we'll apply any future discounts to your account.",
+                a: "No. The free plan covers the core formation journey. Pro is for founders who want more templates, more AI usage, and added support.",
               },
             ].map((faq, i) => (
-              <div key={i} className="border border-slate-200 dark:border-slate-700 rounded-xl p-6" data-testid={`faq-item-${i}`}>
-                <h4 className="font-semibold text-slate-900 dark:text-white mb-2">{faq.q}</h4>
-                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">{faq.a}</p>
+              <div
+                key={i}
+                className="border border-slate-200 dark:border-slate-700 rounded-xl p-6"
+                data-testid={`faq-item-${i}`}
+              >
+                <h4 className="font-semibold text-slate-900 dark:text-white mb-2">
+                  {faq.q}
+                </h4>
+                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  {faq.a}
+                </p>
               </div>
             ))}
           </div>
@@ -297,13 +393,21 @@ export default function Pricing() {
 
       <section className="py-20 bg-linear-to-br from-brand-600 to-brand-700 text-white">
         <div className="container mx-auto px-4 text-center">
-          <h2 className="text-3xl font-heading font-bold mb-4">Ready to level up?</h2>
+          <h2 className="text-3xl font-heading font-bold mb-4">
+            Ready to level up?
+          </h2>
           <p className="text-brand-100 max-w-xl mx-auto mb-8">
-            Join thousands of entrepreneurs using VentureGuide to launch and grow their businesses.
+            Join thousands of entrepreneurs using VentureGuide to launch and
+            grow their businesses.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link href="/guide">
-              <Button size="lg" variant="outline" className="bg-white/10 border-white/30 text-white hover:bg-white/20 h-12 px-8" data-testid="button-start-free-cta">
+              <Button
+                size="lg"
+                variant="outline"
+                className="bg-white/10 border-white/30 text-white hover:bg-white/20 h-12 px-8"
+                data-testid="button-start-free-cta"
+              >
                 Start Free
               </Button>
             </Link>
@@ -314,7 +418,11 @@ export default function Pricing() {
               disabled={upgrading || isPro}
               data-testid="button-upgrade-cta"
             >
-              {isPro ? "You're on Pro" : upgrading ? "Processing..." : "Upgrade to Pro"}
+              {isPro
+                ? "You're on Pro"
+                : upgrading
+                  ? "Processing..."
+                  : "Upgrade to Pro"}
               {!isPro && !upgrading && <Crown className="h-5 w-5 ml-2" />}
             </Button>
           </div>

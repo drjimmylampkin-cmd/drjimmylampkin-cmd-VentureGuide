@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { z } from "zod";
 
 export const UserSchema = z.object({
   id: z.string(),
@@ -16,7 +16,7 @@ export const ConversationSchema = z.object({
 export const MessageSchema = z.object({
   id: z.number(),
   conversationId: z.number(),
-  role: z.enum(['user', 'assistant']),
+  role: z.enum(["user", "assistant"]),
   content: z.string(),
   metadata: z.any().optional(),
   createdAt: z.string(),
@@ -46,4 +46,28 @@ export interface WizardState {
 export interface ApiError {
   message: string;
   status: number;
+}
+
+export type DocumentField = {
+  name: string;
+  label: string;
+  type: "text" | "textarea" | "select";
+  placeholder?: string;
+  required?: boolean;
+  options?: string[];
+};
+
+export interface DocumentTemplate {
+  id: number;
+  slug: string;
+  name: string;
+  description: string;
+  category: string;
+  proOnly: string;
+  inputFields: DocumentField[];
+}
+
+export interface GeneratedDocument {
+  title: string;
+  content: string;
 }

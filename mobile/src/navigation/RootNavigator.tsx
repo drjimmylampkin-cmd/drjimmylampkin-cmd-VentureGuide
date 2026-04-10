@@ -1,22 +1,31 @@
-import React from 'react';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';
+import React from "react";
+import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { Ionicons } from "@expo/vector-icons";
 
-import HomeScreen from '../screens/HomeScreen';
-import FormationScreen from '../screens/FormationScreen';
-import ResourcesScreen from '../screens/ResourcesScreen';
-import FundingScreen from '../screens/FundingScreen';
-import SettingsScreen from '../screens/SettingsScreen';
-import ChatScreen from '../screens/ChatScreen';
-import CompetitorDetailScreen from '../screens/CompetitorDetailScreen';
-import StepDetailScreen from '../screens/StepDetailScreen';
+import HomeScreen from "../screens/HomeScreen";
+import FormationScreen from "../screens/FormationScreen";
+import ResourcesScreen from "../screens/ResourcesScreen";
+import FundingScreen from "../screens/FundingScreen";
+import SettingsScreen from "../screens/SettingsScreen";
+import ChatScreen from "../screens/ChatScreen";
+import CompetitorDetailScreen from "../screens/CompetitorDetailScreen";
+import StepDetailScreen from "../screens/StepDetailScreen";
+import ChecklistScreen from "../screens/ChecklistScreen";
+import ComplianceScreen from "../screens/ComplianceScreen";
+import DocumentsScreen from "../screens/DocumentsScreen";
+import PartnersScreen from "../screens/PartnersScreen";
+import { useThemePreference } from "../shared/theme";
 
 export type RootStackParamList = {
   MainTabs: undefined;
   Chat: undefined;
   CompetitorDetail: { competitorId: string };
   StepDetail: { stepId: number };
+  Checklist: undefined;
+  Compliance: undefined;
+  Documents: undefined;
+  Partners: undefined;
 };
 
 export type MainTabParamList = {
@@ -31,6 +40,8 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
 function MainTabs() {
+  const { palette } = useThemePreference();
+
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -38,99 +49,131 @@ function MainTabs() {
           let iconName: keyof typeof Ionicons.glyphMap;
 
           switch (route.name) {
-            case 'Home':
-              iconName = focused ? 'home' : 'home-outline';
+            case "Home":
+              iconName = focused ? "home" : "home-outline";
               break;
-            case 'Formation':
-              iconName = focused ? 'rocket' : 'rocket-outline';
+            case "Formation":
+              iconName = focused ? "rocket" : "rocket-outline";
               break;
-            case 'Resources':
-              iconName = focused ? 'book' : 'book-outline';
+            case "Resources":
+              iconName = focused ? "book" : "book-outline";
               break;
-            case 'Funding':
-              iconName = focused ? 'cash' : 'cash-outline';
+            case "Funding":
+              iconName = focused ? "cash" : "cash-outline";
               break;
-            case 'Settings':
-              iconName = focused ? 'settings' : 'settings-outline';
+            case "Settings":
+              iconName = focused ? "settings" : "settings-outline";
               break;
             default:
-              iconName = 'ellipse';
+              iconName = "ellipse";
           }
 
           return <Ionicons name={iconName} size={size} color={color} />;
         },
-        tabBarActiveTintColor: '#1e3a5f',
-        tabBarInactiveTintColor: 'gray',
-        headerStyle: {
-          backgroundColor: '#1e3a5f',
+        tabBarActiveTintColor: palette.accent,
+        tabBarInactiveTintColor: palette.subtext,
+        tabBarStyle: {
+          backgroundColor: palette.surface,
+          borderTopColor: palette.border,
         },
-        headerTintColor: '#fff',
+        headerStyle: {
+          backgroundColor: palette.header,
+        },
+        headerTintColor: palette.headerText,
         headerTitleStyle: {
-          fontWeight: 'bold',
+          fontWeight: "bold",
+        },
+        sceneStyle: {
+          backgroundColor: palette.background,
         },
       })}
     >
-      <Tab.Screen 
-        name="Home" 
+      <Tab.Screen
+        name="Home"
         component={HomeScreen}
-        options={{ title: 'VentureGuide' }}
+        options={{ title: "VentureGuide" }}
       />
-      <Tab.Screen 
-        name="Formation" 
+      <Tab.Screen
+        name="Formation"
         component={FormationScreen}
-        options={{ title: 'Start Business' }}
+        options={{ title: "Start Business" }}
       />
-      <Tab.Screen 
-        name="Resources" 
+      <Tab.Screen
+        name="Resources"
         component={ResourcesScreen}
-        options={{ title: 'Resources' }}
+        options={{ title: "Resources" }}
       />
-      <Tab.Screen 
-        name="Funding" 
+      <Tab.Screen
+        name="Funding"
         component={FundingScreen}
-        options={{ title: 'Funding' }}
+        options={{ title: "Funding" }}
       />
-      <Tab.Screen 
-        name="Settings" 
+      <Tab.Screen
+        name="Settings"
         component={SettingsScreen}
-        options={{ title: 'Settings' }}
+        options={{ title: "Settings" }}
       />
     </Tab.Navigator>
   );
 }
 
 export default function RootNavigator() {
+  const { palette } = useThemePreference();
+
   return (
     <Stack.Navigator
       screenOptions={{
         headerStyle: {
-          backgroundColor: '#1e3a5f',
+          backgroundColor: palette.header,
         },
-        headerTintColor: '#fff',
+        headerTintColor: palette.headerText,
         headerTitleStyle: {
-          fontWeight: 'bold',
+          fontWeight: "bold",
+        },
+        contentStyle: {
+          backgroundColor: palette.background,
         },
       }}
     >
-      <Stack.Screen 
-        name="MainTabs" 
+      <Stack.Screen
+        name="MainTabs"
         component={MainTabs}
         options={{ headerShown: false }}
       />
-      <Stack.Screen 
-        name="Chat" 
+      <Stack.Screen
+        name="Chat"
         component={ChatScreen}
-        options={{ title: 'AI Assistant' }}
+        options={{ title: "AI Assistant" }}
       />
-      <Stack.Screen 
-        name="CompetitorDetail" 
+      <Stack.Screen
+        name="Checklist"
+        component={ChecklistScreen}
+        options={{ title: "Checklist" }}
+      />
+      <Stack.Screen
+        name="Compliance"
+        component={ComplianceScreen}
+        options={{ title: "Compliance" }}
+      />
+      <Stack.Screen
+        name="Documents"
+        component={DocumentsScreen}
+        options={{ title: "Documents" }}
+      />
+      <Stack.Screen
+        name="Partners"
+        component={PartnersScreen}
+        options={{ title: "Partners" }}
+      />
+      <Stack.Screen
+        name="CompetitorDetail"
         component={CompetitorDetailScreen}
-        options={{ title: 'Service Details' }}
+        options={{ title: "Service Details" }}
       />
-      <Stack.Screen 
-        name="StepDetail" 
+      <Stack.Screen
+        name="StepDetail"
         component={StepDetailScreen}
-        options={{ title: 'Step Details' }}
+        options={{ title: "Step Details" }}
       />
     </Stack.Navigator>
   );

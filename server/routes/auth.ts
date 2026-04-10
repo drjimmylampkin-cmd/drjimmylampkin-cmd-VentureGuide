@@ -54,11 +54,10 @@ export function registerAuthRoutes(app: Express): void {
           .json({ error: "Username, email, and password are required" });
       }
 
-      // Normalization
-      username = username.toLowerCase();
-      email = email.toLowerCase();
+      username = String(username).trim().toLowerCase();
+      email = String(email).trim().toLowerCase();
+      password = String(password);
 
-      // Validation
       if (username.length < 3 || username.length > 50) {
         return res
           .status(400)
@@ -66,12 +65,9 @@ export function registerAuthRoutes(app: Express): void {
       }
 
       if (!/^[a-zA-Z0-9_]+$/.test(username)) {
-        return res
-          .status(400)
-          .json({
-            error:
-              "Username can only contain letters, numbers, and underscores",
-          });
+        return res.status(400).json({
+          error: "Username can only contain letters, numbers, and underscores",
+        });
       }
 
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -79,15 +75,9 @@ export function registerAuthRoutes(app: Express): void {
       }
 
       if (!isStrongPassword(password)) {
-        return res
-          .status(400)
-          .json({
-            error:
-              "Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, and one number",
-          });
+        return res.status(400).json({ error: PASSWORD_RULES_MESSAGE });
       }
 
-      // Check for existing user
       const existingEmail = await getUserByEmail(email);
       if (existingEmail) {
         return res.status(400).json({ error: "Email already in use" });
@@ -98,39 +88,35 @@ export function registerAuthRoutes(app: Express): void {
         .from(usersTable)
         .where(eq(usersTable.username, username))
         .limit(1);
+
       if (existingUsername.length > 0) {
         return res.status(400).json({ error: "Username already taken" });
       }
 
       const user = await createUser(username, email, password);
 
-      (req.session as any).userId = user.id;
-      (req.session as any).userRole = user.role;
-
-      req.session.save((err) => {
-        if (err) {
-<<<<<<< HEAD
-          console.error("Session save error:", err);
-          if (!res.headersSent) {
-            return res.status(500).json({ error: "Registration failed. Please try again." });
-=======
-          console.error("Session regeneration error:", err);
+      return req.session.regenerate((regenerateErr) => {
+        if (regenerateErr) {
+          console.error("Session regeneration error:", regenerateErr);
           return res.status(500).json({ error: "Registration failed" });
         }
 
         (req.session as any).userId = user.id;
         (req.session as any).userRole = user.role;
 
-        req.session.save((err) => {
-          if (err) {
-            console.error("Session save error:", err);
+        req.session.save((saveErr) => {
+          if (saveErr) {
+            console.error("Session save error:", saveErr);
             return res.status(500).json({ error: "Registration failed" });
->>>>>>> 32253deb (WIP: local changes before syncing with origin)
           }
-          return;
-        }
-        if (!res.headersSent) {
-          res.status(201).json({
+
+          eventBus.emit("user.registered", {
+            userId: user.id,
+            email: user.email,
+            role: user.role,
+          });
+
+          return res.status(201).json({
             success: true,
             user: {
               id: user.id,
@@ -138,23 +124,6 @@ export function registerAuthRoutes(app: Express): void {
               email: user.email,
               role: user.role,
             },
-          });
-<<<<<<< HEAD
-        }
-        eventBus.emit("user.registered", { userId: user.id, email: user.email, role: user.role });
-      });
-    } catch (error: any) {
-      if (!res.headersSent) {
-        if (error.code === '23505') {
-          return res.status(400).json({ error: "Username or email already exists" });
-        }
-        console.error("Registration error:", error);
-        res.status(500).json({ error: "Registration failed" });
-=======
-          eventBus.emit("user.registered", {
-            userId: user.id,
-            email: user.email,
-            role: user.role,
           });
         });
       });
@@ -163,8 +132,10 @@ export function registerAuthRoutes(app: Express): void {
         return res
           .status(400)
           .json({ error: "Username or email already exists" });
->>>>>>> 32253deb (WIP: local changes before syncing with origin)
       }
+
+      console.error("Registration error:", error);
+      return res.status(500).json({ error: "Registration failed" });
     }
   });
 
@@ -173,13 +144,9 @@ export function registerAuthRoutes(app: Express): void {
       const { username, password } = req.body;
 
       if (!username || !password) {
-<<<<<<< HEAD
-        return res.status(400).json({ error: "Username or email and password are required" });
-=======
         return res
           .status(400)
-          .json({ error: "Username and password are required" });
->>>>>>> 32253deb (WIP: local changes before syncing with origin)
+          .json({ error: "Username or email and password are required" });
       }
 
       const user = await authenticateUser(username, password);
@@ -188,34 +155,24 @@ export function registerAuthRoutes(app: Express): void {
         return res.status(401).json({ error: "Invalid credentials" });
       }
 
-      (req.session as any).userId = user.id;
-      (req.session as any).userRole = user.role;
-
-      req.session.save((err) => {
-        if (err) {
-<<<<<<< HEAD
-          console.error("Session save error:", err);
-          if (!res.headersSent) {
-            return res.status(500).json({ error: "Authentication failed. Please try again." });
-          }
-          return;
-        }
-        if (!res.headersSent) {
-=======
-          console.error("Session regeneration error:", err);
+      return req.session.regenerate((regenerateErr) => {
+        if (regenerateErr) {
+          console.error("Session regeneration error:", regenerateErr);
           return res.status(500).json({ error: "Authentication failed" });
         }
 
         (req.session as any).userId = user.id;
         (req.session as any).userRole = user.role;
 
-        req.session.save((err) => {
-          if (err) {
-            console.error("Session save error:", err);
+        req.session.save((saveErr) => {
+          if (saveErr) {
+            console.error("Session save error:", saveErr);
             return res.status(500).json({ error: "Authentication failed" });
           }
->>>>>>> 32253deb (WIP: local changes before syncing with origin)
-          res.json({
+
+          eventBus.emit("user.loggedIn", { userId: user.id });
+
+          return res.json({
             success: true,
             user: {
               id: user.id,
@@ -224,13 +181,13 @@ export function registerAuthRoutes(app: Express): void {
               role: user.role,
             },
           });
-        }
+        });
       });
     } catch (error) {
       console.error("Login error:", error);
-      if (!res.headersSent) {
-        res.status(500).json({ error: "Authentication failed. Please try again." });
-      }
+      return res
+        .status(500)
+        .json({ error: "Authentication failed. Please try again." });
     }
   });
 

@@ -1,110 +1,97 @@
 # VentureGuide Mobile
 
-Cross-platform mobile application for VentureGuide business formation guidance platform.
+Expo-based companion app for the VentureGuide platform. It reuses shared business data and API helpers while providing a streamlined mobile-first experience for entrepreneurs.
 
 ## Quick Start
 
 ### Prerequisites
 
 - Node.js 18+
-- npm or yarn
-- Expo CLI (`npm install -g expo-cli`)
-- iOS Simulator (Mac) or Android Studio (for emulator)
-- Expo Go app on physical device (for testing)
+- `npm`
+- Expo Go or a simulator/emulator
+- Xcode (for iOS simulator/native builds on macOS) or Android Studio (for Android)
+- EAS CLI for production builds: `npm install -g eas-cli`
 
-### Installation
+### Install
 
 ```bash
 cd mobile
 npm install
 ```
 
-### Development
+### Daily Development
 
 ```bash
-# Start development server
 npm start
-
-# Run on iOS simulator
 npm run ios
-
-# Run on Android emulator
 npm run android
+npm run web
 ```
 
-### Building for Production
+### Quality Checks
 
 ```bash
-# Install EAS CLI
-npm install -g eas-cli
+npm run lint
+npm test
+```
 
-# Login to Expo account
+### Production Builds
+
+```bash
 eas login
-
-# Build for iOS
 npm run build:ios
-
-# Build for Android
 npm run build:android
+npm run submit:ios
+npm run submit:android
 ```
 
-## Project Structure
+## What the App Covers
 
-```
+- Adapted **8-step mobile formation flow** linked to the full **10-step web experience**
+- AI chat assistant and entrepreneur guidance
+- Funding, resources, and competitor comparison screens
+- Local persistence through AsyncStorage
+- Notification and device-permission support through Expo services
+
+## Current Limitations
+
+- The default mobile navigation currently exposes `Home`, `Formation`, `Resources`, `Funding`, and `Settings`; other screens such as checklist, compliance, documents, and partners exist in code but are not yet wired into the main navigation flow.
+- The mobile documents screen currently sends users to the full web app for the best experience instead of performing full native document generation.
+- The dark-mode toggle shown in mobile settings is intentionally disabled until full mobile theming support is completed.
+- Production Expo configuration still needs real `projectId` and API values before public release builds are ready.
+
+## Current Project Structure
+
+```text
 mobile/
-├── App.tsx              # Entry point
+├── App.tsx
+├── app.json
 ├── src/
-│   ├── shared/          # Code shared with web app
-│   ├── platform/        # Platform-specific code
-│   ├── navigation/      # Navigation configuration
-│   └── screens/         # Screen components
-└── docs/                # Documentation
+│   ├── navigation/      # React Navigation setup
+│   ├── platform/        # Storage, permissions, notifications, file access
+│   ├── screens/         # Mobile screen components
+│   └── shared/          # Shared API, data, monitoring, and types
+└── docs/                # Mobile-specific documentation
 ```
 
-## Architecture
-
-This mobile app is built with React Native (Expo) and maximizes code reuse from the VentureGuide web application. The mobile experience intentionally focuses on an adapted 8-step flow for on-the-go use, while the web app retains the full 10-step experience:
-
-- **Shared Code:** Business logic, data, and types from `src/shared/`
-- **Platform Code:** iOS/Android specific implementations in `src/platform/`
-- **UI Adaptation:** Mobile-optimized screens using React Native components
-
-See [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) for detailed architecture information.
-
-## Key Features
-
-- Adapted 8-step mobile business formation wizard (paired with the full 10-step web experience)
-- AI-powered chat assistant
-- Competitor comparison
-- Resources and funding guides
-- Push notifications for reminders
-- Offline-capable with local storage
-
-## Platform-Specific Considerations
-
-### iOS
-
-- Requires Xcode for native builds
-- Uses iOS-specific permissions (Info.plist)
-- App Store submission via App Store Connect
-
-### Android
-
-- Requires Android Studio for native builds
-- Uses Android-specific permissions (Manifest)
-- Play Store submission via Google Play Console
-
-See [docs/PLATFORM_TESTING.md](./docs/PLATFORM_TESTING.md) for testing guidelines.
-See [docs/STORE_OPTIMIZATION.md](./docs/STORE_OPTIMIZATION.md) for ASO guidelines.
+For a deeper technical breakdown, see [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
 
 ## API Configuration
 
-The app connects to the VentureGuide backend API:
+The mobile API base URL is selected in `mobile/src/shared/api.ts`:
 
-- **Development (iOS Simulator):** `http://localhost:5000`
-- **Development (Android Emulator):** `http://10.0.2.2:5000`
-- **Production:** Configure in `app.json` extra.apiUrl
+- **iOS simulator:** `http://localhost:5000`
+- **Android emulator:** `http://10.0.2.2:5000`
+- **Production:** `expo.extra.apiUrl` from `mobile/app.json` (with a fallback placeholder URL)
+
+For local development, start the root web/API app from the repo root with `npm run dev` before launching the mobile client.
+
+## Documentation
+
+- [Architecture](./docs/ARCHITECTURE.md)
+- [Platform Testing](./docs/PLATFORM_TESTING.md)
+- [Store Optimization](./docs/STORE_OPTIMIZATION.md)
 
 ## License
 
-Proprietary - VentureGuide © 2025
+Proprietary - VentureGuide © 2026

@@ -5,14 +5,12 @@ let monitoringInitialized = false;
 
 type ErrorHandler = (error: unknown, isFatal?: boolean) => void;
 
-declare global {
-  var ErrorUtils:
-    | {
-        getGlobalHandler?: () => ErrorHandler;
-        setGlobalHandler?: (handler: ErrorHandler) => void;
-      }
-    | undefined;
-}
+const globalErrorUtils:
+  | {
+      getGlobalHandler?: () => ErrorHandler;
+      setGlobalHandler?: (handler: ErrorHandler) => void;
+    }
+  | undefined = typeof ErrorUtils === "undefined" ? undefined : ErrorUtils;
 
 function normalizeError(error: unknown): { message: string; stack?: string } {
   if (error instanceof Error) {
@@ -28,14 +26,14 @@ function normalizeError(error: unknown): { message: string; stack?: string } {
 }
 
 export function initializeMobileMonitoring(): void {
-  if (monitoringInitialized || !global.ErrorUtils?.setGlobalHandler) {
+  if (monitoringInitialized || !globalErrorUtils?.setGlobalHandler) {
     return;
   }
 
   monitoringInitialized = true;
-  const originalHandler = global.ErrorUtils.getGlobalHandler?.();
+  const originalHandler = globalErrorUtils.getGlobalHandler?.();
 
-  global.ErrorUtils.setGlobalHandler((error, isFatal) => {
+  globalErrorUtils.setGlobalHandler((error: unknown, isFatal?: boolean) => {
     const normalized = normalizeError(error);
 
     void api

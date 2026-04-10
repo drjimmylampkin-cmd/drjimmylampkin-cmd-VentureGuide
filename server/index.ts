@@ -7,16 +7,14 @@ import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
 import crypto from "crypto";
-<<<<<<< HEAD
 import { observabilityMiddleware } from "./observability";
-=======
 import { correlationIdMiddleware } from "./middleware/correlation-id";
 import { selfHealingAgent } from "./agents/self-healing";
 import { runMigrations } from "stripe-replit-sync";
 import { getStripeSync } from "./stripeClient";
 import { getEnvironmentWarnings, runtimeEnv } from "./env";
 import { captureException, captureMessage } from "./lib/observability";
->>>>>>> 32253deb (WIP: local changes before syncing with origin)
+import { ensureDefaultUsers } from "./seed-users";
 
 const app = express();
 const httpServer = createServer(app);
@@ -321,7 +319,6 @@ app.use((req, res, next) => {
   await registerRoutes(httpServer, app);
 
   try {
-<<<<<<< HEAD
     await ensureDefaultUsers();
     log("Default users ensured");
   } catch (err) {
@@ -330,10 +327,7 @@ app.use((req, res, next) => {
   }
 
   try {
-    const databaseUrl = process.env.DATABASE_URL;
-=======
     const databaseUrl = runtimeEnv.DATABASE_URL;
->>>>>>> 32253deb (WIP: local changes before syncing with origin)
     if (databaseUrl) {
       await runMigrations({ databaseUrl });
       const stripeSync = await getStripeSync();
@@ -361,9 +355,6 @@ app.use((req, res, next) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";
 
-<<<<<<< HEAD
-    console.error("Unhandled route error:", err);
-=======
     captureException(err, "express.error-middleware", {
       status,
       path: req.path,
@@ -371,7 +362,6 @@ app.use((req, res, next) => {
       requestId: (req as Request & { requestId?: string }).requestId,
     });
 
->>>>>>> 32253deb (WIP: local changes before syncing with origin)
     res.status(status).json({ message });
   });
 

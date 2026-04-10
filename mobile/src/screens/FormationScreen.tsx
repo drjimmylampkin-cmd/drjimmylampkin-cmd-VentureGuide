@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from "react";
 import {
   View,
   Text,
@@ -7,16 +7,16 @@ import {
   TouchableOpacity,
   TextInput,
   Alert,
-} from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';
+} from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { Ionicons } from "@expo/vector-icons";
 
-import { RootStackParamList } from '../navigation/RootNavigator';
-import { FORMATION_STEPS, US_STATES, BUSINESS_TYPES } from '../shared/data';
-import { StorageService } from '../platform/storage';
-import { NotificationService } from '../platform/notifications';
-import type { WizardState, FormationData } from '../shared/types';
+import { RootStackParamList } from "../navigation/RootNavigator";
+import { FORMATION_STEPS } from "../shared/data";
+import { StorageService } from "../platform/storage";
+import { NotificationService } from "../platform/notifications";
+import type { WizardState, FormationData } from "../shared/types";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -29,7 +29,7 @@ const initialState: WizardState = {
 export default function FormationScreen() {
   const navigation = useNavigation<NavigationProp>();
   const [wizardState, setWizardState] = useState<WizardState>(initialState);
-  const [inputValue, setInputValue] = useState('');
+  const [inputValue, setInputValue] = useState("");
 
   useEffect(() => {
     loadSavedProgress();
@@ -40,21 +40,22 @@ export default function FormationScreen() {
   }, [wizardState]);
 
   const loadSavedProgress = async () => {
-    const saved = await StorageService.getObject<WizardState>('formationProgress');
+    const saved =
+      await StorageService.getObject<WizardState>("formationProgress");
     if (saved) {
       setWizardState(saved);
     }
   };
 
   const saveProgress = async () => {
-    await StorageService.setObject('formationProgress', wizardState);
+    await StorageService.setObject("formationProgress", wizardState);
   };
 
   const currentStepData = FORMATION_STEPS[wizardState.currentStep - 1];
 
   const handleNext = () => {
     if (!inputValue.trim() && wizardState.currentStep !== 7) {
-      Alert.alert('Required', 'Please complete this step before continuing.');
+      Alert.alert("Required", "Please complete this step before continuing.");
       return;
     }
 
@@ -73,7 +74,7 @@ export default function FormationScreen() {
         data: newData,
         completed: newCompleted,
       });
-      setInputValue('');
+      setInputValue("");
     } else {
       setWizardState({
         ...wizardState,
@@ -81,9 +82,9 @@ export default function FormationScreen() {
         completed: newCompleted,
       });
       Alert.alert(
-        'Congratulations!',
-        'You have completed all the steps for business formation.',
-        [{ text: 'OK' }]
+        "Congratulations!",
+        "You have completed all the steps for business formation.",
+        [{ text: "OK" }],
       );
     }
   };
@@ -94,27 +95,27 @@ export default function FormationScreen() {
         ...wizardState,
         currentStep: wizardState.currentStep - 1,
       });
-      setInputValue('');
+      setInputValue("");
     }
   };
 
   const getStepKey = (step: number): string | null => {
     const keys: string[] = [
-      'businessName',
-      'businessType',
-      'state',
-      'address',
-      'naicsCode',
-      'email',
-      'directoryListing',
-      'bankAccount',
+      "businessName",
+      "businessType",
+      "state",
+      "address",
+      "naicsCode",
+      "email",
+      "directoryListing",
+      "bankAccount",
     ];
     return keys[step - 1] || null;
   };
 
   const handleScheduleReminder = async () => {
     await NotificationService.scheduleFormationReminder(currentStepData.title);
-    Alert.alert('Reminder Set', "We'll remind you to continue tomorrow!");
+    Alert.alert("Reminder Set", "We'll remind you to continue tomorrow!");
   };
 
   return (
@@ -144,7 +145,7 @@ export default function FormationScreen() {
                 wizardState.currentStep === step.id && styles.stepBadgeCurrent,
               ]}
               onPress={() =>
-                navigation.navigate('StepDetail', { stepId: step.id })
+                navigation.navigate("StepDetail", { stepId: step.id })
               }
             >
               <Text
@@ -164,7 +165,9 @@ export default function FormationScreen() {
 
       <View style={styles.currentStep}>
         <Text style={styles.stepTitle}>{currentStepData.title}</Text>
-        <Text style={styles.stepDescription}>{currentStepData.description}</Text>
+        <Text style={styles.stepDescription}>
+          {currentStepData.description}
+        </Text>
 
         <View style={styles.tips}>
           <Text style={styles.tipsTitle}>Tips:</Text>
@@ -199,7 +202,7 @@ export default function FormationScreen() {
             onPress={handleNext}
           >
             <Text style={styles.buttonPrimaryText}>
-              {wizardState.currentStep === 8 ? 'Complete' : 'Next'}
+              {wizardState.currentStep === 8 ? "Complete" : "Next"}
             </Text>
             <Ionicons name="arrow-forward" size={20} color="#fff" />
           </TouchableOpacity>
@@ -220,27 +223,27 @@ export default function FormationScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
+    backgroundColor: "#f8fafc",
   },
   progressContainer: {
     padding: 20,
   },
   progressBar: {
     height: 8,
-    backgroundColor: '#e2e8f0',
+    backgroundColor: "#e2e8f0",
     borderRadius: 4,
-    overflow: 'hidden',
+    overflow: "hidden",
   },
   progressFill: {
-    height: '100%',
-    backgroundColor: '#3b82f6',
+    height: "100%",
+    backgroundColor: "#3b82f6",
     borderRadius: 4,
   },
   progressText: {
     marginTop: 8,
     fontSize: 14,
-    color: '#64748b',
-    textAlign: 'center',
+    color: "#64748b",
+    textAlign: "center",
   },
   stepsOverview: {
     paddingHorizontal: 20,
@@ -250,66 +253,66 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
-    backgroundColor: '#e2e8f0',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "#e2e8f0",
+    justifyContent: "center",
+    alignItems: "center",
     marginRight: 8,
   },
   stepBadgeCompleted: {
-    backgroundColor: '#22c55e',
+    backgroundColor: "#22c55e",
   },
   stepBadgeCurrent: {
-    backgroundColor: '#3b82f6',
+    backgroundColor: "#3b82f6",
   },
   stepBadgeText: {
     fontSize: 14,
-    fontWeight: 'bold',
-    color: '#64748b',
+    fontWeight: "bold",
+    color: "#64748b",
   },
   stepBadgeTextActive: {
-    color: '#fff',
+    color: "#fff",
   },
   currentStep: {
     padding: 20,
   },
   stepTitle: {
     fontSize: 24,
-    fontWeight: 'bold',
-    color: '#1e293b',
+    fontWeight: "bold",
+    color: "#1e293b",
     marginBottom: 8,
   },
   stepDescription: {
     fontSize: 16,
-    color: '#64748b',
+    color: "#64748b",
     marginBottom: 20,
   },
   tips: {
-    backgroundColor: '#fef3c7',
+    backgroundColor: "#fef3c7",
     padding: 16,
     borderRadius: 8,
     marginBottom: 20,
   },
   tipsTitle: {
     fontSize: 14,
-    fontWeight: 'bold',
-    color: '#92400e',
+    fontWeight: "bold",
+    color: "#92400e",
     marginBottom: 8,
   },
   tipItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     marginBottom: 4,
   },
   tipText: {
     fontSize: 14,
-    color: '#92400e',
+    color: "#92400e",
     marginLeft: 8,
     flex: 1,
   },
   input: {
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: "#e2e8f0",
     borderRadius: 8,
     padding: 16,
     fontSize: 16,
@@ -317,43 +320,43 @@ const styles = StyleSheet.create({
     minHeight: 50,
   },
   buttonRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     marginBottom: 16,
   },
   button: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     paddingVertical: 14,
     paddingHorizontal: 24,
     borderRadius: 8,
   },
   buttonPrimary: {
-    backgroundColor: '#3b82f6',
+    backgroundColor: "#3b82f6",
   },
   buttonSecondary: {
-    backgroundColor: '#f1f5f9',
+    backgroundColor: "#f1f5f9",
   },
   buttonPrimaryText: {
-    color: '#fff',
+    color: "#fff",
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: "600",
     marginRight: 8,
   },
   buttonSecondaryText: {
-    color: '#64748b',
+    color: "#64748b",
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: "600",
     marginLeft: 8,
   },
   reminderButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
     paddingVertical: 12,
   },
   reminderText: {
-    color: '#3b82f6',
+    color: "#3b82f6",
     fontSize: 14,
     marginLeft: 8,
   },

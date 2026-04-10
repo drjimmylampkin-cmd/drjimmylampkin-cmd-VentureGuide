@@ -3,13 +3,21 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { NavigationContainer } from "@react-navigation/native";
-import { View, Image, StyleSheet, Animated } from "react-native";
+import {
+  NavigationContainer,
+  DarkTheme,
+  DefaultTheme,
+} from "@react-navigation/native";
+import { Image, StyleSheet, Animated } from "react-native";
 
 import RootNavigator from "./src/navigation/RootNavigator";
 import { NotificationService } from "./src/platform/notifications";
 import { StorageService } from "./src/platform/storage";
 import { initializeMobileMonitoring } from "./src/shared/monitoring";
+import {
+  ThemePreferenceProvider,
+  useThemePreference,
+} from "./src/shared/theme";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -66,6 +74,57 @@ function SplashScreen({ onComplete }: { onComplete: () => void }) {
   );
 }
 
+function AppShell({
+  showSplash,
+  handleSplashComplete,
+}: {
+  showSplash: boolean;
+  handleSplashComplete: () => Promise<void>;
+}) {
+  const { isDark } = useThemePreference();
+
+  const navigationTheme = isDark
+    ? {
+        ...DarkTheme,
+        colors: {
+          ...DarkTheme.colors,
+          background: "#020617",
+          card: "#0f172a",
+          border: "#334155",
+          primary: "#60a5fa",
+          text: "#f8fafc",
+        },
+      }
+    : {
+        ...DefaultTheme,
+        colors: {
+          ...DefaultTheme.colors,
+          background: "#f8fafc",
+          card: "#ffffff",
+          border: "#e2e8f0",
+          primary: "#1e3a5f",
+          text: "#1e293b",
+        },
+      };
+
+  if (showSplash) {
+    return <SplashScreen onComplete={() => void handleSplashComplete()} />;
+  }
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <QueryClientProvider client={queryClient}>
+          <NavigationContainer theme={navigationTheme}>
+            <RootNavigator />
+            <StatusBar style={isDark ? "light" : "dark"} />
+          </NavigationContainer>
+        </QueryClientProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
+
 export default function App() {
   const [showSplash, setShowSplash] = useState(true);
   const [isReady, setIsReady] = useState(false);
@@ -80,7 +139,7 @@ export default function App() {
       }
       setIsReady(true);
     }
-    initialize();
+    void initialize();
   }, []);
 
   const handleSplashComplete = async () => {
@@ -92,21 +151,13 @@ export default function App() {
     return null;
   }
 
-  if (showSplash) {
-    return <SplashScreen onComplete={handleSplashComplete} />;
-  }
-
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <QueryClientProvider client={queryClient}>
-          <NavigationContainer>
-            <RootNavigator />
-            <StatusBar style="auto" />
-          </NavigationContainer>
-        </QueryClientProvider>
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+    <ThemePreferenceProvider>
+      <AppShell
+        showSplash={showSplash}
+        handleSplashComplete={handleSplashComplete}
+      />
+    </ThemePreferenceProvider>
   );
 }
 

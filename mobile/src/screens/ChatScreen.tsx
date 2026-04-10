@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -9,15 +9,14 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 
-import { streamingRequest, API_BASE_URL } from '../shared/api';
-import { StorageService } from '../platform/storage';
+import { streamingRequest, API_BASE_URL } from "../shared/api";
 
 interface ChatMessage {
   id: string;
-  role: 'user' | 'assistant';
+  role: "user" | "assistant";
   content: string;
   timestamp: Date;
 }
@@ -31,7 +30,7 @@ const QUICK_REPLIES = [
 
 export default function ChatScreen() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [inputText, setInputText] = useState('');
+  const [inputText, setInputText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [conversationId, setConversationId] = useState<number | null>(null);
   const flatListRef = useRef<FlatList>(null);
@@ -43,9 +42,10 @@ export default function ChatScreen() {
   const initializeChat = async () => {
     setMessages([
       {
-        id: '0',
-        role: 'assistant',
-        content: "Hi! I'm your VentureGuide assistant. I can help you with business formation, choosing the right structure, selecting a state, and more. What would you like to know?",
+        id: "0",
+        role: "assistant",
+        content:
+          "Hi! I'm your VentureGuide assistant. I can help you with business formation, choosing the right structure, selecting a state, and more. What would you like to know?",
         timestamp: new Date(),
       },
     ]);
@@ -56,31 +56,31 @@ export default function ChatScreen() {
 
     const userMessage: ChatMessage = {
       id: Date.now().toString(),
-      role: 'user',
+      role: "user",
       content: text,
       timestamp: new Date(),
     };
 
     setMessages((prev) => [...prev, userMessage]);
-    setInputText('');
+    setInputText("");
     setIsLoading(true);
 
     const assistantMessage: ChatMessage = {
       id: (Date.now() + 1).toString(),
-      role: 'assistant',
-      content: '',
+      role: "assistant",
+      content: "",
       timestamp: new Date(),
     };
     setMessages((prev) => [...prev, assistantMessage]);
 
     try {
       let convId = conversationId;
-      
+
       if (!convId) {
         const response = await fetch(`${API_BASE_URL}/api/conversations`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title: 'Mobile Chat' }),
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ title: "Mobile Chat" }),
         });
         const data = await response.json();
         convId = data.id;
@@ -94,20 +94,21 @@ export default function ChatScreen() {
           setMessages((prev) => {
             const updated = [...prev];
             const lastMessage = updated[updated.length - 1];
-            if (lastMessage.role === 'assistant') {
+            if (lastMessage.role === "assistant") {
               lastMessage.content += chunk;
             }
             return updated;
           });
-        }
+        },
       );
     } catch (error) {
-      console.error('Chat error:', error);
+      console.error("Chat error:", error);
       setMessages((prev) => {
         const updated = [...prev];
         const lastMessage = updated[updated.length - 1];
-        if (lastMessage.role === 'assistant') {
-          lastMessage.content = "I'm sorry, I couldn't process your request. Please try again.";
+        if (lastMessage.role === "assistant") {
+          lastMessage.content =
+            "I'm sorry, I couldn't process your request. Please try again.";
         }
         return updated;
       });
@@ -124,10 +125,10 @@ export default function ChatScreen() {
     <View
       style={[
         styles.messageContainer,
-        item.role === 'user' ? styles.userMessage : styles.assistantMessage,
+        item.role === "user" ? styles.userMessage : styles.assistantMessage,
       ]}
     >
-      {item.role === 'assistant' && (
+      {item.role === "assistant" && (
         <View style={styles.avatarContainer}>
           <Ionicons name="sparkles" size={16} color="#3b82f6" />
         </View>
@@ -135,17 +136,17 @@ export default function ChatScreen() {
       <View
         style={[
           styles.messageBubble,
-          item.role === 'user' ? styles.userBubble : styles.assistantBubble,
+          item.role === "user" ? styles.userBubble : styles.assistantBubble,
         ]}
       >
         <Text
           style={[
             styles.messageText,
-            item.role === 'user' && styles.userMessageText,
+            item.role === "user" && styles.userMessageText,
           ]}
         >
           {item.content}
-          {item.role === 'assistant' && isLoading && item.content === '' && (
+          {item.role === "assistant" && isLoading && item.content === "" && (
             <ActivityIndicator size="small" color="#3b82f6" />
           )}
         </Text>
@@ -156,7 +157,7 @@ export default function ChatScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
       keyboardVerticalOffset={90}
     >
       <FlatList
@@ -196,14 +197,17 @@ export default function ChatScreen() {
           editable={!isLoading}
         />
         <TouchableOpacity
-          style={[styles.sendButton, (!inputText.trim() || isLoading) && styles.sendButtonDisabled]}
+          style={[
+            styles.sendButton,
+            (!inputText.trim() || isLoading) && styles.sendButtonDisabled,
+          ]}
           onPress={() => sendMessage(inputText)}
           disabled={!inputText.trim() || isLoading}
         >
           <Ionicons
             name="send"
             size={20}
-            color={inputText.trim() && !isLoading ? '#fff' : '#94a3b8'}
+            color={inputText.trim() && !isLoading ? "#fff" : "#94a3b8"}
           />
         </TouchableOpacity>
       </View>
@@ -214,44 +218,44 @@ export default function ChatScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f8fafc',
+    backgroundColor: "#f8fafc",
   },
   messagesList: {
     padding: 16,
   },
   messageContainer: {
-    flexDirection: 'row',
+    flexDirection: "row",
     marginBottom: 16,
-    alignItems: 'flex-end',
+    alignItems: "flex-end",
   },
   userMessage: {
-    justifyContent: 'flex-end',
+    justifyContent: "flex-end",
   },
   assistantMessage: {
-    justifyContent: 'flex-start',
+    justifyContent: "flex-start",
   },
   avatarContainer: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: '#eff6ff',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "#eff6ff",
+    justifyContent: "center",
+    alignItems: "center",
     marginRight: 8,
   },
   messageBubble: {
-    maxWidth: '75%',
+    maxWidth: "75%",
     padding: 12,
     borderRadius: 16,
   },
   userBubble: {
-    backgroundColor: '#3b82f6',
+    backgroundColor: "#3b82f6",
     borderBottomRightRadius: 4,
   },
   assistantBubble: {
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     borderBottomLeftRadius: 4,
-    shadowColor: '#000',
+    shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
@@ -260,10 +264,10 @@ const styles = StyleSheet.create({
   messageText: {
     fontSize: 16,
     lineHeight: 22,
-    color: '#1e293b',
+    color: "#1e293b",
   },
   userMessageText: {
-    color: '#fff',
+    color: "#fff",
   },
   quickReplies: {
     padding: 16,
@@ -271,33 +275,33 @@ const styles = StyleSheet.create({
   },
   quickRepliesTitle: {
     fontSize: 14,
-    color: '#64748b',
+    color: "#64748b",
     marginBottom: 8,
   },
   quickReplyButton: {
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 20,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
+    borderColor: "#e2e8f0",
   },
   quickReplyText: {
     fontSize: 14,
-    color: '#3b82f6',
+    color: "#3b82f6",
   },
   inputContainer: {
-    flexDirection: 'row',
+    flexDirection: "row",
     padding: 16,
-    backgroundColor: '#fff',
+    backgroundColor: "#fff",
     borderTopWidth: 1,
-    borderTopColor: '#e2e8f0',
-    alignItems: 'flex-end',
+    borderTopColor: "#e2e8f0",
+    alignItems: "flex-end",
   },
   input: {
     flex: 1,
-    backgroundColor: '#f1f5f9',
+    backgroundColor: "#f1f5f9",
     borderRadius: 20,
     paddingHorizontal: 16,
     paddingVertical: 10,
@@ -309,11 +313,11 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: '#3b82f6',
-    justifyContent: 'center',
-    alignItems: 'center',
+    backgroundColor: "#3b82f6",
+    justifyContent: "center",
+    alignItems: "center",
   },
   sendButtonDisabled: {
-    backgroundColor: '#e2e8f0',
+    backgroundColor: "#e2e8f0",
   },
 });

@@ -52,12 +52,10 @@
       ]
     ],
     "extra": {
-      "eas": {
-        "projectId": "your-project-id"
-      }
-    },
-    "updates": {
-      "url": "https://u.expo.dev/your-project-id"
+      "apiUrl": "https://ventureguide.com",
+      "webUrl": "https://ventureguide.com",
+      "privacyUrl": "https://ventureguide.com/privacy",
+      "termsUrl": "https://ventureguide.com/terms"
     },
     "runtimeVersion": {
       "policy": "appVersion"

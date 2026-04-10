@@ -1,268 +1,114 @@
-# Platform-Specific Testing Guide
+# VentureGuide Mobile Testing Guide
 
-This document explains why compatibility testing must be handled separately for iOS and Android, and provides guidelines for comprehensive testing on each platform.
+This repo uses an **Expo managed** mobile app, so the practical testing workflow is a mix of lightweight automated checks and manual smoke testing on iOS and Android.
 
-## Why Platform-Specific Testing is Required
+## Current Testing Reality in This Repo
 
-### 1. Different Operating Systems & APIs
+Today, the mobile workspace includes:
 
-**iOS (Apple)**
-- Runs on iOS/iPadOS operating systems
-- Uses Cocoa Touch frameworks
-- Permissions are requested declaratively in Info.plist
-- Hardware access through iOS-specific APIs
-- Swift/Objective-C runtime environment
+- `npm run lint` for ESLint checks
+- `npm test` for Jest-based automated tests
+- Expo simulator/device testing through `npm start`, `npm run ios`, and `npm run android`
 
-**Android (Google)**
-- Runs on Android OS (various versions)
-- Uses Android SDK and Jetpack libraries
-- Permissions are requested at runtime via manifest + code
-- Hardware access through Android-specific APIs
-- Java/Kotlin runtime (ART/Dalvik)
+There is **no committed Detox/Appium/native test harness** in this workspace yet, so this guide focuses on the checks the repo can run today.
 
-### 2. UI/UX Differences
+## Recommended Local Test Flow
 
-| Aspect | iOS | Android |
-|--------|-----|---------|
-| Navigation | Edge swipe gestures, bottom tabs | Hardware/software back button, bottom nav |
-| Status bar | Light/dark content, notch handling | Transparent, immersive mode options |
-| Keyboards | iOS keyboard with autocorrect | Various keyboards (GBoard, Samsung, etc.) |
-| Haptics | Taptic Engine | Various vibration patterns |
-| Safe areas | Dynamic Island, notch, home indicator | Navigation bar, status bar, cutouts |
+### 1) Start the backend
 
-### 3. Device Fragmentation
+From the repo root:
 
-**iOS Testing Requirements:**
-- iPhone SE (small screen)
-- iPhone 14/15 (standard)
-- iPhone 14/15 Pro Max (large screen)
-- iPad (tablet mode if supported)
-- Different iOS versions (iOS 15, 16, 17)
-
-**Android Testing Requirements:**
-- Budget devices (2-3GB RAM)
-- Mid-range devices
-- Flagship devices
-- Various screen sizes (5" to 7"+)
-- Foldables (Samsung Fold/Flip)
-- Different Android versions (11, 12, 13, 14)
-- Different manufacturers (Samsung, Google, OnePlus, Xiaomi)
-
-## Testing Checklist by Platform
-
-### iOS-Specific Testing
-
-```
-□ Test on iPhone SE for small screen layout
-□ Test on iPhone Pro Max for large screen
-□ Test with VoiceOver accessibility enabled
-□ Test Dynamic Type font scaling (small to accessibility sizes)
-□ Test with Dark Mode
-□ Verify Face ID/Touch ID integration (if applicable)
-□ Test push notification permissions flow
-□ Test camera/photo library permissions
-□ Verify location permission prompts
-□ Test background app refresh behavior
-□ Test app state restoration after force quit
-□ Test with Low Power Mode enabled
-□ Test on cellular vs WiFi connections
-□ Verify proper Safe Area handling (notch, Dynamic Island)
-□ Test keyboard avoidance on all input screens
-□ Test with iOS keyboard settings (autocorrect, predictive)
-□ Verify deep linking functionality
-□ Test app behavior during phone calls
-□ Test with CarPlay (if applicable)
+```bash
+npm run dev
 ```
 
-### Android-Specific Testing
+### 2) Start the mobile app
 
-```
-□ Test on devices with 2-3GB RAM (performance)
-□ Test on various screen densities (mdpi to xxxhdpi)
-□ Test with TalkBack accessibility enabled
-□ Test font scaling (Settings > Accessibility)
-□ Test with Dark Mode / Dark theme
-□ Verify runtime permission flows
-□ Test push notification channels
-□ Test with different keyboard apps
-□ Test navigation gestures vs 3-button nav
-□ Test app behavior when split-screen/multi-window
-□ Test on foldable devices (fold/unfold states)
-□ Test with Battery Saver mode enabled
-□ Test Doze mode impact on background tasks
-□ Test app behavior during incoming calls
-□ Test with different locale/language settings
-□ Test network transitions (WiFi ↔ cellular)
-□ Test with various manufacturer skins (OneUI, OxygenOS, MIUI)
-□ Verify proper handling of back button/gesture
-□ Test app links and deep linking
-□ Test with Android Auto (if applicable)
+From `mobile/`:
+
+```bash
+npm start
 ```
 
-## Critical Differences in Behavior
+Then open the app in:
 
-### Push Notifications
+- the iOS simulator
+- the Android emulator
+- or Expo Go on a physical device
 
-**iOS:**
-- Must request permission explicitly
-- User can deny permanently
-- Silent notifications for background updates
-- Notification grouping is automatic
-- Critical alerts require special entitlement
+### 3) Run automated checks
 
-**Android:**
-- Notifications allowed by default (Android 12 and below)
-- Android 13+ requires explicit permission
-- Notification channels for categorization
-- Foreground services require persistent notification
-- Heads-up notifications for high priority
-
-### Background Processing
-
-**iOS:**
-- Background App Refresh (limited)
-- Background fetch intervals controlled by iOS
-- Push notifications can wake app briefly
-- BGTaskScheduler for deferred work
-- App terminated after ~3 minutes in background
-
-**Android:**
-- WorkManager for reliable background tasks
-- Foreground services for long-running work
-- Doze mode affects background execution
-- Manufacturer battery optimization varies
-- App keep-alive strategies needed for some OEMs
-
-### File System Access
-
-**iOS:**
-- Sandboxed app container
-- No access to other apps' files
-- Photo library access requires permission
-- iCloud integration for documents
-- Files app integration
-
-**Android:**
-- Scoped storage (Android 10+)
-- MediaStore for shared media
-- SAF for document access
-- External storage access changes by version
-- Downloads folder access
-
-## Automated Testing Strategy
-
-### Unit Tests (Cross-Platform)
-- Business logic in `shared/` directory
-- Data validation and transformation
-- API client logic
-- State management reducers
-
-### Integration Tests
-- Test with mock API responses
-- Database operations
-- Storage operations
-
-### Platform-Specific Tests
-
-**iOS (XCTest/Detox):**
-```javascript
-// Example Detox test for iOS
-describe('Formation Wizard iOS', () => {
-  it('should handle keyboard avoidance', async () => {
-    await element(by.id('businessNameInput')).tap();
-    await expect(element(by.id('nextButton'))).toBeVisible();
-  });
-  
-  it('should handle iOS back gesture', async () => {
-    await element(by.id('step2')).tap();
-    await device.swipe('right', 'slow');
-    await expect(element(by.id('step1'))).toBeVisible();
-  });
-});
+```bash
+cd mobile
+npm run lint
+npm test
 ```
 
-**Android (Espresso/Detox):**
-```javascript
-// Example Detox test for Android
-describe('Formation Wizard Android', () => {
-  it('should handle back button', async () => {
-    await element(by.id('step2')).tap();
-    await device.pressBack();
-    await expect(element(by.id('step1'))).toBeVisible();
-  });
-  
-  it('should handle runtime permissions', async () => {
-    await element(by.id('cameraButton')).tap();
-    await device.disableSynchronization();
-    await element(by.text('Allow')).tap();
-    await device.enableSynchronization();
-  });
-});
+## Core Smoke Test Checklist
+
+Run this checklist before shipping meaningful mobile changes:
+
+```text
+□ App launches without crashing
+□ Splash screen shows once and then transitions cleanly
+□ Bottom-tab navigation works (Home, Formation, Resources, Funding, Settings)
+□ Chat screen opens and returns streaming content correctly
+□ Funding/resources screens render and external links open
+□ Formation flow navigation works from step to step
+□ Stored values persist correctly through app restarts where expected
+□ Notification initialization does not block startup
+□ API errors surface clearly instead of failing silently
 ```
 
-## CI/CD Pipeline Configuration
+## Current Gap-Specific Checks
 
-### iOS Build & Test
-```yaml
-ios-test:
-  runs-on: macos-latest
-  steps:
-    - uses: actions/checkout@v4
-    - name: Setup Node
-      uses: actions/setup-node@v4
-    - name: Install dependencies
-      run: npm install
-    - name: Install CocoaPods
-      run: cd ios && pod install
-    - name: Build iOS
-      run: npx expo run:ios --configuration Release
-    - name: Run Detox tests
-      run: detox test --configuration ios.sim.release
+```text
+□ Confirm the currently hidden checklist/compliance/documents/partners screens are either intentionally not exposed or fully wired before release
+□ Verify the documents flow clearly hands users off to the web app if native generation is still unavailable
+□ Verify the dark-mode toggle remains disabled unless full theming support is actually shipped
+□ Replace placeholder `expo.extra.apiUrl` and EAS project identifiers before preview or production builds
 ```
 
-### Android Build & Test
-```yaml
-android-test:
-  runs-on: ubuntu-latest
-  steps:
-    - uses: actions/checkout@v4
-    - name: Setup Node
-      uses: actions/setup-node@v4
-    - name: Setup Java
-      uses: actions/setup-java@v4
-      with:
-        java-version: '17'
-    - name: Install dependencies
-      run: npm install
-    - name: Build Android
-      run: npx expo run:android --variant release
-    - name: Run Detox tests
-      run: detox test --configuration android.emu.release
+## iOS-Specific Checks
+
+```text
+□ Verify `http://localhost:5000` connectivity from the iOS simulator
+□ Check safe-area spacing on smaller and larger iPhones
+□ Confirm permission prompts use the app.json Info.plist copy
+□ Test dark mode and keyboard behavior on form-heavy screens
+□ Verify external links and file-sharing flows behave correctly
 ```
 
-## Pre-Release Testing Checklist
+## Android-Specific Checks
 
-Before submitting to either store, complete these final tests:
+```text
+□ Verify `http://10.0.2.2:5000` connectivity from the Android emulator
+□ Confirm back-button behavior on tab and stack screens
+□ Test runtime permission flows for camera/location/file access
+□ Check layout on multiple screen sizes and font scales
+□ Validate notification behavior and background/resume flow
+```
 
-1. **Fresh Install Test** - Install on a device with no previous version
-2. **Upgrade Test** - Upgrade from previous version (if applicable)
-3. **Network Conditions** - Test on slow 3G, airplane mode
-4. **Memory Pressure** - Test when device is low on memory
-5. **Accessibility** - Full screen reader testing
-6. **Localization** - Test all supported languages
-7. **Edge Cases** - Empty states, error handling, offline mode
-8. **Performance** - Measure startup time, frame rates, memory usage
-9. **Battery Impact** - Monitor battery drain during typical usage
-10. **Crash Reporting** - Verify crash reports are collected
+## What to Test When Editing Specific Areas
 
-## Recommended Testing Tools
+| Area changed                       | Minimum validation                                                 |
+| ---------------------------------- | ------------------------------------------------------------------ |
+| `src/shared/api.ts`                | Confirm both iOS and Android can reach the backend                 |
+| `src/platform/notifications.ts`    | Launch test + notification permission flow                         |
+| `src/platform/storage.ts`          | Restart app and confirm persisted values still load                |
+| `src/navigation/RootNavigator.tsx` | Tab switching + stack navigation on both platforms                 |
+| Any screen in `src/screens/`       | Manual smoke test of the affected screen plus one neighboring flow |
 
-| Tool | iOS | Android | Purpose |
-|------|-----|---------|---------|
-| Detox | ✅ | ✅ | E2E automation |
-| XCTest | ✅ | ❌ | iOS unit/UI tests |
-| Espresso | ❌ | ✅ | Android UI tests |
-| Appium | ✅ | ✅ | Cross-platform automation |
-| Firebase Test Lab | ✅ | ✅ | Cloud device testing |
-| BrowserStack | ✅ | ✅ | Real device cloud |
-| Flipper | ✅ | ✅ | Debugging/profiling |
+## Pre-Release Checklist
+
+Before building a store candidate, also verify:
+
+1. The root API is reachable from a device or preview environment
+2. `expo.extra.apiUrl` points at the correct production backend
+3. App icons, splash assets, and notification icon files exist and render correctly
+4. Permission copy in `app.json` still matches actual app behavior
+5. `npm run build:ios` and/or `npm run build:android` complete successfully in your release environment
+
+## Future Automation
+
+If the mobile app grows more complex, a good next step is adding a real E2E suite (for example Detox) plus preview-build smoke tests in CI. Until then, the combination of Jest, linting, and manual simulator/device passes is the supported workflow.
