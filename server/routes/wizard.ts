@@ -3,6 +3,11 @@ import { db } from "../db";
 import { wizardProgress, savedDocuments } from "@shared/schema";
 import { eq, and, desc, sql } from "drizzle-orm";
 import { getSessionUserId } from "./auth";
+import { getUserById } from "../auth";
+
+function isProUser(role: string): boolean {
+  return ["admin", "developer", "pro"].includes(role);
+}
 
 export function registerWizardRoutes(app: Express): void {
   app.get("/api/wizard/progress", async (req: Request, res: Response) => {
@@ -11,6 +16,11 @@ export function registerWizardRoutes(app: Express): void {
 
       if (!userId) {
         return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const user = await getUserById(userId.toString());
+      if (!user || !isProUser(user.role as string)) {
+        return res.status(403).json({ error: "Pro subscription required to access the formation wizard." });
       }
 
       const [progress] = await db.select().from(wizardProgress)
@@ -30,6 +40,11 @@ export function registerWizardRoutes(app: Express): void {
 
       if (!userId) {
         return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const user = await getUserById(userId.toString());
+      if (!user || !isProUser(user.role as string)) {
+        return res.status(403).json({ error: "Pro subscription required to access the formation wizard." });
       }
 
       const { currentStep, data: wizardData, completed } = req.body;

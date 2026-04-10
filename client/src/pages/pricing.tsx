@@ -17,11 +17,10 @@ import { stripeApi } from "@/lib/api";
 import { useState } from "react";
 
 const FREE_FEATURES = [
-  "10-step Formation Wizard",
   "50-state compliance data",
   "AI Business Name Generator (5/day)",
   "Basic post-formation checklist",
-  "Funding and resource library",
+  "Resource library",
   "Basic document templates",
   "Dashboard and saved progress",
   "AI chat assistant",
@@ -29,6 +28,8 @@ const FREE_FEATURES = [
 
 const PRO_FEATURES = [
   "Everything in Free",
+  "10-step Formation Wizard",
+  "Funding directory (100+ options)",
   "All 15 document templates",
   "Unlimited AI name generation",
   "Advanced checklist items",
@@ -39,7 +40,8 @@ const PRO_FEATURES = [
 ];
 
 const COMPARISON_TABLE = [
-  { feature: "Formation wizard", free: "Included", pro: "Included" },
+  { feature: "Formation wizard", free: "—", pro: "Full 10-step guide" },
+  { feature: "Funding directory", free: "—", pro: "100+ options" },
   { feature: "AI name generations", free: "5 per day", pro: "Unlimited" },
   {
     feature: "Document templates",
@@ -130,9 +132,9 @@ export default function Pricing() {
               Start free. Upgrade when you need more firepower.
             </h1>
             <p className="text-lg text-slate-600 dark:text-slate-400">
-              The free plan covers the core business-formation journey. Pro adds
-              more documents, more AI usage, and faster support for growing
-              founders.
+              The free plan gives you compliance data, AI tools, and starter
+              templates. Pro unlocks the formation wizard, funding directory,
+              and everything you need to launch.
             </p>
           </motion.div>
 
@@ -163,7 +165,7 @@ export default function Pricing() {
                       forever
                     </span>
                   </div>
-                  <Link href="/guide">
+                  <Link href="/register">
                     <Button
                       variant="outline"
                       className="w-full mb-8 h-12 text-base"
@@ -359,7 +361,7 @@ export default function Pricing() {
             {[
               {
                 q: "Is the free plan really free?",
-                a: "Yes. The free plan includes the formation wizard, compliance data, funding resources, and starter document templates. No credit card required.",
+                a: "Yes. The free plan includes compliance data, the AI name generator, starter document templates, and the AI chat assistant. No credit card required.",
               },
               {
                 q: "Can I cancel Pro anytime?",
@@ -371,7 +373,7 @@ export default function Pricing() {
               },
               {
                 q: "Do I need Pro to form my business?",
-                a: "No. The free plan covers the core formation journey. Pro is for founders who want more templates, more AI usage, and added support.",
+                a: "Pro includes the full 10-step formation wizard and funding directory. The free plan gives you compliance data, document templates, and AI tools to explore before you upgrade.",
               },
             ].map((faq, i) => (
               <div
@@ -401,7 +403,7 @@ export default function Pricing() {
             grow their businesses.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/guide">
+            <Link href="/register">
               <Button
                 size="lg"
                 variant="outline"

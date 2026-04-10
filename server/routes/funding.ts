@@ -13,8 +13,21 @@ export function registerFundingRoutes(app: Express): void {
     await seedFundingOptions();
   });
 
-  app.get("/api/funding", async (_req: Request, res: Response) => {
+  app.get("/api/funding", async (req: Request, res: Response) => {
     try {
+      const userId = req.session?.userId || null;
+      if (!userId) {
+        return res.status(401).json({ error: "Authentication required. Funding directory is a Pro feature." });
+      }
+      const user = await getUserById(userId.toString());
+      if (!user) {
+        return res.status(401).json({ error: "Invalid user" });
+      }
+      const role = user.role as string;
+      if (!["admin", "developer", "pro"].includes(role)) {
+        return res.status(403).json({ error: "Pro subscription required to access the funding directory." });
+      }
+
       const options = await db
         .select()
         .from(fundingOptions)

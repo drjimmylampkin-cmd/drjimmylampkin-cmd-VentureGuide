@@ -229,9 +229,9 @@ export default function Home() {
             </h3>
             <p className="text-brand-100 mb-6 max-w-2xl mx-auto">
               While other services charge for filing, we focus on guidance. Our
-              10-step wizard teaches you exactly what to do, helping you avoid
-              costly mistakes like high-risk business names or using your home
-              address.
+              Pro plan includes a 10-step wizard that teaches you exactly what to
+              do, helping you avoid costly mistakes like high-risk business names
+              or using your home address.
             </p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
               <div>
@@ -268,8 +268,8 @@ export default function Home() {
               Free to start. Pro when you're ready.
             </h2>
             <p className="text-slate-600 dark:text-slate-400 text-lg">
-              Everything you need to form your business is free. Upgrade for
-              advanced tools.
+              Get started with free compliance data and AI tools. Upgrade to
+              Pro for the full formation experience.
             </p>
           </div>
 
@@ -287,11 +287,11 @@ export default function Home() {
                 </p>
                 <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-400 mb-6">
                   {[
-                    "Formation Wizard",
                     "AI Name Generator",
                     "State Compliance Data",
                     "Basic Document Templates",
                     "Resource Library",
+                    "AI Chat Assistant",
                   ].map((f) => (
                     <li key={f} className="flex items-center gap-2">
                       <Check className="h-4 w-4 text-emerald-500 shrink-0" />{" "}
@@ -299,13 +299,13 @@ export default function Home() {
                     </li>
                   ))}
                 </ul>
-                <Link href="/guide">
+                <Link href="/pricing">
                   <Button
                     variant="outline"
                     className="w-full"
                     data-testid="button-home-start-free"
                   >
-                    Start Free
+                    View Plans
                   </Button>
                 </Link>
               </CardContent>
@@ -326,11 +326,11 @@ export default function Home() {
                 </p>
                 <ul className="space-y-2 text-sm text-slate-600 dark:text-slate-400 mb-6">
                   {[
+                    "10-Step Formation Wizard",
+                    "Funding Directory (100+)",
                     "All 15 Document Templates",
                     "Unlimited AI Tools",
-                    "Priority Chat Support",
                     "Compliance Alerts",
-                    "Document Downloads",
                   ].map((f) => (
                     <li key={f} className="flex items-center gap-2">
                       <Check className="h-4 w-4 text-brand-500 shrink-0" /> {f}
@@ -361,7 +361,7 @@ export default function Home() {
             Join thousands of entrepreneurs who started their journey with
             VentureGuide.
           </p>
-          <Link href="/guide">
+          <Link href="/pricing">
             <Button
               size="lg"
               className="bg-brand-500 hover:bg-brand-400 text-white px-8 h-14 text-lg"

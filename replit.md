@@ -85,7 +85,8 @@ Preferred communication style: Simple, everyday language.
 - **Pro Subscription**: `$9/month` via Stripe checkout at `/api/stripe/create-checkout-session`
 - **Upgrade Surfaces**: Pricing, documents, checklist, dashboard, and name-generator flows
 - **Affiliate Revenue**: Partner click tracking via `/api/partners/:id/redirect?ref=<source>`
-- **Premium Features**: Full document library, unlimited name generation, advanced checklist items, compliance alerts, and additional upgrade-driven experiences
+- **Premium Features**: Formation wizard (10-step guide), funding directory (100+ options), full document library, unlimited name generation, advanced checklist items, compliance alerts, and additional upgrade-driven experiences
+- **Pro Route Enforcement**: Frontend `ProRoute` component in `App.tsx` redirects non-Pro users to `/pricing`; backend middleware checks on `/api/wizard/*` and `/api/funding` return 403 for non-Pro users
 
 ## Current Engineering Risks (April 2026)
 

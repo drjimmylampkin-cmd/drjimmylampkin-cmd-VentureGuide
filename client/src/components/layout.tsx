@@ -17,14 +17,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
     setLocation("/");
   };
 
+  const isPro = user ? ["admin", "developer", "pro"].includes(user.role ?? "") : false;
+
   const navItems = [
-    { name: "Start a Business", href: "/guide" },
-    { name: "Resources", href: "/resources" },
-    { name: "Funding", href: "/funding" },
-    { name: "Compliance", href: "/compliance" },
-    { name: "Documents", href: "/documents" },
-    ...(user ? [{ name: "Dashboard", href: "/dashboard" }] : []),
-    ...(!user || !["admin", "developer", "pro"].includes(user.role ?? "") ? [{ name: "Pricing", href: "/pricing" }] : []),
+    { name: "Start a Business", href: "/guide", pro: true },
+    { name: "Resources", href: "/resources", pro: false },
+    { name: "Funding", href: "/funding", pro: true },
+    { name: "Compliance", href: "/compliance", pro: false },
+    { name: "Documents", href: "/documents", pro: false },
+    ...(user ? [{ name: "Dashboard", href: "/dashboard", pro: false }] : []),
+    ...(!isPro ? [{ name: "Pricing", href: "/pricing", pro: false }] : []),
   ];
 
   return (
@@ -54,6 +56,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 >
                   {item.name === "Dashboard" && <LayoutDashboard className="h-3.5 w-3.5 inline mr-1.5" />}
                   {item.name}
+                  {item.pro && !isPro && <Crown className="h-3 w-3 inline ml-1 text-brand-500" />}
                 </Link>
               ))}
             </nav>
@@ -109,9 +112,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </SheetTrigger>
               <SheetContent>
                 <div className="flex flex-col gap-6 mt-6">
-                  <Link href="/guide" className="text-lg font-medium text-foreground">Start a Business</Link>
+                  <Link href="/guide" className="text-lg font-medium text-foreground flex items-center gap-2">Start a Business{!isPro && <Crown className="h-4 w-4 text-brand-500" />}</Link>
                   <Link href="/resources" className="text-lg font-medium text-foreground">Resources</Link>
-                  <Link href="/funding" className="text-lg font-medium text-foreground">Funding</Link>
+                  <Link href="/funding" className="text-lg font-medium text-foreground flex items-center gap-2">Funding{!isPro && <Crown className="h-4 w-4 text-brand-500" />}</Link>
                   <Link href="/compliance" className="text-lg font-medium text-foreground">Compliance</Link>
                   <Link href="/documents" className="text-lg font-medium text-foreground">Documents</Link>
                   {(!user || !["admin", "developer", "pro"].includes(user.role ?? "")) && (

@@ -148,14 +148,50 @@ function ProtectedRoute({
   return <Component />;
 }
 
+function ProRoute({
+  component: Component,
+}: {
+  component:
+    | React.ComponentType
+    | React.LazyExoticComponent<React.ComponentType<any>>;
+}) {
+  const { user, loading } = useAuth();
+  const [, navigate] = useLocation();
+  const isPro = user ? ["admin", "developer", "pro"].includes(user.role) : false;
+
+  useEffect(() => {
+    if (!loading && !user) {
+      navigate("/login");
+    } else if (!loading && user && !isPro) {
+      navigate("/pricing");
+    }
+  }, [user, loading, isPro, navigate]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-brand-500 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+  if (!user || !isPro) return null;
+  return <Component />;
+}
+
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
-      <Route path="/guide" component={Formation} />
-      <Route path="/formation" component={Formation} />
+      <Route path="/guide">
+        <ProRoute component={Formation} />
+      </Route>
+      <Route path="/formation">
+        <ProRoute component={Formation} />
+      </Route>
       <Route path="/resources" component={Resources} />
-      <Route path="/funding" component={Funding} />
+      <Route path="/funding">
+        <ProRoute component={Funding} />
+      </Route>
       <Route path="/compliance" component={Compliance} />
       <Route path="/documents" component={Documents} />
       <Route path="/tools/name-generator" component={NameGenerator} />
