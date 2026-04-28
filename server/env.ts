@@ -22,6 +22,8 @@ const envSchema = z.object({
   REPLIT_DOMAINS: optionalString,
   STRIPE_SECRET_KEY: optionalString,
   STRIPE_WEBHOOK_SECRET: optionalString,
+  OPENAI_API_KEY: optionalString,
+  AI_INTEGRATIONS_OPENAI_API_KEY: optionalString,
   PASSWORD_RESET_WEBHOOK_URL: optionalUrl,
   PASSWORD_RESET_BASE_URL: optionalUrl,
   OBSERVABILITY_WEBHOOK_URL: optionalUrl,
@@ -47,6 +49,10 @@ if (
 
 export const runtimeEnv = parsedEnv.data;
 
+export function getOpenAIApiKey(): string | undefined {
+  return runtimeEnv.AI_INTEGRATIONS_OPENAI_API_KEY ?? runtimeEnv.OPENAI_API_KEY;
+}
+
 export function getEnvironmentWarnings(): string[] {
   const warnings: string[] = [];
 
@@ -59,6 +65,12 @@ export function getEnvironmentWarnings(): string[] {
   if (!runtimeEnv.PASSWORD_RESET_WEBHOOK_URL) {
     warnings.push(
       "PASSWORD_RESET_WEBHOOK_URL is not set; password resets will fall back to admin review instead of email delivery.",
+    );
+  }
+
+  if (!getOpenAIApiKey()) {
+    warnings.push(
+      "OPENAI_API_KEY is not set; AI features (document generation, agent refresh) will be unavailable.",
     );
   }
 

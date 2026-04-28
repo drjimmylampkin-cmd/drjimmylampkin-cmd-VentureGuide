@@ -211,7 +211,7 @@ export default function Dashboard() {
                       <p className="text-sm text-slate-500 dark:text-slate-400">10-step business formation guide</p>
                     </div>
                   </div>
-                  {progress?.completed === "true" ? (
+                  {progress?.completed ? (
                     <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/50 dark:text-emerald-300 dark:border-emerald-800">
                       <CheckCircle2 className="h-3 w-3 mr-1" /> Completed
                     </Badge>
@@ -236,15 +236,15 @@ export default function Dashboard() {
                         />
                       </div>
                       <span className="text-sm font-medium text-slate-600 dark:text-slate-400">
-                        {progress.completed === "true" ? "10" : progress.currentStep}/10
+                        {progress.completed ? "10" : progress.currentStep}/10
                       </span>
                     </div>
 
                     <div className="grid grid-cols-5 gap-2">
                       {STEP_LABELS.map((label, i) => {
                         const stepNum = i + 1;
-                        const isDone = progress.completed === "true" || stepNum < progress.currentStep;
-                        const isCurrent = progress.completed !== "true" && stepNum === progress.currentStep;
+                        const isDone = progress.completed || stepNum < progress.currentStep;
+                        const isCurrent = !progress.completed && stepNum === progress.currentStep;
                         return (
                           <div
                             key={label}
@@ -282,7 +282,7 @@ export default function Dashboard() {
                     <Link href="/guide">
                       <Button className="w-full bg-brand-600 hover:bg-brand-700 mt-2">
                         <Play className="h-4 w-4 mr-2" />
-                        {progress.completed === "true" ? "Review Wizard" : "Continue Where You Left Off"}
+                        {progress.completed ? "Review Wizard" : "Continue Where You Left Off"}
                       </Button>
                     </Link>
                   </div>

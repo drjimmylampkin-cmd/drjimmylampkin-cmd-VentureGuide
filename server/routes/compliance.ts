@@ -1,7 +1,8 @@
+import { captureException, captureMessage } from "../lib/observability";
 import type { Express, Request, Response } from "express";
 import { db } from "../db";
 import { stateCompliance } from "@shared/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { runComplianceAgent, seedStateCompliance } from "../complianceAgent";
 import { getUserById } from "../auth";
 import { hasPermission } from "../roleConfig";
@@ -13,14 +14,24 @@ export function registerComplianceRoutes(app: Express): void {
     await seedStateCompliance();
   });
 
-  app.get("/api/compliance/states", async (_req: Request, res: Response) => {
+  app.get("/api/compliance/states", async (req: Request, res: Response) => {
     try {
-      const states = await db.select().from(stateCompliance)
-        .where(eq(stateCompliance.active, "true"))
-        .orderBy(stateCompliance.stateName);
-      res.json({ data: states });
+      const limit = Math.min(parseInt(String(req.query.limit ?? "60"), 10) || 60, 200);
+      const offset = Math.max(parseInt(String(req.query.offset ?? "0"), 10) || 0, 0);
+
+      const [states, [{ count }]] = await Promise.all([
+        db.select().from(stateCompliance)
+          .where(eq(stateCompliance.active, "true"))
+          .orderBy(stateCompliance.stateName)
+          .limit(limit)
+          .offset(offset),
+        db.select({ count: sql<number>`count(*)::int` }).from(stateCompliance)
+          .where(eq(stateCompliance.active, "true")),
+      ]);
+
+      res.json({ data: states, total: count, limit, offset });
     } catch (error) {
-      console.error("Error fetching state compliance data:", error);
+      captureException(error, "route.Error fetching state compliance data");
       res.status(500).json({ error: "Failed to fetch state compliance data" });
     }
   });
@@ -38,7 +49,7 @@ export function registerComplianceRoutes(app: Express): void {
       
       res.json({ data: state });
     } catch (error) {
-      console.error("Error fetching state data:", error);
+      captureException(error, "route.Error fetching state data");
       res.status(500).json({ error: "Failed to fetch state data" });
     }
   });
@@ -63,7 +74,7 @@ export function registerComplianceRoutes(app: Express): void {
 
       const runAsync = req.query.async === "true";
       if (runAsync) {
-        const job = enqueueJob("analytics_processing", { source: "compliance_refresh", userId }, async () => {
+        const job = await enqueueJob("analytics_processing", { source: "compliance_refresh", userId }, async () => {
           return runComplianceAgent();
         });
         return res.status(202).json({
@@ -83,7 +94,7 @@ export function registerComplianceRoutes(app: Express): void {
         errors: result.errors,
       });
     } catch (error) {
-      console.error("Error running compliance agent:", error);
+      captureException(error, "route.Error running compliance agent");
       res.status(500).json({ error: "Failed to refresh state compliance data" });
     }
   });

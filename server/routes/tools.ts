@@ -1,3 +1,4 @@
+import { captureException, captureMessage } from "../lib/observability";
 import type { Express, Request, Response } from "express";
 import { z } from "zod";
 import { getOpenAIClient } from "./conversations";
@@ -67,7 +68,7 @@ export function registerToolRoutes(app: Express): void {
       try {
         jsonData = JSON.parse(cleaned);
       } catch {
-        console.error("AI returned non-JSON output:", cleaned.slice(0, 200));
+        captureMessage("error", "route.tools", `AI returned non-JSON output: ${cleaned.slice(0, 200)}`);
         return res
           .status(502)
           .json({
@@ -87,7 +88,7 @@ export function registerToolRoutes(app: Express): void {
 
       const parsed2 = nameSchema.safeParse(jsonData);
       if (!parsed2.success) {
-        console.error("AI output validation failed:", parsed2.error);
+        captureMessage("error", "route.tools", `AI output validation failed: ${JSON.stringify(parsed2.error.issues)}`);
         return res
           .status(502)
           .json({
@@ -142,7 +143,7 @@ export function registerToolRoutes(app: Express): void {
       if (message.includes("AI returned")) {
         return res.status(502).json({ error: `${message}. Please try again.` });
       }
-      console.error("Error generating business names:", error);
+      captureException(error, "route.Error generating business names");
       res
         .status(500)
         .json({

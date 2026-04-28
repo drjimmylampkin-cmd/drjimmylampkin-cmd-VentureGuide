@@ -40,6 +40,12 @@ vi.mock("../server/routes/checklist", () => ({
   registerChecklistRoutes: vi.fn(),
 }));
 
+vi.mock("../server/jobQueue", () => ({
+  resumePendingJobs: vi.fn().mockResolvedValue(undefined),
+  getJob: vi.fn(),
+  listJobs: vi.fn().mockResolvedValue([]),
+}));
+
 import { db } from "../server/db";
 import { registerRoutes } from "../server/routes";
 

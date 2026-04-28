@@ -1,3 +1,4 @@
+import { captureException, captureMessage } from "../lib/observability";
 import type { Express, Request, Response } from "express";
 import { db } from "../db";
 import { checklistProgress } from "@shared/schema";
@@ -16,7 +17,7 @@ export function registerChecklistRoutes(app: Express): void {
         .limit(1);
       res.json({ completedItems: progress?.completedItems ?? [] });
     } catch (error) {
-      console.error("Error fetching checklist progress:", error);
+      captureException(error, "route.Error fetching checklist progress");
       res.status(500).json({ error: "Failed to fetch checklist progress" });
     }
   });
@@ -48,7 +49,7 @@ export function registerChecklistRoutes(app: Express): void {
         .returning();
       res.status(201).json({ completedItems: created.completedItems });
     } catch (error) {
-      console.error("Error updating checklist progress:", error);
+      captureException(error, "route.Error updating checklist progress");
       res.status(500).json({ error: "Failed to update checklist progress" });
     }
   });

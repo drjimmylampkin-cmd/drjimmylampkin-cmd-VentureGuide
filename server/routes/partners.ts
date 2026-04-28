@@ -1,3 +1,4 @@
+import { captureException, captureMessage } from "../lib/observability";
 import type { Express, Request, Response } from "express";
 import { db } from "../db";
 import { partners, partnerClicks } from "@shared/schema";
@@ -355,7 +356,7 @@ export function registerPartnerRoutes(app: Express): void {
 
       res.json({ data: allPartners });
     } catch (error) {
-      console.error("Error fetching partners:", error);
+      captureException(error, "route.Error fetching partners");
       res.status(500).json({ error: "Failed to fetch partners" });
     }
   });
@@ -384,7 +385,7 @@ export function registerPartnerRoutes(app: Express): void {
 
       res.redirect(302, partner.affiliateUrl);
     } catch (error) {
-      console.error("Error tracking partner click:", error);
+      captureException(error, "route.Error tracking partner click");
       res.status(500).json({ error: "Failed to redirect" });
     }
   });

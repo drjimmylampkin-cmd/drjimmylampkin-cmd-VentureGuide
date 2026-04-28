@@ -1,4 +1,8 @@
 import { randomUUID } from "crypto";
+import { db } from "./db";
+import { jobs } from "@shared/schema";
+import { eq, desc } from "drizzle-orm";
+import { captureException } from "./lib/observability";
 
 export type JobStatus = "queued" | "running" | "completed" | "failed";
 export type JobType =
@@ -20,68 +24,116 @@ export interface JobRecord<TPayload = unknown, TResult = unknown> {
   updatedAt: string;
 }
 
-const jobs = new Map<string, JobRecord>();
-
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export function getJob(jobId: string): JobRecord | undefined {
-  return jobs.get(jobId);
+function rowToRecord(row: typeof jobs.$inferSelect): JobRecord {
+  return {
+    id: row.id,
+    type: row.type as JobType,
+    status: row.status as JobStatus,
+    payload: row.payload,
+    result: row.result as unknown,
+    error: row.error ?? undefined,
+    attempts: row.attempts,
+    maxAttempts: row.maxAttempts,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
 }
 
-export function listJobs(limit = 50): JobRecord[] {
-  return Array.from(jobs.values())
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, Math.max(1, limit));
+export async function getJob(jobId: string): Promise<JobRecord | undefined> {
+  const [row] = await db.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
+  return row ? rowToRecord(row) : undefined;
 }
 
-export function enqueueJob<TPayload, TResult>(
+export async function listJobs(limit = 50): Promise<JobRecord[]> {
+  const rows = await db
+    .select()
+    .from(jobs)
+    .orderBy(desc(jobs.createdAt))
+    .limit(Math.max(1, limit));
+  return rows.map(rowToRecord);
+}
+
+export async function enqueueJob<TPayload extends Record<string, unknown>, TResult>(
   type: JobType,
   payload: TPayload,
   handler: (payload: TPayload) => Promise<TResult>,
   maxAttempts = 3,
-): JobRecord<TPayload, TResult> {
-  const now = new Date().toISOString();
-  const job: JobRecord<TPayload, TResult> = {
-    id: randomUUID(),
-    type,
-    status: "queued",
-    payload,
-    attempts: 0,
-    maxAttempts,
-    createdAt: now,
-    updatedAt: now,
-  };
+): Promise<JobRecord<TPayload, TResult>> {
+  const id = randomUUID();
+  const now = new Date();
 
-  jobs.set(job.id, job);
+  const [row] = await db
+    .insert(jobs)
+    .values({
+      id,
+      type,
+      status: "queued",
+      payload,
+      attempts: 0,
+      maxAttempts,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .returning();
 
-  void (async () => {
-    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      job.attempts = attempt;
-      job.status = "running";
-      job.updatedAt = new Date().toISOString();
+  void runJob(row.id, payload, handler, maxAttempts);
 
-      try {
-        const result = await handler(payload);
-        job.result = result;
-        job.status = "completed";
-        job.updatedAt = new Date().toISOString();
-        return;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        job.error = message;
-        job.status = "failed";
-        job.updatedAt = new Date().toISOString();
+  return rowToRecord(row) as JobRecord<TPayload, TResult>;
+}
 
-        if (attempt < maxAttempts) {
-          await sleep(attempt * 500);
-          job.status = "queued";
-          job.updatedAt = new Date().toISOString();
-        }
+async function runJob<TPayload extends Record<string, unknown>, TResult>(
+  jobId: string,
+  payload: TPayload,
+  handler: (payload: TPayload) => Promise<TResult>,
+  maxAttempts: number,
+): Promise<void> {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    await db
+      .update(jobs)
+      .set({ status: "running", attempts: attempt, updatedAt: new Date() })
+      .where(eq(jobs.id, jobId));
+
+    try {
+      const result = await handler(payload);
+      await db
+        .update(jobs)
+        .set({
+          status: "completed",
+          result: result as Record<string, unknown>,
+          updatedAt: new Date(),
+        })
+        .where(eq(jobs.id, jobId));
+      return;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const isFinal = attempt >= maxAttempts;
+
+      await db
+        .update(jobs)
+        .set({
+          status: isFinal ? "failed" : "queued",
+          error: message,
+          updatedAt: new Date(),
+        })
+        .where(eq(jobs.id, jobId));
+
+      if (!isFinal) {
+        await sleep(attempt * 500);
+      } else {
+        captureException(error, "jobQueue.failed", { jobId, attempt });
       }
     }
-  })();
+  }
+}
 
-  return job;
+export async function resumePendingJobs(): Promise<void> {
+  // Any job stuck in "running" at startup was interrupted by a crash — requeue it
+  await db
+    .update(jobs)
+    .set({ status: "queued", updatedAt: new Date() })
+    .where(eq(jobs.status, "running"));
 }

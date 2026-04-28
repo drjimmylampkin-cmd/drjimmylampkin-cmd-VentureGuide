@@ -1,4 +1,5 @@
 import express, { type Request, Response, NextFunction } from "express";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import helmet from "helmet";
@@ -15,6 +16,7 @@ import { getStripeSync } from "./stripeClient";
 import { getEnvironmentWarnings, runtimeEnv } from "./env";
 import { captureException, captureMessage } from "./lib/observability";
 import { ensureDefaultUsers } from "./seed-users";
+import { pool } from "./db";
 
 const app = express();
 const httpServer = createServer(app);
@@ -45,15 +47,33 @@ for (const warning of getEnvironmentWarnings()) {
 // Correlation ID must be first so all subsequent middleware can use req.requestId
 app.use(correlationIdMiddleware);
 
+// Attach a per-request nonce for use in CSP and server-rendered script tags
+app.use((_req: Request, res: Response, next: NextFunction) => {
+  res.locals.cspNonce = crypto.randomBytes(16).toString("base64");
+  next();
+});
+
 const allowedOrigins = (process.env.ALLOWED_ORIGINS || "http://localhost:5000")
   .split(",")
   .map((o) => o.trim())
-  .filter(Boolean);
+  .filter((o) => {
+    if (!o) return false;
+    try {
+      new URL(o);
+      return true;
+    } catch {
+      captureMessage("warn", "cors", `Ignoring invalid ALLOWED_ORIGINS entry: "${o}"`);
+      return false;
+    }
+  });
 
 const isAllowedOrigin = (origin: string): boolean => {
   if (allowedOrigins.includes(origin)) return true;
-  if (origin.endsWith(".replit.dev") || origin.endsWith(".replit.app"))
-    return true;
+  try {
+    const url = new URL(origin);
+    if (url.hostname.endsWith(".replit.dev") || url.hostname.endsWith(".replit.app"))
+      return true;
+  } catch {}
   return false;
 };
 
@@ -75,7 +95,12 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", "'unsafe-inline'", "https://js.stripe.com"],
+        scriptSrc: [
+          "'self'",
+          "'strict-dynamic'",
+          "https://js.stripe.com",
+          (_req: IncomingMessage, res: ServerResponse) => `'nonce-${(res as Response).locals.cspNonce}'`,
+        ],
         frameSrc: ["'self'", "https://js.stripe.com"],
         connectSrc: ["'self'", "https://api.stripe.com"],
         imgSrc: ["'self'", "data:", "https:"],
@@ -91,8 +116,8 @@ app.use(
     referrerPolicy: { policy: "strict-origin-when-cross-origin" },
     hsts:
       process.env.NODE_ENV === "production"
-        ? { maxAge: 31536000, includeSubDomains: true }
-        : false,
+        ? { maxAge: 31_536_000, includeSubDomains: true }
+        : { maxAge: 86_400 },
   }),
 );
 
@@ -102,6 +127,7 @@ app.use(
     store: new PgStore({
       conString: runtimeEnv.DATABASE_URL,
       createTableIfMissing: true,
+      pruneSessionInterval: 60 * 60, // prune expired sessions every hour
     }),
     secret: SESSION_SECRET,
     proxy: true,
@@ -375,10 +401,6 @@ app.use((req, res, next) => {
     await setupVite(httpServer, app);
   }
 
-  // ALWAYS serve the app on the port specified in the environment variable PORT
-  // Other ports are firewalled. Default to 5000 if not specified.
-  // this serves both the API and the client.
-  // It is the only port that is not firewalled.
   const port = parseInt(process.env.PORT || "5000", 10);
   httpServer.listen(
     {
@@ -391,4 +413,26 @@ app.use((req, res, next) => {
       selfHealingAgent.start();
     },
   );
+
+  const shutdown = (signal: string) => {
+    log(`${signal} received — shutting down gracefully`);
+    httpServer.close(async () => {
+      try {
+        await pool.end();
+        log("Database pool drained");
+      } catch (err) {
+        captureException(err, "shutdown.pool");
+      }
+      process.exit(0);
+    });
+
+    // Force exit if in-flight requests take too long
+    setTimeout(() => {
+      captureMessage("warn", "shutdown", "Graceful shutdown timed out — forcing exit");
+      process.exit(1);
+    }, 10_000).unref();
+  };
+
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
 })();

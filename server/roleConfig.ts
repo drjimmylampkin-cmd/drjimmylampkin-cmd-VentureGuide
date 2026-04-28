@@ -45,3 +45,7 @@ export const ROLE_PERMISSIONS = {
 export function hasPermission(role: UserRole, permission: keyof typeof ROLE_PERMISSIONS.admin): boolean {
   return ROLE_PERMISSIONS[role]?.[permission] ?? false;
 }
+
+export function isProRole(role: string): boolean {
+  return hasPermission(role as UserRole, "canAccessPro");
+}

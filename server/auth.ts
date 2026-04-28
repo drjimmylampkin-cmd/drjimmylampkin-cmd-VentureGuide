@@ -35,7 +35,7 @@ export async function createUser(
   password: string,
   role?: UserRole
 ) {
-  const hashedPassword = await bcrypt.hash(password, 10);
+  const hashedPassword = await bcrypt.hash(password, 12);
   const assignedRole = role || getRoleByEmail(email);
 
   const [newUser] = await db.insert(users).values({

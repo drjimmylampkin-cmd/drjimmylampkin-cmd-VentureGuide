@@ -1,3 +1,4 @@
+import { captureException, captureMessage } from "../lib/observability";
 import type { Express, Request, Response } from "express";
 import OpenAI from "openai";
 import { z } from "zod";
@@ -82,7 +83,7 @@ export function registerConversationRoutes(app: Express): void {
       const all = await conversationService.listAll(userId);
       res.json(all);
     } catch (error) {
-      console.error("Error fetching conversations:", error);
+      captureException(error, "route.Error fetching conversations");
       res.status(500).json({ error: "Failed to fetch conversations" });
     }
   });
@@ -105,7 +106,7 @@ export function registerConversationRoutes(app: Express): void {
       );
       res.status(201).json(conversation);
     } catch (error) {
-      console.error("Error creating conversation:", error);
+      captureException(error, "route.Error creating conversation");
       res.status(500).json({ error: "Failed to create conversation" });
     }
   });
@@ -121,7 +122,7 @@ export function registerConversationRoutes(app: Express): void {
         const msgs = await conversationService.getMessages(conversationId);
         res.json(msgs);
       } catch (error) {
-        console.error("Error fetching messages:", error);
+        captureException(error, "route.Error fetching messages");
         res.status(500).json({ error: "Failed to fetch messages" });
       }
     },
@@ -196,7 +197,7 @@ export function registerConversationRoutes(app: Express): void {
         res.write(`data: ${JSON.stringify({ done: true, userMessage })}\n\n`);
         res.end();
       } catch (error) {
-        console.error("Error sending message:", error);
+        captureException(error, "route.Error sending message");
         if (res.headersSent) {
           res.write(
             `data: ${JSON.stringify({ error: "Failed to get response" })}\n\n`,
@@ -243,7 +244,7 @@ export function registerConversationRoutes(app: Express): void {
             "Your request has been submitted. Our team will review your conversation and reach out soon.",
         });
       } catch (error) {
-        console.error("Error requesting handoff:", error);
+        captureException(error, "route.Error requesting handoff");
         res.status(500).json({ error: "Failed to request human assistance" });
       }
     },
