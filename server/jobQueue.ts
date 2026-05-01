@@ -131,9 +131,16 @@ async function runJob<TPayload extends Record<string, unknown>, TResult>(
 }
 
 export async function resumePendingJobs(): Promise<void> {
-  // Any job stuck in "running" at startup was interrupted by a crash — requeue it
+  // Jobs stuck in "running" at startup were interrupted by a crash. Their handler
+  // closures are no longer available (they were registered in-process by the caller
+  // of enqueueJob), so there is no way to replay them after restart. Mark them
+  // failed so callers can inspect the job status and re-submit if needed.
   await db
     .update(jobs)
-    .set({ status: "queued", updatedAt: new Date() })
+    .set({
+      status: "failed",
+      error: "Job interrupted by server restart — please re-submit.",
+      updatedAt: new Date(),
+    })
     .where(eq(jobs.status, "running"));
 }

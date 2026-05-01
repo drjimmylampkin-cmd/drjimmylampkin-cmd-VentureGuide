@@ -1,5 +1,5 @@
 import OpenAI from "openai";
-import { getOpenAIApiKey } from "./env";
+import { getOpenAIApiKey, getOpenAIBaseUrl } from "./env";
 import { db } from "./db";
 import { resources } from "@shared/schema";
 import { sql, eq } from "drizzle-orm";
@@ -17,7 +17,7 @@ function getOpenAIClient(): OpenAI {
 
   openaiClient = new OpenAI({
     apiKey,
-    
+    ...(getOpenAIBaseUrl() ? { baseURL: getOpenAIBaseUrl() } : {}),
   });
   return openaiClient;
 }

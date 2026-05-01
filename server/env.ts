@@ -24,6 +24,7 @@ const envSchema = z.object({
   STRIPE_WEBHOOK_SECRET: optionalString,
   OPENAI_API_KEY: optionalString,
   AI_INTEGRATIONS_OPENAI_API_KEY: optionalString,
+  AI_INTEGRATIONS_OPENAI_BASE_URL: optionalUrl,
   PASSWORD_RESET_WEBHOOK_URL: optionalUrl,
   PASSWORD_RESET_BASE_URL: optionalUrl,
   OBSERVABILITY_WEBHOOK_URL: optionalUrl,
@@ -51,6 +52,10 @@ export const runtimeEnv = parsedEnv.data;
 
 export function getOpenAIApiKey(): string | undefined {
   return runtimeEnv.AI_INTEGRATIONS_OPENAI_API_KEY ?? runtimeEnv.OPENAI_API_KEY;
+}
+
+export function getOpenAIBaseUrl(): string | undefined {
+  return runtimeEnv.AI_INTEGRATIONS_OPENAI_BASE_URL;
 }
 
 export function getEnvironmentWarnings(): string[] {
