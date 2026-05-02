@@ -1,7 +1,8 @@
+import { captureException, captureMessage } from "../lib/observability";
 import type { Express, Request, Response } from "express";
 import { db } from "../db";
 import { resources } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { runResourceAgent, seedResources } from "../resourceAgent";
 import { getUserById } from "../auth";
 import { hasPermission } from "../roleConfig";
@@ -13,14 +14,24 @@ export function registerResourceRoutes(app: Express): void {
     await seedResources();
   });
 
-  app.get("/api/resources", async (_req: Request, res: Response) => {
+  app.get("/api/resources", async (req: Request, res: Response) => {
     try {
-      const allResources = await db.select().from(resources)
-        .where(eq(resources.active, "true"))
-        .orderBy(resources.type, resources.title);
-      res.json({ data: allResources });
+      const limit = Math.min(parseInt(String(req.query.limit ?? "50"), 10) || 50, 200);
+      const offset = Math.max(parseInt(String(req.query.offset ?? "0"), 10) || 0, 0);
+
+      const [allResources, [{ count }]] = await Promise.all([
+        db.select().from(resources)
+          .where(eq(resources.active, "true"))
+          .orderBy(resources.type, resources.title)
+          .limit(limit)
+          .offset(offset),
+        db.select({ count: sql<number>`count(*)::int` }).from(resources)
+          .where(eq(resources.active, "true")),
+      ]);
+
+      res.json({ data: allResources, total: count, limit, offset });
     } catch (error) {
-      console.error("Error fetching resources:", error);
+      captureException(error, "route.Error fetching resources");
       res.status(500).json({ error: "Failed to fetch resources" });
     }
   });
@@ -45,7 +56,7 @@ export function registerResourceRoutes(app: Express): void {
 
       const runAsync = req.query.async === "true";
       if (runAsync) {
-        const job = enqueueJob("content_generation", { source: "resources_refresh", userId }, async () => {
+        const job = await enqueueJob("content_generation", { source: "resources_refresh", userId }, async () => {
           return runResourceAgent();
         });
         return res.status(202).json({
@@ -65,7 +76,7 @@ export function registerResourceRoutes(app: Express): void {
         errors: result.errors,
       });
     } catch (error) {
-      console.error("Error running resource agent:", error);
+      captureException(error, "route.Error running resource agent");
       res.status(500).json({ error: "Failed to refresh resources" });
     }
   });

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, serial, integer, timestamp, jsonb, numeric, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, serial, integer, timestamp, jsonb, numeric, uniqueIndex, boolean, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -36,7 +36,9 @@ export const conversations = pgTable("conversations", {
   status: text("status").default("active").notNull(),
   context: jsonb("context"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
-});
+}, (table) => [
+  index("conversations_user_id_idx").on(table.userId),
+]);
 
 export const messages = pgTable("messages", {
   id: serial("id").primaryKey(),
@@ -45,7 +47,9 @@ export const messages = pgTable("messages", {
   content: text("content").notNull(),
   metadata: jsonb("metadata"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
-});
+}, (table) => [
+  index("messages_conversation_id_idx").on(table.conversationId),
+]);
 
 export const fundingOptions = pgTable("funding_options", {
   id: serial("id").primaryKey(),
@@ -186,7 +190,9 @@ export const partnerClicks = pgTable("partner_clicks", {
   partnerId: integer("partner_id").notNull().references(() => partners.id, { onDelete: "cascade" }),
   referrerPage: text("referrer_page"),
   clickedAt: timestamp("clicked_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
-});
+}, (table) => [
+  index("partner_clicks_partner_id_idx").on(table.partnerId),
+]);
 
 export const insertPartnerClickSchema = createInsertSchema(partnerClicks).omit({
   id: true,
@@ -217,7 +223,7 @@ export const wizardProgress = pgTable("wizard_progress", {
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   currentStep: integer("current_step").notNull().default(1),
   data: jsonb("data").notNull().$type<Record<string, unknown>>().default({}),
-  completed: text("completed").notNull().default("false"),
+  completed: boolean("completed").notNull().default(false),
   updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 }, (table) => [
@@ -236,9 +242,29 @@ export const savedDocuments = pgTable("saved_documents", {
   content: text("content").notNull(),
   inputs: jsonb("inputs").notNull().$type<Record<string, string>>(),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
-});
+}, (table) => [
+  index("saved_documents_user_id_idx").on(table.userId),
+]);
 
 export type SavedDocument = typeof savedDocuments.$inferSelect;
+
+export const jobs = pgTable("jobs", {
+  id: varchar("id").primaryKey(),
+  type: text("type").notNull(),
+  status: text("status").notNull().default("queued"),
+  payload: jsonb("payload").notNull().$type<Record<string, unknown>>(),
+  result: jsonb("result").$type<Record<string, unknown>>(),
+  error: text("error"),
+  attempts: integer("attempts").notNull().default(0),
+  maxAttempts: integer("max_attempts").notNull().default(3),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+}, (table) => [
+  index("jobs_status_idx").on(table.status),
+  index("jobs_created_at_idx").on(table.createdAt),
+]);
+
+export type Job = typeof jobs.$inferSelect;
 
 export const checklistProgress = pgTable("checklist_progress", {
   id: serial("id").primaryKey(),

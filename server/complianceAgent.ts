@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { getOpenAIApiKey, getOpenAIBaseUrl } from "./env";
 import { db } from "./db";
 import { stateCompliance } from "@shared/schema";
 import { sql, eq } from "drizzle-orm";
@@ -9,14 +10,14 @@ let openaiClient: OpenAI | null = null;
 function getOpenAIClient(): OpenAI {
   if (openaiClient) return openaiClient;
 
-  const apiKey = process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY;
+  const apiKey = getOpenAIApiKey();
   if (!apiKey) {
-    throw new Error("OPENAI_API_KEY (or AI_INTEGRATIONS_OPENAI_API_KEY) is required to run compliance agent");
+    throw new Error("OPENAI_API_KEY is required");
   }
 
   openaiClient = new OpenAI({
     apiKey,
-    baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+    ...(getOpenAIBaseUrl() ? { baseURL: getOpenAIBaseUrl() } : {}),
   });
   return openaiClient;
 }

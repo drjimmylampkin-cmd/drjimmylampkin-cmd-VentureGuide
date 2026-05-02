@@ -14,7 +14,7 @@ vi.mock("../server/db", () => {
         userId: "user_123",
         currentStep: 3,
         data: { businessName: "Acme" },
-        completed: "false",
+        completed: false,
       },
     ]);
   const selectWhere = vi.fn(() => ({ limit: selectLimit }));
@@ -29,7 +29,7 @@ vi.mock("../server/db", () => {
         userId: "user_123",
         currentStep: 4,
         data: { businessName: "Acme" },
-        completed: "false",
+        completed: false,
       },
     ]);
   const updateWhere = vi.fn(() => ({ returning: updateReturning }));
@@ -44,7 +44,7 @@ vi.mock("../server/db", () => {
         userId: "user_123",
         currentStep: 1,
         data: {},
-        completed: "false",
+        completed: false,
       },
     ]);
   const insertValues = vi.fn(() => ({ returning: insertReturning }));
@@ -54,6 +54,10 @@ vi.mock("../server/db", () => {
     db: { select, update, insert },
   };
 });
+
+vi.mock("../server/auth", () => ({
+  getUserById: vi.fn().mockResolvedValue({ id: "user_123", role: "pro" }),
+}));
 
 import { registerWizardRoutes } from "../server/routes/wizard";
 
@@ -84,6 +88,9 @@ describe("wizard routes", () => {
   });
 
   it("rejects invalid step numbers when saving progress", async () => {
+    const { getUserById } = await import("../server/auth");
+    vi.mocked(getUserById).mockResolvedValue({ id: "user_123", role: "pro" } as any);
+
     const response = await request(createApp("user_123"))
       .put("/api/wizard/progress")
       .send({ currentStep: 11, data: {} });
@@ -93,6 +100,9 @@ describe("wizard routes", () => {
   });
 
   it("returns saved wizard progress for authenticated users", async () => {
+    const { getUserById } = await import("../server/auth");
+    vi.mocked(getUserById).mockResolvedValue({ id: "user_123", role: "pro" } as any);
+
     const response = await request(createApp("user_123")).get(
       "/api/wizard/progress",
     );

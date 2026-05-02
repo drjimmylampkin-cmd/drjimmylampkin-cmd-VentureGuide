@@ -1,3 +1,4 @@
+import { captureException, captureMessage } from "../lib/observability";
 import type { Express, Request, Response } from "express";
 import type Stripe from "stripe";
 import { storage } from "../storage";
@@ -118,7 +119,7 @@ export function registerStripeRoutes(app: Express): void {
       const publishableKey = await getStripePublishableKey();
       res.json({ publishableKey });
     } catch (error) {
-      console.error("Error getting Stripe config:", error);
+      captureException(error, "route.Error getting Stripe config");
       res.status(500).json({
         error: getStripeErrorMessage(
           error,
@@ -175,7 +176,7 @@ export function registerStripeRoutes(app: Express): void {
 
         return res.json({ url: session.url });
       } catch (error) {
-        console.error("Error creating checkout session:", error);
+        captureException(error, "route.Error creating checkout session");
         return res.status(500).json({
           error: getStripeErrorMessage(
             error,
@@ -210,7 +211,7 @@ export function registerStripeRoutes(app: Express): void {
 
         return res.json({ url: portalSession.url });
       } catch (error) {
-        console.error("Error creating customer portal session:", error);
+        captureException(error, "route.Error creating customer portal session");
         return res.status(500).json({
           error: getStripeErrorMessage(
             error,
@@ -232,22 +233,37 @@ export function registerStripeRoutes(app: Express): void {
       return res.status(400).json({ error: "Missing raw request body" });
     }
 
+    const signature = Array.isArray(sig) ? sig[0] : sig;
+
     try {
-      const signature = Array.isArray(sig) ? sig[0] : sig;
       await WebhookHandlers.processWebhook(rawBody, signature);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error";
-      console.warn(
-        "StripeSync webhook processing skipped (non-Replit env):",
-        message,
-      );
+      captureMessage("warn", "stripe.webhook", `StripeSync skipped (non-Replit env): ${message}`);
+    }
+
+    // Verify signature before applying side effects to prevent spoofed webhooks
+    let event: Stripe.Event;
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+    if (webhookSecret) {
+      try {
+        const stripe = await getUncachableStripeClient();
+        event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
+      } catch {
+        return res.status(400).set("Retry-After", "0").json({ error: "Invalid webhook signature" });
+      }
+    } else {
+      try {
+        event = JSON.parse(rawBody.toString("utf8")) as Stripe.Event;
+      } catch {
+        return res.status(400).set("Retry-After", "0").json({ error: "Invalid webhook payload" });
+      }
     }
 
     try {
-      const event = JSON.parse(rawBody.toString("utf8")) as Stripe.Event;
       await applyWebhookSideEffects(event);
     } catch (error) {
-      console.error("Error applying Stripe webhook side effects:", error);
+      captureException(error, "route.Error applying Stripe webhook side effects");
     }
 
     return res.json({ received: true });

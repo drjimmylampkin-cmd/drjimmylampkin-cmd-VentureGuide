@@ -1,13 +1,11 @@
+import { captureException, captureMessage } from "../lib/observability";
 import type { Express, Request, Response } from "express";
 import { db } from "../db";
 import { wizardProgress, savedDocuments } from "@shared/schema";
 import { eq, and, desc, sql } from "drizzle-orm";
 import { getSessionUserId } from "./auth";
 import { getUserById } from "../auth";
-
-function isProUser(role: string): boolean {
-  return ["admin", "developer", "pro"].includes(role);
-}
+import { isProRole } from "../roleConfig";
 
 export function registerWizardRoutes(app: Express): void {
   app.get("/api/wizard/progress", async (req: Request, res: Response) => {
@@ -19,7 +17,7 @@ export function registerWizardRoutes(app: Express): void {
       }
 
       const user = await getUserById(userId.toString());
-      if (!user || !isProUser(user.role as string)) {
+      if (!user || !isProRole(user.role)) {
         return res.status(403).json({ error: "Pro subscription required to access the formation wizard." });
       }
 
@@ -29,7 +27,7 @@ export function registerWizardRoutes(app: Express): void {
 
       res.json({ data: progress || null });
     } catch (error) {
-      console.error("Error fetching wizard progress:", error);
+      captureException(error, "route.Error fetching wizard progress");
       res.status(500).json({ error: "Failed to fetch wizard progress" });
     }
   });
@@ -43,7 +41,7 @@ export function registerWizardRoutes(app: Express): void {
       }
 
       const user = await getUserById(userId.toString());
-      if (!user || !isProUser(user.role as string)) {
+      if (!user || !isProRole(user.role)) {
         return res.status(403).json({ error: "Pro subscription required to access the formation wizard." });
       }
 
@@ -62,7 +60,7 @@ export function registerWizardRoutes(app: Express): void {
           .set({
             currentStep,
             data: wizardData || existing.data,
-            completed: completed || existing.completed,
+            completed: completed ?? existing.completed,
             updatedAt: sql`CURRENT_TIMESTAMP`,
           })
           .where(eq(wizardProgress.userId, userId))
@@ -74,13 +72,13 @@ export function registerWizardRoutes(app: Express): void {
             userId,
             currentStep,
             data: wizardData || {},
-            completed: completed || "false",
+            completed: completed ?? false,
           })
           .returning();
         res.json({ data: created });
       }
     } catch (error) {
-      console.error("Error saving wizard progress:", error);
+      captureException(error, "route.Error saving wizard progress");
       res.status(500).json({ error: "Failed to save wizard progress" });
     }
   });
@@ -99,7 +97,7 @@ export function registerWizardRoutes(app: Express): void {
 
       res.json({ data: docs });
     } catch (error) {
-      console.error("Error fetching user documents:", error);
+      captureException(error, "route.Error fetching user documents");
       res.status(500).json({ error: "Failed to fetch documents" });
     }
   });
@@ -130,7 +128,7 @@ export function registerWizardRoutes(app: Express): void {
 
       res.json({ success: true });
     } catch (error) {
-      console.error("Error deleting document:", error);
+      captureException(error, "route.Error deleting document");
       res.status(500).json({ error: "Failed to delete document" });
     }
   });

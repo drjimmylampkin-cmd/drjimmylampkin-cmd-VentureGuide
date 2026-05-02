@@ -203,7 +203,7 @@ export function FormationWizard() {
           const params = new URLSearchParams(window.location.search);
           const hasNameParam = params.has("name");
           if (!hasNameParam) {
-            setStep(p.completed === "true" ? 11 : p.currentStep);
+            setStep(p.completed ? 11 : p.currentStep);
           }
           if (p.data?.businessName) setBusinessName(p.data.businessName as string);
           if (p.data?.nameSuffix) setNameSuffix(p.data.nameSuffix as string);
@@ -221,7 +221,7 @@ export function FormationWizard() {
       .catch(() => setProgressLoaded(true));
   }, [user, progressLoaded]);
 
-  const saveProgress = (nextStep: number, extraData?: Record<string, unknown>, completed?: string) => {
+  const saveProgress = (nextStep: number, extraData?: Record<string, unknown>, completed?: boolean) => {
     if (!user) return;
     const wizardData = {
       businessName,
@@ -245,7 +245,7 @@ export function FormationWizard() {
       body: JSON.stringify({
         currentStep: nextStep,
         data: wizardData,
-        completed: completed || "false",
+        completed: completed ?? false,
       }),
     }).catch(err => console.error("Error saving wizard progress:", err));
   };
@@ -356,7 +356,7 @@ export function FormationWizard() {
       saveProgress(next);
     } else if (step === totalSteps) {
       setStep(11);
-      saveProgress(11, { bankSelected }, "true");
+      saveProgress(11, { bankSelected }, true);
     }
   };
 
@@ -1923,7 +1923,7 @@ export function FormationWizard() {
                 <Button 
                   onClick={() => {
                     setStep(11);
-                    saveProgress(11, { bankSelected }, "true");
+                    saveProgress(11, { bankSelected }, true);
                   }}
                   disabled={!bankSelected}
                   className="w-full h-12 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300"

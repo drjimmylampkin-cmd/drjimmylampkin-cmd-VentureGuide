@@ -1,3 +1,4 @@
+import { captureException, captureMessage } from "../lib/observability";
 import { Express, Request, Response } from "express";
 import { z } from "zod";
 import { db } from "../db";
@@ -30,7 +31,7 @@ export function registerEmailLeadRoutes(app: Express): void {
 
       res.status(201).json({ success: true, id: lead.id });
     } catch (error) {
-      console.error("Error capturing email lead:", error);
+      captureException(error, "route.Error capturing email lead");
       res.status(500).json({ error: "Failed to capture email" });
     }
   });
@@ -71,7 +72,7 @@ export function registerEmailLeadRoutes(app: Express): void {
 
       res.json({ data: leads, total: Number(countResult.count) });
     } catch (error) {
-      console.error("Error fetching email leads:", error);
+      captureException(error, "route.Error fetching email leads");
       res.status(500).json({ error: "Failed to fetch email leads" });
     }
   });

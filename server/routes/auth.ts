@@ -97,7 +97,7 @@ export function registerAuthRoutes(app: Express): void {
 
       return req.session.regenerate((regenerateErr) => {
         if (regenerateErr) {
-          console.error("Session regeneration error:", regenerateErr);
+          captureException(regenerateErr, "auth.session-regeneration");
           return res.status(500).json({ error: "Registration failed" });
         }
 
@@ -106,7 +106,7 @@ export function registerAuthRoutes(app: Express): void {
 
         req.session.save((saveErr) => {
           if (saveErr) {
-            console.error("Session save error:", saveErr);
+            captureException(saveErr, "auth.session-save");
             return res.status(500).json({ error: "Registration failed" });
           }
 
@@ -134,7 +134,7 @@ export function registerAuthRoutes(app: Express): void {
           .json({ error: "Username or email already exists" });
       }
 
-      console.error("Registration error:", error);
+      captureException(error, "route.Registration");
       return res.status(500).json({ error: "Registration failed" });
     }
   });
@@ -157,7 +157,7 @@ export function registerAuthRoutes(app: Express): void {
 
       return req.session.regenerate((regenerateErr) => {
         if (regenerateErr) {
-          console.error("Session regeneration error:", regenerateErr);
+          captureException(regenerateErr, "auth.session-regeneration");
           return res.status(500).json({ error: "Authentication failed" });
         }
 
@@ -166,7 +166,7 @@ export function registerAuthRoutes(app: Express): void {
 
         req.session.save((saveErr) => {
           if (saveErr) {
-            console.error("Session save error:", saveErr);
+            captureException(saveErr, "auth.session-save");
             return res.status(500).json({ error: "Authentication failed" });
           }
 
@@ -184,7 +184,7 @@ export function registerAuthRoutes(app: Express): void {
         });
       });
     } catch (error) {
-      console.error("Login error:", error);
+      captureException(error, "route.Login");
       return res
         .status(500)
         .json({ error: "Authentication failed. Please try again." });
@@ -194,7 +194,7 @@ export function registerAuthRoutes(app: Express): void {
   app.post("/api/auth/logout", (req: Request, res: Response) => {
     req.session.destroy((err) => {
       if (err) {
-        console.error("Logout error:", err);
+        captureException(err, "auth.logout");
         return res.status(500).json({ error: "Logout failed" });
       }
       res.clearCookie("vg.sid");
@@ -219,7 +219,7 @@ export function registerAuthRoutes(app: Express): void {
 
       res.json({ user });
     } catch (error) {
-      console.error("Auth check error:", error);
+      captureException(error, "route.Auth check");
       res.status(500).json({ error: "Failed to get user" });
     }
   });
@@ -244,7 +244,7 @@ export function registerAuthRoutes(app: Express): void {
 
       res.json({ users: allUsers });
     } catch (error) {
-      console.error("Error fetching users:", error);
+      captureException(error, "route.Error fetching users");
       res.status(500).json({ error: "Failed to fetch users" });
     }
   });
@@ -427,7 +427,7 @@ export function registerAuthRoutes(app: Express): void {
 
       res.json({ success: true, message: "Password updated successfully" });
     } catch (error) {
-      console.error("Reset-password error:", error);
+      captureException(error, "route.Reset-password");
       res.status(500).json({ error: "Failed to reset password" });
     }
   });
@@ -458,7 +458,7 @@ export function registerAuthRoutes(app: Express): void {
 
       res.json({ success: true, message: "Email verified successfully" });
     } catch (error) {
-      console.error("Email verification error:", error);
+      captureException(error, "route.Email verification");
       res.status(500).json({ error: "Failed to verify email" });
     }
   });

@@ -19,7 +19,7 @@ import { registerStripeRoutes } from "./routes/stripe";
 import { registerChecklistRoutes } from "./routes/checklist";
 import { hasDatabaseConfig, hasOpenAIConfig } from "./startupTasks";
 import { getMetricsSnapshot } from "./observability";
-import { getJob, listJobs } from "./jobQueue";
+import { getJob, listJobs, resumePendingJobs } from "./jobQueue";
 import { captureClientError } from "./lib/observability";
 
 const apiLimiter = rateLimit({
@@ -28,6 +28,27 @@ const apiLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { message: "Too many requests, please try again later." },
+});
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many auth attempts, please try again later." },
+  skipSuccessfulRequests: true,
+});
+
+const passwordResetLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) =>
+    typeof req.body?.email === "string"
+      ? req.body.email.trim().toLowerCase()
+      : req.ip ?? "unknown",
+  message: { message: "Too many password reset requests, please try again later." },
 });
 
 export async function registerRoutes(
@@ -79,12 +100,14 @@ export async function registerRoutes(
     res.json(getMetricsSnapshot());
   });
 
-  app.get("/api/jobs", (_req: Request, res: Response) => {
-    res.json({ data: listJobs(100) });
+  void resumePendingJobs();
+
+  app.get("/api/jobs", async (_req: Request, res: Response) => {
+    res.json({ data: await listJobs(100) });
   });
 
-  app.get("/api/jobs/:jobId", (req: Request, res: Response) => {
-    const job = getJob(req.params.jobId);
+  app.get("/api/jobs/:jobId", async (req: Request, res: Response) => {
+    const job = await getJob(req.params.jobId);
     if (!job) {
       return res.status(404).json({ error: "Job not found" });
     }
@@ -102,6 +125,9 @@ export async function registerRoutes(
     },
   );
 
+  app.post("/api/auth/login", authLimiter);
+  app.post("/api/auth/register", authLimiter);
+  app.post("/api/auth/forgot-password", passwordResetLimiter);
   registerAuthRoutes(app);
   registerConversationRoutes(app);
   registerFundingRoutes(app);

@@ -1,3 +1,4 @@
+import { captureException, captureMessage } from "../lib/observability";
 import type { Express, Request, Response } from "express";
 import { z } from "zod";
 import { db } from "../db";
@@ -6,9 +7,8 @@ import { eq, and } from "drizzle-orm";
 import { generateDocument, seedDocumentTemplates } from "../documentGenerator";
 import { getUserById } from "../auth";
 import { getSessionUserId } from "./auth";
+import { isProRole } from "../roleConfig";
 import { runStartupTask } from "../startupTasks";
-
-const PRO_ROLES = new Set(["admin", "developer", "pro"]);
 
 export function registerDocumentRoutes(app: Express): void {
   void runStartupTask("seed document templates", async () => {
@@ -31,7 +31,7 @@ export function registerDocumentRoutes(app: Express): void {
         .where(eq(documentTemplates.active, "true"));
       res.json({ data: templates });
     } catch (error) {
-      console.error("Error fetching document types:", error);
+      captureException(error, "route.Error fetching document types");
       res.status(500).json({ error: "Failed to fetch document types" });
     }
   });
@@ -76,7 +76,7 @@ export function registerDocumentRoutes(app: Express): void {
             .json({ error: "Pro plan required", upgradeRequired: true });
         }
         const user = await getUserById(userId);
-        if (!user || !PRO_ROLES.has(user.role)) {
+        if (!user || !isProRole(user.role)) {
           return res
             .status(403)
             .json({ error: "Pro plan required", upgradeRequired: true });
@@ -103,7 +103,7 @@ export function registerDocumentRoutes(app: Express): void {
             inputs,
           });
         } catch (saveErr) {
-          console.error("Error saving document to user account:", saveErr);
+          captureException(saveErr, "route.save-document");
         }
       }
 
@@ -112,7 +112,7 @@ export function registerDocumentRoutes(app: Express): void {
       const message =
         error instanceof Error ? error.message : "Failed to generate document";
       const isValidation = message.startsWith("Missing required field:");
-      console.error("Error generating document:", error);
+      captureException(error, "route.Error generating document");
       res.status(isValidation ? 400 : 500).json({ error: message });
     }
   });
