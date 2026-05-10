@@ -88,10 +88,9 @@ Preferred communication style: Simple, everyday language.
 - **Premium Features**: Formation wizard (10-step guide), funding directory (100+ options), full document library, unlimited name generation, advanced checklist items, compliance alerts, and additional upgrade-driven experiences
 - **Pro Route Enforcement**: Frontend `ProRoute` component in `App.tsx` redirects non-Pro users to `/pricing`; backend middleware checks on `/api/wizard/*` and `/api/funding` return 403 for non-Pro users
 
-## Current Engineering Risks (April 2026)
+## Current Engineering Risks (May 2026)
 
-- The repo currently has unresolved merge conflict markers in several core files, so root build and verification commands should be treated as unreliable until those are resolved.
-- The Stripe checkout and subscription-management code in `server/routes/stripe.ts` needs cleanup and end-to-end verification before it should be considered stable.
-- The Expo app still uses placeholder production configuration values for EAS/API defaults and requires environment-specific setup before release.
-- Several mobile screens already exist in `mobile/src/screens/` but are not yet surfaced through the default app navigation.
-- The mobile document flow is currently a handoff to the web app rather than full in-app generation, and the mobile dark-mode toggle remains intentionally disabled.
+- Stripe checkout, billing portal, and webhook signature verification are implemented and unit-tested, but should be exercised end-to-end against live test keys before a public launch.
+- The Expo app reads its API base URL from `EXPO_PUBLIC_API_URL` with a development fallback. Verify the EAS production profile sets the correct URL before publishing.
+- The mobile document flow still hands users off to the web app for final rendering; in-app generation is a candidate for future work.
+- The production-integrity scanner (`npm run quality:all`) is wired into CI and currently reports zero violations across `client/src`, `server`, `shared`, and `mobile/src`. Keep it green when adding code.

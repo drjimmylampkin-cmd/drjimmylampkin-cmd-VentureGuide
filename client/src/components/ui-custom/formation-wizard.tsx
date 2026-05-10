@@ -168,9 +168,6 @@ export function FormationWizard() {
   const [step, setStep] = useState(1);
   const [businessName, setBusinessName] = useState("");
   const [nameSuffix, setNameSuffix] = useState("");
-  const [nameSearchQuery, setNameSearchQuery] = useState("");
-  const [nameAvailable, setNameAvailable] = useState<boolean | null>(null);
-  const [isSearching, setIsSearching] = useState(false);
   const [selectedState, setSelectedState] = useState<State | null>(null);
   const [addressType, setAddressType] = useState("");
   const [naicsCode, setNaicsCode] = useState("");
@@ -310,14 +307,6 @@ export function FormationWizard() {
   const totalSteps = 10;
   const progress = Math.min(step, totalSteps);
   const progressPercent = (progress / totalSteps) * 100;
-
-  const checkNameAvailability = () => {
-    setIsSearching(true);
-    setTimeout(() => {
-      setNameAvailable(Math.random() > 0.3);
-      setIsSearching(false);
-    }, 1200);
-  };
 
   const generateNames = async () => {
     if (!nameGenIndustry) return;
@@ -651,76 +640,72 @@ export function FormationWizard() {
                 <div className="mx-auto w-14 h-14 rounded-2xl bg-brand-50 flex items-center justify-center mb-4">
                   <SearchIcon className="h-7 w-7 text-brand-600" />
                 </div>
-                <CardTitle className="text-2xl">Search for Name Availability</CardTitle>
+                <CardTitle className="text-2xl">Check Name Availability</CardTitle>
                 <CardDescription className="text-base">
-                  Check if your business name is already taken or trademarked.
+                  Verify your business name against the authoritative trademark and state
+                  registries before filing.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
                 <div className="p-4 bg-slate-50 dark:bg-slate-700/50 rounded-xl border border-slate-200 dark:border-slate-600">
                   <p className="text-xs text-slate-500 mb-1">Your Business Name</p>
-                  <p className="text-xl font-bold text-slate-900 dark:text-white">{fullBusinessName || "Not set"}</p>
+                  <p className="text-xl font-bold text-slate-900 dark:text-white" data-testid="text-business-name">
+                    {fullBusinessName || "Not set"}
+                  </p>
+                </div>
+
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+                  <div className="flex gap-3">
+                    <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                    <p className="text-sm text-amber-800">
+                      Name availability is determined by federal trademark records and your
+                      state's Secretary of State database. Use the official sources below to
+                      confirm before you file.
+                    </p>
+                  </div>
                 </div>
 
                 <div className="space-y-3">
-                  <Label className="text-sm font-medium text-slate-700">Search Name</Label>
-                  <div className="flex gap-2">
-                    <Input 
-                      placeholder="Enter name to search"
-                      value={nameSearchQuery || fullBusinessName}
-                      onChange={(e) => setNameSearchQuery(e.target.value)}
-                      className="flex-1"
-                      data-testid="input-name-search"
-                    />
-                    <Button 
-                      onClick={checkNameAvailability} 
-                      disabled={(!nameSearchQuery && !fullBusinessName) || isSearching}
-                      className="bg-brand-600 hover:bg-brand-700"
-                      data-testid="button-search-name"
+                  <Label className="text-sm font-medium text-slate-700">Search official sources</Label>
+                  <div className="grid gap-2">
+                    <a
+                      href={`https://tmsearch.uspto.gov/search/search-information?searchText=${encodeURIComponent(fullBusinessName || "")}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-blue-800 hover:bg-blue-100"
+                      data-testid="link-uspto-search"
                     >
-                      {isSearching ? "Searching..." : "Search"}
-                    </Button>
-                  </div>
-                </div>
-
-                {nameAvailable !== null && (
-                  <div className={`p-4 rounded-xl flex items-center gap-3 ${
-                    nameAvailable ? 'bg-emerald-50 border border-emerald-200' : 'bg-rose-50 border border-rose-200'
-                  }`}>
-                    {nameAvailable ? (
-                      <>
-                        <Check className="h-5 w-5 text-emerald-600" />
-                        <div>
-                          <p className="font-semibold text-emerald-800">Name is Available!</p>
-                          <p className="text-sm text-emerald-700">This name can be registered in most states.</p>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <AlertTriangle className="h-5 w-5 text-rose-600" />
-                        <div>
-                          <p className="font-semibold text-rose-800">Name May Be Taken</p>
-                          <p className="text-sm text-rose-700">Try a different name variation.</p>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                )}
-
-                <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
-                  <p className="font-semibold text-blue-800 mb-2">Also check these resources:</p>
-                  <div className="space-y-2">
-                    <a href="https://www.uspto.gov/trademarks/search" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-blue-700 hover:text-blue-900">
+                      <span className="flex items-center gap-2 font-medium">
+                        <SearchIcon className="h-4 w-4" />
+                        USPTO Trademark Search
+                      </span>
                       <ExternalLink className="h-4 w-4" />
-                      USPTO Trademark Search
                     </a>
-                    <a href="https://www.sba.gov/business-guide/launch-your-business/register-your-business" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-blue-700 hover:text-blue-900">
+                    <a
+                      href="https://www.sba.gov/business-guide/launch-your-business/register-your-business"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-blue-800 hover:bg-blue-100"
+                      data-testid="link-sos-search"
+                    >
+                      <span className="flex items-center gap-2 font-medium">
+                        <SearchIcon className="h-4 w-4" />
+                        Find Your State's Secretary of State
+                      </span>
                       <ExternalLink className="h-4 w-4" />
-                      Find Your State's Secretary of State
                     </a>
-                    <a href="https://www.naics.com/search/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-blue-700 hover:text-blue-900">
+                    <a
+                      href="https://www.naics.com/search/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-blue-800 hover:bg-blue-100"
+                      data-testid="link-naics-search"
+                    >
+                      <span className="flex items-center gap-2 font-medium">
+                        <SearchIcon className="h-4 w-4" />
+                        NAICS Code Lookup
+                      </span>
                       <ExternalLink className="h-4 w-4" />
-                      NAICS Code Lookup
                     </a>
                   </div>
                 </div>

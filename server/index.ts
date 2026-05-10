@@ -73,7 +73,9 @@ const isAllowedOrigin = (origin: string): boolean => {
     const url = new URL(origin);
     if (url.hostname.endsWith(".replit.dev") || url.hostname.endsWith(".replit.app"))
       return true;
-  } catch {}
+  } catch (error) {
+    captureMessage("info", "cors", `Rejecting non-URL origin "${origin}": ${(error as Error).message}`);
+  }
   return false;
 };
 
@@ -168,7 +170,9 @@ const validateUrl = (req: Request, res: Response, next: NextFunction) => {
         return res.status(400).json({ error: "Invalid request" });
       }
     }
-  } catch {}
+  } catch (error) {
+    captureMessage("info", "security", `URL decode failed for "${rawUrl}": ${(error as Error).message}`);
+  }
 
   const contentLength = parseInt(req.headers["content-length"] || "0", 10);
   if (contentLength > 1024 * 1024) {

@@ -101,8 +101,8 @@ export async function streamingRequest(
           if (json.content) {
             onChunk(json.content);
           }
-        } catch {
-          // Ignore incomplete chunks until the stream finishes.
+        } catch (parseError) {
+          console.warn("api: dropped malformed SSE chunk", parseError);
         }
       }
     }

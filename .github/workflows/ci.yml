@@ -48,6 +48,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Production-integrity scan
+        run: npm run quality:all
+
       - name: Run tests
         run: npm test
 

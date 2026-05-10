@@ -27,8 +27,8 @@ async function request<T>(
     try {
       const json = (await res.json()) as { error?: string; message?: string };
       message = json.error ?? json.message ?? message;
-    } catch {
-      /* text body or empty */
+    } catch (parseError) {
+      console.debug("api: error response body was not JSON, using statusText", parseError);
     }
     throw new Error(`${res.status}: ${message}`);
   }

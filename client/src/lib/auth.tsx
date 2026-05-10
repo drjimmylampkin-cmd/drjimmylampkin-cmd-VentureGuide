@@ -103,7 +103,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         method: "POST",
         credentials: "include",
       });
-    } catch {
+    } catch (error) {
+      console.warn("auth: logout request failed, clearing local session anyway", error);
     }
     setUser(null);
   }, []);
