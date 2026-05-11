@@ -354,6 +354,8 @@ app.use((req, res, next) => {
   try {
     const databaseUrl = runtimeEnv.DATABASE_URL;
     if (databaseUrl) {
+      // stripe-replit-sync owns its internal Stripe event tables; keep this
+      // vendor migration separate from the app's Drizzle migration journal.
       await runMigrations({ databaseUrl });
       const stripeSync = await getStripeSync();
       if (runtimeEnv.REPLIT_DOMAINS) {
