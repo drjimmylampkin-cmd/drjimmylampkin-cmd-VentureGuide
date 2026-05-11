@@ -10,6 +10,7 @@ import {
   getStripePublishableKey,
 } from "../stripeClient";
 import { WebhookHandlers } from "../webhookHandlers";
+import { runtimeEnv } from "../env";
 
 function getRequestOrigin(req: Request): string {
   const originHeader = req.headers.origin;
@@ -19,8 +20,8 @@ function getRequestOrigin(req: Request): string {
 }
 
 async function resolveProPriceId(stripe: Stripe): Promise<string | undefined> {
-  if (process.env.STRIPE_PRO_PRICE_ID) {
-    return process.env.STRIPE_PRO_PRICE_ID;
+  if (runtimeEnv.STRIPE_PRO_PRICE_ID) {
+    return runtimeEnv.STRIPE_PRO_PRICE_ID;
   }
 
   const products = await stripe.products.search({

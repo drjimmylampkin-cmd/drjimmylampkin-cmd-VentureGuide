@@ -1,5 +1,6 @@
 import { EventEmitter } from "events";
 import { eventBus } from "../lib/event-bus";
+import { runtimeEnv } from "../env";
 import { log } from "../index";
 
 interface CheckResult {
@@ -32,7 +33,7 @@ class SelfHealingAgent extends EventEmitter {
 
   constructor() {
     super();
-    this.baseUrl = `http://localhost:${process.env.PORT || "5000"}`;
+    this.baseUrl = `http://localhost:${runtimeEnv.PORT}`;
     for (const ep of ENDPOINTS) {
       this.state.set(ep.path, {
         consecutiveFailures: 0,

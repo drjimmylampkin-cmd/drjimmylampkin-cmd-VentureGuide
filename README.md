@@ -113,3 +113,18 @@ Verified as of May 2026 on `claude/analyze-app-documentation-hAa9E`:
 - Backend routes are wired in `server/routes.ts`.
 - Frontend API helpers are centralized in `client/src/lib/api.ts`.
 - Use `npm run db:push` only for intentional schema changes.
+- All migrations live under `migrations/`. Through `0008_jobs_email_leads_indexes.sql`
+  the schema's `jobs`, `email_leads`, FK indexes, and `wizard_progress.completed`
+  boolean type are aligned with `shared/schema.ts`.
+
+## CI / Scheduled Workflows
+
+| Workflow | File | Trigger |
+| --- | --- | --- |
+| Type-check, lint, scanner, tests, build, Docker image | `.github/workflows/ci.yml` | push / PR to `main` |
+| Mobile type-check, lint, tests | `.github/workflows/mobile-ci.yml` | PRs touching `mobile/**` |
+| Funding / compliance / resource refresh agents | `.github/workflows/content-refresh.yml` | weekly cron + manual dispatch |
+
+The content-refresh workflow runs `scripts/run-content-refresh.ts`, which
+exits 0 cleanly when `OPENAI_API_KEY` is unset (useful for CI dry runs) and
+exits non-zero only when an agent actually fails.
