@@ -2,30 +2,24 @@ import bcrypt from 'bcryptjs';
 import { db } from './db';
 import { users } from '@shared/schema';
 import { eq, sql } from 'drizzle-orm';
-
-const USERS_TO_CREATE = [
-  {
-    username: 'jmlampkinjr',
-    email: 'jimmy.lampkin@ravdevtech.com',
-    role: 'developer',
-  },
-  {
-    username: 'admin787',
-    email: 'bts@ravdevtech.com',
-    role: 'admin',
-  },
-  {
-    username: 'admin187',
-    email: 'admin187@ravdevtech.com',
-    role: 'user',
-  },
-];
-
-const PASSWORD = 'Delta12S#T';
+import {
+  DEFAULT_USERS_PASSWORD_ENV,
+  getDefaultUsersPassword,
+  USERS_TO_CREATE,
+} from './defaultUsers';
 
 export async function ensureDefaultUsers() {
-  const hashedPassword = await bcrypt.hash(PASSWORD, 10);
-  
+  const password = getDefaultUsersPassword();
+
+  if (!password) {
+    console.warn(
+      `Skipping default user seeding: ${DEFAULT_USERS_PASSWORD_ENV} is not configured.`,
+    );
+    return;
+  }
+
+  const hashedPassword = await bcrypt.hash(password, 10);
+
   for (const userData of USERS_TO_CREATE) {
     try {
       const existingUser = await db.select()
