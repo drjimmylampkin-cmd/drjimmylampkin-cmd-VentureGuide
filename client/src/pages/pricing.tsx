@@ -102,8 +102,8 @@ export default function Pricing() {
         window.location.href = url;
         return;
       }
-    } catch {
-      // no-op: fall through to reset state
+    } catch (error) {
+      console.error("pricing: failed to start Stripe checkout", error);
     }
 
     setUpgrading(false);

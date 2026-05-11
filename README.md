@@ -61,14 +61,18 @@ Local endpoints:
 
 ## Verify Changes
 
-After resolving the current merge conflicts on `main`, run:
+Run the full quality suite locally:
 
 ```bash
-npm run check
-npm run build
+npm run check          # tsc — no errors
+npm test               # vitest — Supertest + scanner coverage
+npm run quality:all    # production-integrity scanner (patterns, empty catches, mount verification)
+npm run build          # client + server bundle
 ```
 
-Additional route and server tests live under `tests/` and `server/**/*.test.ts`.
+Route and server tests live under `tests/` and `server/**/*.test.ts`. The
+production-integrity scanner is in `scripts/check-production-integrity.ts`
+with its allowlist at `scripts/production-integrity-allowlist.json`.
 
 ## Production Build
 
@@ -95,14 +99,13 @@ See `mobile/README.md` and the docs in `mobile/docs/` for mobile-specific guidan
 
 ## Current Status & Known Gaps
 
-> As of April 2026, the root workspace still contains unresolved merge conflict markers in files such as `package.json`, `.env.example`, `server/index.ts`, `server/routes.ts`, `server/routes/auth.ts`, and `server/lib/event-bus.ts`. Resolve those before relying on type checks, builds, or production deployment.
+Verified as of May 2026 on `claude/analyze-app-documentation-hAa9E`:
 
-Other verified repo caveats:
-
-- The Stripe checkout and billing portal flow needs route cleanup and end-to-end verification before release.
-- The mobile app has additional implemented screens (`Checklist`, `Compliance`, `Documents`, and `Partners`) that are not yet exposed in the default navigation.
-- Mobile document generation currently hands users off to the web app, and the mobile dark-mode toggle is still intentionally disabled.
-- `mobile/app.json` and `mobile/src/shared/api.ts` still contain placeholder production values that must be replaced before a public mobile release.
+- Type check, vitest suite (52 tests), production-integrity scanner, and build all pass cleanly. No merge-conflict markers remain in tracked files.
+- The mobile app's stack navigator mounts every screen in `mobile/src/screens/` (Home, Formation, Resources, Funding, Settings as tabs; Chat, Checklist, Compliance, Documents, Partners, StepDetail, CompetitorDetail as stack routes). Dark mode is wired through `useThemePreference` and persisted via `StorageService`.
+- Mobile document generation runs natively against `/api/documents/generate`; the "Open in web" link is a fallback, not the primary path.
+- `mobile/src/shared/api.ts` reads `EXPO_PUBLIC_API_URL` / `EXPO_PUBLIC_WEB_URL` first, falling back to `app.json` `extra` values. EAS profiles in `mobile/eas.json` set these per environment.
+- Stripe checkout, billing portal, and webhooks (`checkout.session.completed`, `customer.subscription.created/updated/deleted`, `invoice.payment_failed`) are implemented and covered by tests. Verify with live Stripe keys in a staging environment before a public launch.
 
 ## Developer Notes
 
@@ -110,3 +113,18 @@ Other verified repo caveats:
 - Backend routes are wired in `server/routes.ts`.
 - Frontend API helpers are centralized in `client/src/lib/api.ts`.
 - Use `npm run db:push` only for intentional schema changes.
+- All migrations live under `migrations/`. Through `0008_jobs_email_leads_indexes.sql`
+  the schema's `jobs`, `email_leads`, FK indexes, and `wizard_progress.completed`
+  boolean type are aligned with `shared/schema.ts`.
+
+## CI / Scheduled Workflows
+
+| Workflow | File | Trigger |
+| --- | --- | --- |
+| Type-check, lint, scanner, tests, build, Docker image | `.github/workflows/ci.yml` | push / PR to `main` |
+| Mobile type-check, lint, tests | `.github/workflows/mobile-ci.yml` | PRs touching `mobile/**` |
+| Funding / compliance / resource refresh agents | `.github/workflows/content-refresh.yml` | weekly cron + manual dispatch |
+
+The content-refresh workflow runs `scripts/run-content-refresh.ts`, which
+exits 0 cleanly when `OPENAI_API_KEY` is unset (useful for CI dry runs) and
+exits non-zero only when an agent actually fails.

@@ -159,7 +159,9 @@ export function ChatWidget() {
                 ]);
                 setTimeout(() => setStreamingContent(""), 50);
               }
-            } catch {}
+            } catch (parseError) {
+              console.warn("chat-widget: dropped malformed SSE chunk", parseError);
+            }
           }
         }
       }

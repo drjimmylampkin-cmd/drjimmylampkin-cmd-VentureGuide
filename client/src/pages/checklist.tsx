@@ -39,7 +39,9 @@ function getLocalCompletedItems(): Set<string> {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) return new Set(JSON.parse(stored));
-  } catch {}
+  } catch (error) {
+    console.warn("checklist: failed to parse local checklist state", error);
+  }
   return new Set();
 }
 

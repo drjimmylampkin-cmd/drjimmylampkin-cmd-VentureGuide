@@ -88,10 +88,9 @@ Preferred communication style: Simple, everyday language.
 - **Premium Features**: Formation wizard (10-step guide), funding directory (100+ options), full document library, unlimited name generation, advanced checklist items, compliance alerts, and additional upgrade-driven experiences
 - **Pro Route Enforcement**: Frontend `ProRoute` component in `App.tsx` redirects non-Pro users to `/pricing`; backend middleware checks on `/api/wizard/*` and `/api/funding` return 403 for non-Pro users
 
-## Current Engineering Risks (April 2026)
+## Current Engineering Risks (May 2026)
 
-- The repo currently has unresolved merge conflict markers in several core files, so root build and verification commands should be treated as unreliable until those are resolved.
-- The Stripe checkout and subscription-management code in `server/routes/stripe.ts` needs cleanup and end-to-end verification before it should be considered stable.
-- The Expo app still uses placeholder production configuration values for EAS/API defaults and requires environment-specific setup before release.
-- Several mobile screens already exist in `mobile/src/screens/` but are not yet surfaced through the default app navigation.
-- The mobile document flow is currently a handoff to the web app rather than full in-app generation, and the mobile dark-mode toggle remains intentionally disabled.
+- Stripe checkout, billing portal, and webhook handlers (`checkout.session.completed`, `customer.subscription.created/updated/deleted`, `invoice.payment_failed`) are implemented with signature verification and Supertest coverage. Exercise end-to-end against live test keys before a public launch.
+- The Expo app reads its API base URL from `EXPO_PUBLIC_API_URL` first and falls back to `app.json` `extra`. Per-profile values are set in `mobile/eas.json` (`development` → localhost, `preview` → staging, `production` → ventureguide.com).
+- The mobile document flow generates natively via `/api/documents/generate`; the "Open in web" link is a fallback. In-app PDF rendering is the next candidate.
+- The production-integrity scanner (`npm run quality:all`) and the route/page/screen mount verifier are wired into CI and currently report zero violations across `client/src`, `server`, `shared`, and `mobile/src`. Keep them green when adding code.

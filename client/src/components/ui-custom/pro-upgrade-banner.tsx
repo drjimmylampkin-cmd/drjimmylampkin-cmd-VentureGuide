@@ -147,7 +147,9 @@ export function LockedOverlay({ onUpgrade }: { onUpgrade?: () => void }) {
     try {
       const { url } = await stripeApi.createCheckoutSession();
       if (url) window.location.href = url;
-    } catch {}
+    } catch (error) {
+      console.error("pro-upgrade-banner: failed to start Stripe checkout", error);
+    }
   };
 
   return (

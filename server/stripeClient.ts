@@ -1,4 +1,5 @@
 import Stripe from "stripe";
+import { runtimeEnv } from "./env";
 
 const SANDBOX_REAUTH_MESSAGE =
   'Stripe sandbox connection expired. Re-authorize Stripe in your Replit account by clicking "Claim your sandbox", then try again.';
@@ -69,8 +70,8 @@ async function getCredentials(): Promise<{
   secretKey: string;
 }> {
   const envPublishableKey =
-    process.env.STRIPE_PUBLISHABLE_KEY ?? process.env.VITE_STRIPE_PUBLIC_KEY;
-  const envSecretKey = process.env.STRIPE_SECRET_KEY;
+    runtimeEnv.STRIPE_PUBLISHABLE_KEY ?? runtimeEnv.VITE_STRIPE_PUBLIC_KEY;
+  const envSecretKey = runtimeEnv.STRIPE_SECRET_KEY;
 
   if (envPublishableKey && envSecretKey) {
     return {
@@ -79,7 +80,7 @@ async function getCredentials(): Promise<{
     };
   }
 
-  const isProduction = process.env.REPLIT_DEPLOYMENT === "1";
+  const isProduction = runtimeEnv.REPLIT_DEPLOYMENT === "1";
   const targetEnvironment = isProduction ? "production" : "development";
 
   let connection = await fetchConnectorCredentials(targetEnvironment);
@@ -123,7 +124,7 @@ export async function getStripeSync() {
 
     stripeSync = new StripeSync({
       poolConfig: {
-        connectionString: process.env.DATABASE_URL!,
+        connectionString: runtimeEnv.DATABASE_URL,
         max: 2,
       },
       stripeSecretKey: secretKey,

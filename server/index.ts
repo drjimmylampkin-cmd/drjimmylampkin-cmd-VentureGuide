@@ -13,7 +13,7 @@ import { correlationIdMiddleware } from "./middleware/correlation-id";
 import { selfHealingAgent } from "./agents/self-healing";
 import { runMigrations } from "stripe-replit-sync";
 import { getStripeSync } from "./stripeClient";
-import { getEnvironmentWarnings, runtimeEnv } from "./env";
+import { getAllowedOrigins, getEnvironmentWarnings, runtimeEnv } from "./env";
 import { captureException, captureMessage } from "./lib/observability";
 import { ensureDefaultUsers } from "./seed-users";
 import { pool } from "./db";
@@ -53,19 +53,15 @@ app.use((_req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
-const allowedOrigins = (process.env.ALLOWED_ORIGINS || "http://localhost:5000")
-  .split(",")
-  .map((o) => o.trim())
-  .filter((o) => {
-    if (!o) return false;
-    try {
-      new URL(o);
-      return true;
-    } catch {
-      captureMessage("warn", "cors", `Ignoring invalid ALLOWED_ORIGINS entry: "${o}"`);
-      return false;
-    }
-  });
+const allowedOrigins = getAllowedOrigins().filter((o) => {
+  try {
+    new URL(o);
+    return true;
+  } catch {
+    captureMessage("warn", "cors", `Ignoring invalid ALLOWED_ORIGINS entry: "${o}"`);
+    return false;
+  }
+});
 
 const isAllowedOrigin = (origin: string): boolean => {
   if (allowedOrigins.includes(origin)) return true;
@@ -73,7 +69,9 @@ const isAllowedOrigin = (origin: string): boolean => {
     const url = new URL(origin);
     if (url.hostname.endsWith(".replit.dev") || url.hostname.endsWith(".replit.app"))
       return true;
-  } catch {}
+  } catch (error) {
+    captureMessage("info", "cors", `Rejecting non-URL origin "${origin}": ${(error as Error).message}`);
+  }
   return false;
 };
 
@@ -168,7 +166,9 @@ const validateUrl = (req: Request, res: Response, next: NextFunction) => {
         return res.status(400).json({ error: "Invalid request" });
       }
     }
-  } catch {}
+  } catch (error) {
+    captureMessage("info", "security", `URL decode failed for "${rawUrl}": ${(error as Error).message}`);
+  }
 
   const contentLength = parseInt(req.headers["content-length"] || "0", 10);
   if (contentLength > 1024 * 1024) {
@@ -402,7 +402,7 @@ app.use((req, res, next) => {
     await setupVite(httpServer, app);
   }
 
-  const port = parseInt(process.env.PORT || "5000", 10);
+  const port = runtimeEnv.PORT;
   httpServer.listen(
     {
       port,
