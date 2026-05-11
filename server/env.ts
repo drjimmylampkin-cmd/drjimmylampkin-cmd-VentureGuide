@@ -41,7 +41,8 @@ const envSchema = z.object({
   PASSWORD_RESET_WEBHOOK_URL: optionalUrl,
   PASSWORD_RESET_BASE_URL: optionalUrl,
   OBSERVABILITY_WEBHOOK_URL: optionalUrl,
-  DEV_SEED_USER_PASSWORD: optionalString,
+  DEFAULT_USERS_PASSWORD: optionalString,
+  LOG_FORMAT: z.enum(["text", "json"]).optional(),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
@@ -62,7 +63,25 @@ if (
   );
 }
 
+// If Stripe is wired up via env, the webhook secret must be set too —
+// otherwise the webhook route falls back to JSON.parse on the raw body
+// and accepts spoofed events. (See server/routes/stripe.ts.)
+if (
+  parsedEnv.data.NODE_ENV === "production" &&
+  parsedEnv.data.STRIPE_SECRET_KEY &&
+  !parsedEnv.data.STRIPE_WEBHOOK_SECRET
+) {
+  throw new Error(
+    "STRIPE_WEBHOOK_SECRET is required in production when STRIPE_SECRET_KEY is set; otherwise webhook signatures are not verified.",
+  );
+}
+
 export const runtimeEnv = parsedEnv.data;
+
+export function getLogFormat(): "text" | "json" {
+  if (runtimeEnv.LOG_FORMAT) return runtimeEnv.LOG_FORMAT;
+  return runtimeEnv.NODE_ENV === "production" ? "json" : "text";
+}
 
 export function getOpenAIApiKey(): string | undefined {
   return runtimeEnv.AI_INTEGRATIONS_OPENAI_API_KEY ?? runtimeEnv.OPENAI_API_KEY;

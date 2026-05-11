@@ -11,6 +11,8 @@ import {
 } from "../stripeClient";
 import { WebhookHandlers } from "../webhookHandlers";
 import { runtimeEnv } from "../env";
+import { db } from "../db";
+import { stripeEvents } from "@shared/schema";
 
 function getRequestOrigin(req: Request): string {
   const originHeader = req.headers.origin;
@@ -41,7 +43,33 @@ async function resolveProPriceId(stripe: Stripe): Promise<string | undefined> {
   return prices.data.find((price) => price.recurring?.interval === "month")?.id;
 }
 
+/**
+ * Insert the event into stripe_events. If the row already exists we return
+ * false to signal "Stripe is re-delivering — skip side effects". This
+ * closes the idempotency gap: Stripe retries on any 5xx and may even
+ * re-send the same event after a Connect account sync, so applying side
+ * effects twice can silently overwrite a user's subscription status.
+ */
+async function markEventProcessed(event: Stripe.Event): Promise<boolean> {
+  const rows = await db
+    .insert(stripeEvents)
+    .values({ id: event.id, type: event.type })
+    .onConflictDoNothing({ target: stripeEvents.id })
+    .returning({ id: stripeEvents.id });
+  return rows.length > 0;
+}
+
 async function applyWebhookSideEffects(event: Stripe.Event): Promise<void> {
+  const firstDelivery = await markEventProcessed(event);
+  if (!firstDelivery) {
+    captureMessage(
+      "info",
+      "stripe.webhook",
+      `Skipping duplicate Stripe event ${event.id} (${event.type})`,
+    );
+    return;
+  }
+
   eventBus.emit("stripe.event", {
     type: event.type,
     objectId: event.id,

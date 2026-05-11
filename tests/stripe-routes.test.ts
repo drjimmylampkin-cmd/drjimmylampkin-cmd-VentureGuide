@@ -5,6 +5,51 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 process.env.DATABASE_URL ??=
   "postgresql://postgres:postgres@localhost:5432/ventureguide_test";
 
+const { stripeEventsStore, dbMock } = vi.hoisted(() => {
+  const store = new Set<string>();
+
+  function buildOnConflict() {
+    let pendingValue: { id: string; type: string } | null = null;
+    const builder = {
+      values(row: { id: string; type: string }) {
+        pendingValue = row;
+        return builder;
+      },
+      onConflictDoNothing() {
+        return builder;
+      },
+      returning() {
+        const row = pendingValue;
+        if (!row) return Promise.resolve([]);
+        if (store.has(row.id)) {
+          // ON CONFLICT DO NOTHING returns zero rows for duplicates.
+          return Promise.resolve([]);
+        }
+        store.add(row.id);
+        return Promise.resolve([{ id: row.id }]);
+      },
+    };
+    return builder;
+  }
+
+  return {
+    stripeEventsStore: store,
+    dbMock: {
+      insert: () => buildOnConflict(),
+    },
+  };
+});
+
+vi.mock("../server/db", () => ({ db: dbMock }));
+
+vi.mock("@shared/schema", () => ({
+  stripeEvents: { id: "id", type: "type" },
+}));
+
+vi.mock("drizzle-orm", () => ({
+  eq: (col: string, value: unknown) => ({ [col]: value }),
+}));
+
 vi.mock("../server/storage", () => ({
   storage: {
     updateUser: vi.fn().mockResolvedValue(undefined),
@@ -92,6 +137,7 @@ function createApp(userId?: string) {
 describe("stripe routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    stripeEventsStore.clear();
   });
 
   it("requires authentication before creating a checkout session", async () => {
@@ -280,6 +326,37 @@ describe("stripe routes", () => {
       );
       expect(response.status).toBe(400);
       expect(response.body.error).toMatch(/no active subscription/i);
+    });
+  });
+
+  describe("webhook idempotency", () => {
+    it("skips side effects on duplicate event.id delivery", async () => {
+      const event = {
+        id: "evt_dedupe_1",
+        type: "checkout.session.completed",
+        data: {
+          object: {
+            metadata: { userId: "user_123" },
+            customer: "cus_dedupe",
+          },
+        },
+      };
+
+      const first = await request(createApp())
+        .post("/api/stripe/webhook")
+        .set("stripe-signature", "test_signature")
+        .send(event);
+      expect(first.status).toBe(200);
+      const firstCallCount = vi.mocked(storage.updateUser).mock.calls.length;
+      expect(firstCallCount).toBeGreaterThanOrEqual(1);
+
+      const second = await request(createApp())
+        .post("/api/stripe/webhook")
+        .set("stripe-signature", "test_signature")
+        .send(event);
+      expect(second.status).toBe(200);
+      // updateUser must NOT fire a second time for the same event.
+      expect(vi.mocked(storage.updateUser).mock.calls.length).toBe(firstCallCount);
     });
   });
 });

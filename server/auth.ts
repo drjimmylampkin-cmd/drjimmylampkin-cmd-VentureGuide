@@ -1,8 +1,8 @@
-import bcrypt from 'bcryptjs';
 import { db } from './db';
 import { users } from '@shared/schema';
 import { eq, or } from 'drizzle-orm';
 import { getRoleByEmail, type UserRole } from './roleConfig';
+import { hashPassword, verifyPassword } from './lib/passwords';
 
 export async function authenticateUser(identifier: string, password: string) {
   const normalizedIdentifier = identifier.trim().toLowerCase();
@@ -20,7 +20,7 @@ export async function authenticateUser(identifier: string, password: string) {
     return null;
   }
 
-  const isValid = await bcrypt.compare(password, user.password);
+  const isValid = await verifyPassword(password, user.password);
   if (!isValid) {
     return null;
   }
@@ -35,7 +35,7 @@ export async function createUser(
   password: string,
   role?: UserRole
 ) {
-  const hashedPassword = await bcrypt.hash(password, 12);
+  const hashedPassword = await hashPassword(password);
   const assignedRole = role || getRoleByEmail(email);
 
   const [newUser] = await db.insert(users).values({
