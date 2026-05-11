@@ -1,0 +1,60 @@
+name: Content refresh
+
+# Runs the funding / compliance / resource agents on a schedule so the
+# database stays in sync with authoritative sources without a manual trigger.
+#
+# Required repository secrets:
+#   - DATABASE_URL          (production Postgres connection string)
+#   - OPENAI_API_KEY        (or AI_INTEGRATIONS_OPENAI_API_KEY)
+#   - SESSION_SECRET        (consumed by env.ts validation, any non-empty value)
+
+on:
+  schedule:
+    # Every Monday at 06:00 UTC — early enough to land before US business hours.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "Why are you triggering a manual refresh?"
+        required: false
+        default: "manual run"
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      NODE_ENV: production
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      AI_INTEGRATIONS_OPENAI_API_KEY: ${{ secrets.AI_INTEGRATIONS_OPENAI_API_KEY }}
+      SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify env wiring
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::DATABASE_URL secret is not set"
+            exit 1
+          fi
+          if [ -z "$OPENAI_API_KEY" ] && [ -z "$AI_INTEGRATIONS_OPENAI_API_KEY" ]; then
+            echo "::warning::No OpenAI key configured; refresh will exit early."
+          fi
+
+      - name: Run content-refresh agents
+        run: npx tsx scripts/run-content-refresh.ts

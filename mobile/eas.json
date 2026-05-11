@@ -5,12 +5,24 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "http://localhost:5000"
+      }
     },
     "preview": {
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://staging.ventureguide.com",
+        "EXPO_PUBLIC_WEB_URL": "https://staging.ventureguide.com"
+      }
     },
-    "production": {}
+    "production": {
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://ventureguide.com",
+        "EXPO_PUBLIC_WEB_URL": "https://ventureguide.com"
+      }
+    }
   },
   "submit": {
     "production": {}

@@ -162,7 +162,7 @@ export async function batchProcessWithSSE<T, R>(
       sendEvent({ type: "progress", index, result });
     } catch (error) {
       errors++;
-      results.push(undefined as R); // Placeholder for failed items
+      results.push(undefined as R); // Reserve slot so result indexes stay aligned with input indexes
       sendEvent({
         type: "progress",
         index,

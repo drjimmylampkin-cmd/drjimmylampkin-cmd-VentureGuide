@@ -138,4 +138,148 @@ describe("stripe routes", () => {
       }),
     );
   });
+
+  it("rejects webhook requests without a stripe-signature header", async () => {
+    const response = await request(createApp())
+      .post("/api/stripe/webhook")
+      .send({ type: "checkout.session.completed" });
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toMatch(/stripe-signature/i);
+  });
+
+  it("upgrades a user on customer.subscription.created with active status", async () => {
+    const event = {
+      id: "evt_sub_created",
+      type: "customer.subscription.created",
+      data: {
+        object: {
+          customer: "cus_active",
+          status: "active",
+        },
+      },
+    };
+
+    const response = await request(createApp())
+      .post("/api/stripe/webhook")
+      .set("stripe-signature", "test_signature")
+      .send(event);
+
+    expect(response.status).toBe(200);
+    expect(storage.updateUser).toHaveBeenCalledWith(
+      "user_123",
+      expect.objectContaining({
+        role: "pro",
+        subscriptionStatus: "active",
+        stripeCustomerId: "cus_active",
+      }),
+    );
+  });
+
+  it("downgrades a user on customer.subscription.deleted", async () => {
+    const event = {
+      id: "evt_sub_deleted",
+      type: "customer.subscription.deleted",
+      data: {
+        object: {
+          customer: "cus_deleted",
+          status: "canceled",
+        },
+      },
+    };
+
+    const response = await request(createApp())
+      .post("/api/stripe/webhook")
+      .set("stripe-signature", "test_signature")
+      .send(event);
+
+    expect(response.status).toBe(200);
+    expect(storage.updateUser).toHaveBeenCalledWith(
+      "user_123",
+      expect.objectContaining({
+        role: "user",
+        subscriptionStatus: "inactive",
+      }),
+    );
+  });
+
+  it("downgrades a user on customer.subscription.updated when status becomes canceled", async () => {
+    const event = {
+      id: "evt_sub_updated",
+      type: "customer.subscription.updated",
+      data: {
+        object: {
+          customer: "cus_updated",
+          status: "canceled",
+        },
+      },
+    };
+
+    const response = await request(createApp())
+      .post("/api/stripe/webhook")
+      .set("stripe-signature", "test_signature")
+      .send(event);
+
+    expect(response.status).toBe(200);
+    expect(storage.updateUser).toHaveBeenCalledWith(
+      "user_123",
+      expect.objectContaining({
+        role: "user",
+        subscriptionStatus: "inactive",
+      }),
+    );
+  });
+
+  it("marks subscription past_due (without downgrading) on invoice.payment_failed", async () => {
+    const event = {
+      id: "evt_invoice_failed",
+      type: "invoice.payment_failed",
+      data: {
+        object: {
+          customer: "cus_past_due",
+        },
+      },
+    };
+
+    const response = await request(createApp())
+      .post("/api/stripe/webhook")
+      .set("stripe-signature", "test_signature")
+      .send(event);
+
+    expect(response.status).toBe(200);
+    expect(storage.updateUser).toHaveBeenCalledWith(
+      "user_123",
+      { subscriptionStatus: "past_due" },
+    );
+  });
+
+  it("returns 400 when express.json did not capture a raw body (non-JSON content-type)", async () => {
+    const response = await request(createApp())
+      .post("/api/stripe/webhook")
+      .set("stripe-signature", "test_signature")
+      .set("Content-Type", "text/plain")
+      .send("not json at all");
+
+    // express.json only fires on application/json, so the route's rawBody
+    // guard fires first.
+    expect(response.status).toBe(400);
+    expect(response.body.error).toMatch(/raw request body/i);
+  });
+
+  describe("portal sessions", () => {
+    it("requires authentication", async () => {
+      const response = await request(createApp()).post(
+        "/api/stripe/create-portal-session",
+      );
+      expect(response.status).toBe(401);
+    });
+
+    it("returns 400 when the user has no stripeCustomerId", async () => {
+      const response = await request(createApp("user_123")).post(
+        "/api/stripe/create-portal-session",
+      );
+      expect(response.status).toBe(400);
+      expect(response.body.error).toMatch(/no active subscription/i);
+    });
+  });
 });

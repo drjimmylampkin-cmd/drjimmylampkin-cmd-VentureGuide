@@ -12,22 +12,36 @@ const optionalUrl = z.preprocess(
   z.string().url().optional(),
 );
 
+const portNumber = z.preprocess((value) => {
+  if (typeof value === "string" && value.trim() !== "") {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : value;
+  }
+  return value;
+}, z.number().int().positive().max(65535).default(5000));
+
 const envSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
     .default("development"),
+  PORT: portNumber,
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   SESSION_SECRET: optionalString,
+  ALLOWED_ORIGINS: optionalString,
   REPLIT_DEPLOYMENT: z.enum(["0", "1"]).optional(),
   REPLIT_DOMAINS: optionalString,
   STRIPE_SECRET_KEY: optionalString,
+  STRIPE_PUBLISHABLE_KEY: optionalString,
+  VITE_STRIPE_PUBLIC_KEY: optionalString,
   STRIPE_WEBHOOK_SECRET: optionalString,
+  STRIPE_PRO_PRICE_ID: optionalString,
   OPENAI_API_KEY: optionalString,
   AI_INTEGRATIONS_OPENAI_API_KEY: optionalString,
   AI_INTEGRATIONS_OPENAI_BASE_URL: optionalUrl,
   PASSWORD_RESET_WEBHOOK_URL: optionalUrl,
   PASSWORD_RESET_BASE_URL: optionalUrl,
   OBSERVABILITY_WEBHOOK_URL: optionalUrl,
+  DEV_SEED_USER_PASSWORD: optionalString,
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
@@ -56,6 +70,19 @@ export function getOpenAIApiKey(): string | undefined {
 
 export function getOpenAIBaseUrl(): string | undefined {
   return runtimeEnv.AI_INTEGRATIONS_OPENAI_BASE_URL;
+}
+
+export function getEnvStripePublishableKey(): string | undefined {
+  return runtimeEnv.STRIPE_PUBLISHABLE_KEY ?? runtimeEnv.VITE_STRIPE_PUBLIC_KEY;
+}
+
+export function getAllowedOrigins(): string[] {
+  const raw = runtimeEnv.ALLOWED_ORIGINS;
+  if (!raw) return ["http://localhost:5000"];
+  return raw
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0);
 }
 
 export function getEnvironmentWarnings(): string[] {

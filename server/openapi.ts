@@ -271,38 +271,168 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         },
       },
     },
+    "/conversations/{id}/handoff": {
+      post: {
+        tags: ["Conversations"],
+        summary: "Request human-agent handoff for a conversation",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          "200": { description: "Handoff requested" },
+          "400": { description: "Invalid conversation id" },
+          "404": { description: "Conversation not found" },
+        },
+      },
+    },
+    "/users": {
+      get: {
+        tags: ["Auth"],
+        summary: "List users (admin/developer only)",
+        responses: {
+          "200": { description: "Users" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/auth/forgot-password": {
+      post: {
+        tags: ["Auth"],
+        summary: "Request a password reset link",
+        security: [],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { type: "object", required: ["email"], properties: { email: { type: "string", format: "email" } } } } },
+        },
+        responses: {
+          "200": { description: "Reset request accepted (always 200 to avoid user enumeration)" },
+          "429": { description: "Rate limit exceeded" },
+        },
+      },
+    },
+    "/auth/password-reset-preview": {
+      get: {
+        tags: ["Auth"],
+        summary: "Developer-only: preview pending password-reset tokens",
+        parameters: [{ name: "email", in: "query", required: true, schema: { type: "string", format: "email" } }],
+        responses: {
+          "200": { description: "Preview payload" },
+          "403": { description: "Forbidden in production" },
+        },
+      },
+    },
+    "/auth/reset-password": {
+      post: {
+        tags: ["Auth"],
+        summary: "Complete a password reset using a token",
+        security: [],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { type: "object", required: ["token", "password"], properties: { token: { type: "string" }, password: { type: "string", minLength: 8 } } } } },
+        },
+        responses: {
+          "200": { description: "Password updated" },
+          "400": { description: "Invalid or expired token" },
+        },
+      },
+    },
+    "/auth/verify-email": {
+      get: {
+        tags: ["Auth"],
+        summary: "Verify a user's email via token query param",
+        security: [],
+        parameters: [{ name: "token", in: "query", required: true, schema: { type: "string" } }],
+        responses: {
+          "200": { description: "Email verified" },
+          "400": { description: "Invalid or expired token" },
+        },
+      },
+    },
     "/funding": {
       get: {
         tags: ["Funding"],
-        summary: "List available funding options",
+        summary: "List available funding options (Pro)",
         parameters: [
           { name: "state", in: "query", schema: { type: "string" } },
           { name: "type", in: "query", schema: { type: "string" } },
         ],
         responses: {
           "200": { description: "Funding options", content: { "application/json": { schema: { type: "array", items: { $ref: "#/components/schemas/FundingOption" } } } } },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Pro subscription required" },
+        },
+      },
+    },
+    "/agents/funding/refresh": {
+      post: {
+        tags: ["Funding"],
+        summary: "Trigger a funding-options refresh agent (admin/developer only)",
+        parameters: [{ name: "async", in: "query", schema: { type: "boolean" }, description: "If true, run via background job queue" }],
+        responses: {
+          "200": { description: "Refresh complete" },
+          "202": { description: "Refresh queued" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
         },
       },
     },
     "/resources": {
       get: {
         tags: ["Resources"],
-        summary: "List business resources",
-        parameters: [{ name: "category", in: "query", schema: { type: "string" } }],
+        summary: "List business resources (paginated)",
+        parameters: [
+          { name: "limit", in: "query", schema: { type: "integer", default: 50, maximum: 200 } },
+          { name: "offset", in: "query", schema: { type: "integer", default: 0 } },
+        ],
         responses: {
-          "200": { description: "Resources", content: { "application/json": { schema: { type: "array", items: { $ref: "#/components/schemas/Resource" } } } } },
+          "200": { description: "Resources", content: { "application/json": { schema: { type: "object", properties: { data: { type: "array", items: { $ref: "#/components/schemas/Resource" } }, total: { type: "integer" }, limit: { type: "integer" }, offset: { type: "integer" } } } } } },
         },
       },
     },
-    "/compliance/{state}": {
-      get: {
-        tags: ["Compliance"],
-        summary: "Get compliance requirements for a US state",
-        parameters: [{ name: "state", in: "path", required: true, schema: { type: "string" } }],
-        responses: { "200": { description: "Compliance data" } },
+    "/agents/resources/refresh": {
+      post: {
+        tags: ["Resources"],
+        summary: "Trigger a resource-library refresh agent (admin/developer only)",
+        parameters: [{ name: "async", in: "query", schema: { type: "boolean" } }],
+        responses: {
+          "200": { description: "Refresh complete" },
+          "202": { description: "Refresh queued" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
       },
     },
-    "/documents/templates": {
+    "/compliance/states": {
+      get: {
+        tags: ["Compliance"],
+        summary: "List compliance data for all 50 US states",
+        responses: { "200": { description: "State compliance data" } },
+      },
+    },
+    "/compliance/states/{abbr}": {
+      get: {
+        tags: ["Compliance"],
+        summary: "Get compliance data for a single state",
+        parameters: [{ name: "abbr", in: "path", required: true, schema: { type: "string", minLength: 2, maxLength: 2 } }],
+        responses: {
+          "200": { description: "State compliance data" },
+          "404": { description: "State not found" },
+        },
+      },
+    },
+    "/agents/compliance/refresh": {
+      post: {
+        tags: ["Compliance"],
+        summary: "Trigger a state-compliance refresh agent (admin/developer only)",
+        parameters: [{ name: "async", in: "query", schema: { type: "boolean" } }],
+        responses: {
+          "200": { description: "Refresh complete" },
+          "202": { description: "Refresh queued" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/documents/types": {
       get: {
         tags: ["Documents"],
         summary: "List available document templates",
@@ -314,15 +444,41 @@ export const openApiSpec: OpenAPIV3_1.Document = {
     "/documents/generate": {
       post: {
         tags: ["Documents"],
-        summary: "Generate a document from a template",
+        summary: "Generate a document from a template (Pro)",
         requestBody: {
           required: true,
-          content: { "application/json": { schema: { type: "object", required: ["templateId"], properties: { templateId: { type: "integer" }, variables: { type: "object" } } } } },
+          content: { "application/json": { schema: { type: "object", required: ["slug", "inputs"], properties: { slug: { type: "string" }, inputs: { type: "object" } } } } },
         },
-        responses: { "201": { description: "Generated document" } },
+        responses: {
+          "201": { description: "Generated document" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Pro subscription required" },
+        },
       },
     },
-    "/tools/generate-name": {
+    "/user/documents": {
+      get: {
+        tags: ["Documents"],
+        summary: "List the authenticated user's saved documents",
+        responses: {
+          "200": { description: "Saved documents" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
+    "/user/documents/{id}": {
+      delete: {
+        tags: ["Documents"],
+        summary: "Delete one of the authenticated user's saved documents",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          "204": { description: "Deleted" },
+          "401": { description: "Unauthenticated" },
+          "404": { description: "Document not found" },
+        },
+      },
+    },
+    "/tools/name-generator": {
       post: {
         tags: ["Tools"],
         summary: "AI-powered business name generator",
@@ -332,39 +488,77 @@ export const openApiSpec: OpenAPIV3_1.Document = {
             "application/json": {
               schema: {
                 type: "object",
-                required: ["industry", "keywords", "style"],
+                required: ["industry"],
                 properties: {
                   industry: { type: "string" },
-                  keywords: { type: "array", items: { type: "string" } },
-                  style: { type: "string" },
-                  count: { type: "integer", minimum: 1, maximum: 10 },
+                  keywords: { type: "string" },
+                  state: { type: "string" },
+                  entityType: { type: "string", enum: ["LLC", "Corporation", "Both"] },
                 },
               },
             },
           },
         },
-        responses: { "200": { description: "Name suggestions" } },
+        responses: {
+          "200": { description: "Filtered name suggestions" },
+          "400": { description: "Invalid request" },
+          "502": { description: "AI returned an unexpected response" },
+          "503": { description: "AI service not configured" },
+        },
       },
     },
     "/partners": {
       get: {
         tags: ["Partners"],
         summary: "List partner companies",
+        security: [],
+        parameters: [
+          { name: "category", in: "query", schema: { type: "string" } },
+          { name: "wizardStep", in: "query", schema: { type: "integer" } },
+        ],
         responses: {
           "200": { description: "Partners", content: { "application/json": { schema: { type: "array", items: { $ref: "#/components/schemas/Partner" } } } } },
+        },
+      },
+    },
+    "/partners/{id}/redirect": {
+      get: {
+        tags: ["Partners"],
+        summary: "Tracked redirect to an affiliate URL (logs partnerClicks)",
+        security: [],
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "integer" } },
+          { name: "ref", in: "query", schema: { type: "string" } },
+        ],
+        responses: {
+          "302": { description: "Redirected to affiliate URL" },
+          "400": { description: "Invalid partner id" },
+          "404": { description: "Partner not found" },
         },
       },
     },
     "/wizard/progress": {
       get: {
         tags: ["Wizard"],
-        summary: "Get business setup wizard progress",
-        responses: { "200": { description: "Progress data" } },
+        summary: "Get business-formation wizard progress (Pro)",
+        responses: {
+          "200": { description: "Progress data" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Pro subscription required" },
+        },
       },
-      post: {
+      put: {
         tags: ["Wizard"],
-        summary: "Save wizard progress",
-        responses: { "200": { description: "Progress saved" } },
+        summary: "Save wizard progress (Pro)",
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { type: "object", properties: { currentStep: { type: "integer" }, data: { type: "object" }, completed: { type: "boolean" } } } } },
+        },
+        responses: {
+          "200": { description: "Progress saved" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Pro subscription required" },
+        },
       },
     },
     "/stripe/config": {
@@ -396,12 +590,119 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         },
       },
     },
+    "/stripe/create-portal-session": {
+      post: {
+        tags: ["Stripe"],
+        summary: "Create a Stripe Customer Portal session",
+        responses: {
+          "200": { description: "Portal URL" },
+          "400": { description: "User has no active Stripe customer" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
     "/stripe/webhook": {
       post: {
         tags: ["Stripe"],
-        summary: "Stripe webhook receiver",
+        summary: "Stripe webhook receiver (signature-verified)",
         security: [],
-        responses: { "200": { description: "Event processed" } },
+        responses: {
+          "200": { description: "Event processed" },
+          "400": { description: "Missing/invalid signature or raw body" },
+        },
+      },
+    },
+    "/email-leads": {
+      post: {
+        tags: ["Marketing"],
+        summary: "Capture an email lead from a public form",
+        security: [],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { type: "object", required: ["email", "source"], properties: { email: { type: "string", format: "email" }, source: { type: "string" }, context: { type: "object" } } } } },
+        },
+        responses: {
+          "201": { description: "Lead captured" },
+          "400": { description: "Validation error" },
+        },
+      },
+    },
+    "/admin/email-leads": {
+      get: {
+        tags: ["Admin"],
+        summary: "List captured email leads (admin only)",
+        parameters: [
+          { name: "source", in: "query", schema: { type: "string" } },
+          { name: "limit", in: "query", schema: { type: "integer", default: 50, maximum: 200 } },
+          { name: "offset", in: "query", schema: { type: "integer", default: 0 } },
+        ],
+        responses: {
+          "200": { description: "Lead list with total count" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/user/checklist": {
+      get: {
+        tags: ["Checklist"],
+        summary: "Get the authenticated user's post-formation checklist progress",
+        responses: {
+          "200": { description: "Completed item ids" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+      put: {
+        tags: ["Checklist"],
+        summary: "Update the authenticated user's checklist progress",
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { type: "object", required: ["completedItems"], properties: { completedItems: { type: "array", items: { type: "string" } } } } } },
+        },
+        responses: {
+          "200": { description: "Updated" },
+          "201": { description: "Created on first call" },
+          "400": { description: "completedItems must be an array" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
+    "/metrics": {
+      get: {
+        tags: ["System"],
+        summary: "In-memory request/latency metrics snapshot",
+        security: [],
+        responses: { "200": { description: "Metrics snapshot" } },
+      },
+    },
+    "/jobs": {
+      get: {
+        tags: ["System"],
+        summary: "List recent background jobs",
+        responses: { "200": { description: "Recent jobs" } },
+      },
+    },
+    "/jobs/{jobId}": {
+      get: {
+        tags: ["System"],
+        summary: "Get a single background job by id",
+        parameters: [{ name: "jobId", in: "path", required: true, schema: { type: "string" } }],
+        responses: {
+          "200": { description: "Job details" },
+          "404": { description: "Job not found" },
+        },
+      },
+    },
+    "/observability/client-error": {
+      post: {
+        tags: ["System"],
+        summary: "Forward an error event from the browser to server-side observability",
+        security: [],
+        requestBody: {
+          required: false,
+          content: { "application/json": { schema: { type: "object", additionalProperties: true } } },
+        },
+        responses: { "202": { description: "Accepted" } },
       },
     },
   },

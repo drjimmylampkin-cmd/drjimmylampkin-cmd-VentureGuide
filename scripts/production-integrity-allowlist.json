@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "notes": [
+    "Allowlist entries exempt specific files/lines from production-integrity checks.",
+    "Add entries only for legitimate uses (animation seeds, sampling, etc.).",
+    "Do NOT use allowlist entries to mask real placeholder implementations.",
+    "Each pattern entry: { file: <glob>, pattern?: <rule id regex>, reason: <why> }",
+    "If pattern is omitted, ALL rule violations in that file are suppressed.",
+    "Rule IDs are listed in scripts/check-production-integrity.ts (PATTERN_RULES)."
+  ],
+  "patternExemptions": [
+    {
+      "file": "client/src/components/ui/sidebar.tsx",
+      "pattern": "math-random",
+      "reason": "Skeleton width seed for shadcn sidebar loading placeholder animation."
+    },
+    {
+      "file": "client/src/components/ui-custom/**",
+      "pattern": "math-random",
+      "reason": "Animation seeds and ephemeral IDs in custom UI components."
+    },
+    {
+      "file": "client/src/hooks/**",
+      "pattern": "math-random",
+      "reason": "Toast/notification ID generation."
+    },
+    {
+      "file": "server/lib/observability.ts",
+      "pattern": "math-random",
+      "reason": "Trace/log sampling decisions."
+    },
+    {
+      "file": "server/observability.ts",
+      "pattern": "math-random",
+      "reason": "Trace/log sampling decisions."
+    },
+    {
+      "file": "server/jobQueue.ts",
+      "pattern": "math-random",
+      "reason": "Backoff jitter."
+    },
+    {
+      "file": "mobile/src/platform/fileAccess.ts",
+      "pattern": "math-random",
+      "reason": "Random suffix for temp filenames."
+    }
+  ],
+  "fileExemptions": [
+    {
+      "file": "**/*.test.ts",
+      "reason": "Test files legitimately use mock/stub/fake terminology."
+    },
+    {
+      "file": "**/*.spec.ts",
+      "reason": "Test files legitimately use mock/stub/fake terminology."
+    },
+    {
+      "file": "tests/**",
+      "reason": "Test directory."
+    },
+    {
+      "file": "scripts/**",
+      "reason": "Tooling scripts (including this scanner) reference banned terms by design."
+    },
+    {
+      "file": "script/**",
+      "reason": "Build tooling."
+    }
+  ],
+  "routerMountExemptions": [],
+  "pageReachabilityExemptions": [
+    {
+      "file": "client/src/pages/not-found.tsx",
+      "reason": "Catch-all fallback rendered without an explicit path."
+    }
+  ],
+  "mobileScreenMountExemptions": []
+}
