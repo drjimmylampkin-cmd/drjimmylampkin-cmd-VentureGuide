@@ -11,21 +11,34 @@ const expoExtra = (Constants.expoConfig?.extra ?? {}) as {
 
 const normalizeUrl = (value: string): string => value.replace(/\/$/, "");
 
+// Build-time env vars (EXPO_PUBLIC_*) take precedence over the static
+// values baked into app.json so EAS profiles (preview, production) can
+// point at different backends without rebuilding the manifest.
+const envApiUrl = process.env.EXPO_PUBLIC_API_URL;
+const envWebUrl = process.env.EXPO_PUBLIC_WEB_URL;
+const envPrivacyUrl = process.env.EXPO_PUBLIC_PRIVACY_URL;
+const envTermsUrl = process.env.EXPO_PUBLIC_TERMS_URL;
+
 export const WEB_BASE_URL = normalizeUrl(
-  expoExtra.webUrl || "https://ventureguide.com",
+  envWebUrl || expoExtra.webUrl || "https://ventureguide.com",
 );
-export const PRIVACY_URL = expoExtra.privacyUrl || `${WEB_BASE_URL}/privacy`;
-export const TERMS_URL = expoExtra.termsUrl || `${WEB_BASE_URL}/terms`;
+export const PRIVACY_URL =
+  envPrivacyUrl || expoExtra.privacyUrl || `${WEB_BASE_URL}/privacy`;
+export const TERMS_URL =
+  envTermsUrl || expoExtra.termsUrl || `${WEB_BASE_URL}/terms`;
 
 const getBaseUrl = (): string => {
   if (__DEV__) {
+    // Dev override: EXPO_PUBLIC_API_URL still wins, e.g. when pointing at
+    // a tunnel for testing on a physical device.
+    if (envApiUrl) return normalizeUrl(envApiUrl);
     if (Platform.OS === "android") {
       return "http://10.0.2.2:5000";
     }
     return "http://localhost:5000";
   }
 
-  return normalizeUrl(expoExtra.apiUrl || WEB_BASE_URL);
+  return normalizeUrl(envApiUrl || expoExtra.apiUrl || WEB_BASE_URL);
 };
 
 export const API_BASE_URL = getBaseUrl();

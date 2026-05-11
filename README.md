@@ -102,10 +102,10 @@ See `mobile/README.md` and the docs in `mobile/docs/` for mobile-specific guidan
 Verified as of May 2026 on `claude/analyze-app-documentation-hAa9E`:
 
 - Type check, vitest suite (52 tests), production-integrity scanner, and build all pass cleanly. No merge-conflict markers remain in tracked files.
-- The mobile app's stack navigator mounts every screen in `mobile/src/screens/` (Home, Formation, Resources, Funding, Settings as tabs; Chat, Checklist, Compliance, Documents, Partners, StepDetail, CompetitorDetail as stack routes).
-- Mobile document generation still routes users to the web app for full rendering. Native generation is a candidate for future work.
-- `mobile/app.json` and `mobile/src/shared/api.ts` use environment-driven fallbacks; verify the production EAS profile and `EXPO_PUBLIC_API_URL` before publishing.
-- Stripe checkout / billing portal / webhook handlers are implemented and covered by tests; verify with live Stripe keys in a staging environment before a public launch.
+- The mobile app's stack navigator mounts every screen in `mobile/src/screens/` (Home, Formation, Resources, Funding, Settings as tabs; Chat, Checklist, Compliance, Documents, Partners, StepDetail, CompetitorDetail as stack routes). Dark mode is wired through `useThemePreference` and persisted via `StorageService`.
+- Mobile document generation runs natively against `/api/documents/generate`; the "Open in web" link is a fallback, not the primary path.
+- `mobile/src/shared/api.ts` reads `EXPO_PUBLIC_API_URL` / `EXPO_PUBLIC_WEB_URL` first, falling back to `app.json` `extra` values. EAS profiles in `mobile/eas.json` set these per environment.
+- Stripe checkout, billing portal, and webhooks (`checkout.session.completed`, `customer.subscription.created/updated/deleted`, `invoice.payment_failed`) are implemented and covered by tests. Verify with live Stripe keys in a staging environment before a public launch.
 
 ## Developer Notes
 

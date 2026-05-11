@@ -90,7 +90,7 @@ Preferred communication style: Simple, everyday language.
 
 ## Current Engineering Risks (May 2026)
 
-- Stripe checkout, billing portal, and webhook signature verification are implemented and unit-tested, but should be exercised end-to-end against live test keys before a public launch.
-- The Expo app reads its API base URL from `EXPO_PUBLIC_API_URL` with a development fallback. Verify the EAS production profile sets the correct URL before publishing.
-- The mobile document flow still hands users off to the web app for final rendering; in-app generation is a candidate for future work.
-- The production-integrity scanner (`npm run quality:all`) is wired into CI and currently reports zero violations across `client/src`, `server`, `shared`, and `mobile/src`. Keep it green when adding code.
+- Stripe checkout, billing portal, and webhook handlers (`checkout.session.completed`, `customer.subscription.created/updated/deleted`, `invoice.payment_failed`) are implemented with signature verification and Supertest coverage. Exercise end-to-end against live test keys before a public launch.
+- The Expo app reads its API base URL from `EXPO_PUBLIC_API_URL` first and falls back to `app.json` `extra`. Per-profile values are set in `mobile/eas.json` (`development` → localhost, `preview` → staging, `production` → ventureguide.com).
+- The mobile document flow generates natively via `/api/documents/generate`; the "Open in web" link is a fallback. In-app PDF rendering is the next candidate.
+- The production-integrity scanner (`npm run quality:all`) and the route/page/screen mount verifier are wired into CI and currently report zero violations across `client/src`, `server`, `shared`, and `mobile/src`. Keep them green when adding code.
