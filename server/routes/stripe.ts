@@ -80,6 +80,7 @@ async function applyWebhookSideEffects(event: Stripe.Event): Promise<void> {
   }
 
   if (
+    event.type === "customer.subscription.created" ||
     event.type === "customer.subscription.updated" ||
     event.type === "customer.subscription.deleted"
   ) {
@@ -100,6 +101,25 @@ async function applyWebhookSideEffects(event: Stripe.Event): Promise<void> {
       role: isActive ? "pro" : "user",
       subscriptionStatus: isActive ? "active" : "inactive",
       stripeCustomerId: customerId,
+    });
+    return;
+  }
+
+  if (event.type === "invoice.payment_failed") {
+    const invoice = event.data.object as Stripe.Invoice;
+    const customerId =
+      typeof invoice.customer === "string" ? invoice.customer : null;
+
+    if (!customerId) return;
+
+    const user = await storage.getUserByStripeCustomerId(customerId);
+    if (!user) return;
+
+    // Mark the account as past_due so the dashboard can surface a banner,
+    // but keep the user's role as "pro" until the subscription itself is
+    // canceled (Stripe typically retries before firing subscription.deleted).
+    await storage.updateUser(user.id, {
+      subscriptionStatus: "past_due",
     });
   }
 }
@@ -245,7 +265,7 @@ export function registerStripeRoutes(app: Express): void {
 
     // Verify signature before applying side effects to prevent spoofed webhooks
     let event: Stripe.Event;
-    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+    const webhookSecret = runtimeEnv.STRIPE_WEBHOOK_SECRET;
     if (webhookSecret) {
       try {
         const stripe = await getUncachableStripeClient();
