@@ -10,6 +10,7 @@
  */
 
 import { captureMessage, captureException } from "./observability";
+import { runtimeEnv } from "../env";
 
 type IORedisClient = import("ioredis").default;
 
@@ -18,12 +19,20 @@ let _connecting: Promise<IORedisClient | null> | null = null;
 let _healthy = false;
 
 function resolveUrl(): string | undefined {
-  return process.env.REDIS_URL || undefined;
+  return runtimeEnv.REDIS_URL;
 }
 
 export async function getRedisClient(): Promise<IORedisClient | null> {
   if (_client && _client.status === "ready") return _client;
   if (_connecting) return _connecting;
+
+  // Clean up stale client whose connection dropped — its internal
+  // retryStrategy keeps it alive forever, leaking resources.
+  if (_client) {
+    const stale = _client;
+    _client = null;
+    stale.disconnect();
+  }
 
   const url = resolveUrl();
   if (!url) return null;
