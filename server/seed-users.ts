@@ -11,18 +11,6 @@ import {
 import { runtimeEnv } from './env';
 import { captureMessage } from './lib/observability';
 
-export async function ensureDefaultUsers() {
-  const password = getDefaultUsersPassword();
-
-  if (!password) {
-    console.warn(
-      `Skipping default user seeding: ${DEFAULT_USERS_PASSWORD_ENV} is not configured.`,
-    );
-    return;
-  }
-
-  const hashedPassword = await bcrypt.hash(password, 10);
-
 /**
  * Resolve the seed password.
  *

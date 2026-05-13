@@ -155,14 +155,15 @@ export function isHealthy(): boolean {
 }
 
 export async function disconnect(): Promise<void> {
-  if (_client) {
-    try {
-      await _client.quit();
-    } catch {
-      _client.disconnect();
-    }
+  const client = _client;
+  if (client) {
     _client = null;
     _healthy = false;
+    try {
+      await client.quit();
+    } catch {
+      client.disconnect();
+    }
     captureMessage("info", "redis", "Redis disconnected");
   }
 }
