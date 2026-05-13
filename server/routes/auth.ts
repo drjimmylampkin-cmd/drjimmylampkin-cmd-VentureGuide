@@ -415,7 +415,7 @@ export function registerAuthRoutes(app: Express): void {
           .json({ error: "Invalid or expired reset token" });
       }
 
-      const hashedPassword = await bcrypt.hash(password, 10);
+      const hashedPassword = await bcrypt.hash(password, 12);
       await db
         .update(usersTable)
         .set({

@@ -41,7 +41,7 @@ const envSchema = z.object({
   PASSWORD_RESET_WEBHOOK_URL: optionalUrl,
   PASSWORD_RESET_BASE_URL: optionalUrl,
   OBSERVABILITY_WEBHOOK_URL: optionalUrl,
-  DEV_SEED_USER_PASSWORD: optionalString,
+  DEFAULT_USERS_PASSWORD: optionalString,
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
