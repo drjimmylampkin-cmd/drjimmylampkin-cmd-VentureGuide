@@ -8,16 +8,21 @@ import {
   Switch,
   Alert,
   Linking,
+  TextInput,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import { StorageService } from "../platform/storage";
 import { NotificationService } from "../platform/notifications";
 import { PRIVACY_URL, TERMS_URL } from "../shared/api";
+import { getCurrentUser, login, logout, type MobileUser } from "../shared/auth";
 import { useThemePreference, type Palette } from "../shared/theme";
 
 export default function SettingsScreen() {
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [mobileUser, setMobileUser] = useState<MobileUser | null>(null);
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
   const { darkModeEnabled, toggleDarkMode, palette } = useThemePreference();
   const styles = createStyles(palette);
 
@@ -28,6 +33,23 @@ export default function SettingsScreen() {
   const loadSettings = async () => {
     const notifications = await StorageService.get("notificationsEnabled");
     setNotificationsEnabled(notifications === "true");
+    setMobileUser(await getCurrentUser());
+  };
+
+  const handleLogin = async () => {
+    try {
+      const user = await login(identifier, password);
+      setMobileUser(user);
+      setPassword("");
+      Alert.alert("Signed in", `Welcome back, ${user.username}`);
+    } catch (error) {
+      Alert.alert("Sign in failed", error instanceof Error ? error.message : "Please try again.");
+    }
+  };
+
+  const handleLogout = async () => {
+    await logout();
+    setMobileUser(null);
   };
 
   const handleNotificationToggle = async (value: boolean) => {
@@ -83,6 +105,41 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView style={styles.container}>
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Account Sync</Text>
+        {mobileUser ? (
+          <View style={styles.accountBox}>
+            <Text style={styles.settingLabel}>{mobileUser.username}</Text>
+            <Text style={styles.settingDescription}>{mobileUser.email}</Text>
+            <TouchableOpacity style={styles.primaryButton} onPress={handleLogout}>
+              <Text style={styles.primaryButtonText}>Sign Out</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <View style={styles.accountBox}>
+            <TextInput
+              style={styles.input}
+              placeholder="Email or username"
+              placeholderTextColor={palette.muted}
+              autoCapitalize="none"
+              value={identifier}
+              onChangeText={setIdentifier}
+            />
+            <TextInput
+              style={styles.input}
+              placeholder="Password"
+              placeholderTextColor={palette.muted}
+              secureTextEntry
+              value={password}
+              onChangeText={setPassword}
+            />
+            <TouchableOpacity style={styles.primaryButton} onPress={handleLogin}>
+              <Text style={styles.primaryButtonText}>Sign In to Sync</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+      </View>
+
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Preferences</Text>
 
@@ -257,6 +314,30 @@ const createStyles = (palette: Palette) =>
       fontSize: 13,
       color: palette.subtext,
       marginTop: 2,
+    },
+    accountBox: {
+      paddingBottom: 16,
+      gap: 10,
+    },
+    input: {
+      borderWidth: 1,
+      borderColor: palette.border,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      color: palette.text,
+      backgroundColor: palette.background,
+    },
+    primaryButton: {
+      backgroundColor: palette.accent,
+      borderRadius: 10,
+      paddingVertical: 12,
+      alignItems: "center",
+      marginTop: 4,
+    },
+    primaryButtonText: {
+      color: "#fff",
+      fontWeight: "600",
     },
     aboutInfo: {
       paddingVertical: 20,

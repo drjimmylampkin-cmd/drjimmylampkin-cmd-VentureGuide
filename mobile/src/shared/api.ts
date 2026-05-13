@@ -59,6 +59,7 @@ export async function apiRequest<T>(
     method,
     headers,
     body: data ? JSON.stringify(data) : undefined,
+    credentials: "include",
   };
 
   const response = await fetch(url, config);

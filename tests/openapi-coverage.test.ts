@@ -7,9 +7,10 @@ import { openApiSpec } from "../server/openapi";
 const REPO_ROOT = resolve(__dirname, "..");
 const ROUTE_FILES = [
   "server/routes.ts",
-  ...["auth", "checklist", "compliance", "conversations", "documents", "email-leads", "funding", "partners", "resources", "stripe", "tools", "wizard"].map(
+  ...["admin", "auth", "checklist", "compliance", "compliance-reminders", "conversations", "documents", "email-leads", "funding", "mobile", "partners", "resources", "stripe", "tools", "wizard"].map(
     (n) => `server/routes/${n}.ts`,
   ),
+  "server/replit_integrations/image/routes.ts",
 ];
 
 const ROUTE_LITERAL_RE =

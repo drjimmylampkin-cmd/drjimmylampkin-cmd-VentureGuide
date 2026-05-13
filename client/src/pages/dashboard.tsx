@@ -159,15 +159,7 @@ export default function Dashboard() {
   });
 
   const handleDownload = (doc: SavedDocumentData) => {
-    const blob = new Blob([doc.content], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${doc.title.replace(/[^a-zA-Z0-9\s-]/g, "").replace(/\s+/g, "_")}.txt`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    window.location.href = `/api/user/documents/${doc.id}/download?format=txt`;
   };
 
   if (loading || !user) return null;

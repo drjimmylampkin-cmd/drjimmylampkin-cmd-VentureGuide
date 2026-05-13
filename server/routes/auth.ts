@@ -16,6 +16,7 @@ import {
   deliverPasswordResetEmail,
   isPrivilegedSupportSession,
 } from "../services/password-reset";
+import { issueEmailVerification } from "../services/email-verification";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
 
@@ -45,6 +46,7 @@ export function getSessionUserId(req: Request): string | null {
 
 export function registerAuthRoutes(app: Express): void {
   app.post("/api/auth/register", async (req: Request, res: Response) => {
+    const requestId = (req as Request & { requestId?: string }).requestId;
     try {
       let { username, email, password } = req.body;
 
@@ -94,6 +96,23 @@ export function registerAuthRoutes(app: Express): void {
       }
 
       const user = await createUser(username, email, password);
+      let verificationDelivery: "email" | "admin-review" = "admin-review";
+      let verificationUrl: string | undefined;
+      try {
+        const issued = await issueEmailVerification({
+          userId: user.id,
+          email: user.email,
+          origin: getRequestOrigin(req),
+          requestId,
+        });
+        verificationDelivery = issued.delivery;
+        verificationUrl = issued.verificationUrl;
+      } catch (deliveryError) {
+        captureException(deliveryError, "auth.registration.email-verification", {
+          email,
+          requestId,
+        });
+      }
 
       return req.session.regenerate((regenerateErr) => {
         if (regenerateErr) {
@@ -118,6 +137,12 @@ export function registerAuthRoutes(app: Express): void {
 
           return res.status(201).json({
             success: true,
+            verificationDelivery,
+            ...(verificationDelivery === "admin-review" &&
+            verificationUrl &&
+            process.env.NODE_ENV !== "production"
+              ? { debug: { verificationUrl } }
+              : {}),
             user: {
               id: user.id,
               username: user.username,
@@ -335,6 +360,44 @@ export function registerAuthRoutes(app: Express): void {
     }
   });
 
+  app.post("/api/auth/resend-verification", async (req: Request, res: Response) => {
+    const requestId = (req as Request & { requestId?: string }).requestId;
+    try {
+      const userId = getSessionUserId(req);
+      if (!userId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+
+      const user = await getUserById(userId);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      if (user.emailVerified === "true") {
+        return res.json({ success: true, message: "Email already verified" });
+      }
+
+      const issued = await issueEmailVerification({
+        userId: user.id,
+        email: user.email,
+        origin: getRequestOrigin(req),
+        requestId,
+      });
+
+      res.json({
+        success: true,
+        delivery: issued.delivery,
+        message: "Verification email queued",
+        ...(issued.delivery === "admin-review" && process.env.NODE_ENV !== "production"
+          ? { debug: { verificationUrl: issued.verificationUrl } }
+          : {}),
+      });
+    } catch (error) {
+      captureException(error, "auth.resend-verification", { requestId });
+      res.status(500).json({ error: "Failed to resend verification email" });
+    }
+  });
+
   app.get(
     "/api/auth/password-reset-preview",
     async (req: Request, res: Response) => {
@@ -447,13 +510,21 @@ export function registerAuthRoutes(app: Express): void {
         .where(eq(usersTable.emailVerificationToken, token))
         .limit(1);
 
-      if (!user) {
+      if (
+        !user ||
+        !user.emailVerificationExpiry ||
+        user.emailVerificationExpiry < new Date()
+      ) {
         return res.status(400).json({ error: "Invalid verification token" });
       }
 
       await db
         .update(usersTable)
-        .set({ emailVerified: "true", emailVerificationToken: null })
+        .set({
+          emailVerified: "true",
+          emailVerificationToken: null,
+          emailVerificationExpiry: null,
+        })
         .where(eq(usersTable.id, user.id));
 
       res.json({ success: true, message: "Email verified successfully" });

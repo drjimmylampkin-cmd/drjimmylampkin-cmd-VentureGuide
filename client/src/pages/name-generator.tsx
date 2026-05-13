@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Layout } from "@/components/layout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,19 @@ export default function NameGenerator() {
   const [error, setError] = useState<string | null>(null);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
   const [generateCount, setGenerateCount] = useState(0);
+  const [serverLimit, setServerLimit] = useState(5);
+
+  useEffect(() => {
+    fetch("/api/tools/usage", { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.data?.tool === "name-generator") {
+          setGenerateCount(data.data.count ?? 0);
+          setServerLimit(data.data.limit ?? 5);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
 
   const handleGenerate = async () => {
     if (!industry) return;
@@ -57,6 +70,7 @@ export default function NameGenerator() {
           keywords: keywords || undefined,
           state: state || undefined,
           entityType: entityType || undefined,
+          nameStyle: nameStyle || undefined,
         }),
       });
 
@@ -66,7 +80,8 @@ export default function NameGenerator() {
         return;
       }
       setNames(data.data);
-      setGenerateCount(prev => prev + 1);
+      setGenerateCount(data.usage?.count ?? generateCount + 1);
+      setServerLimit(data.usage?.limit ?? serverLimit);
     } catch {
       setError("Network error. Please try again.");
     } finally {
@@ -183,7 +198,7 @@ export default function NameGenerator() {
 
                 <Button
                   onClick={handleGenerate}
-                  disabled={!industry || loading || (!isPro && generateCount >= 5)}
+                  disabled={!industry || loading || (!isPro && generateCount >= serverLimit)}
                   className="w-full bg-brand-600 hover:bg-brand-700"
                   data-testid="button-generate-names"
                 >
@@ -203,7 +218,7 @@ export default function NameGenerator() {
                 {!isPro && (
                   <div className="text-center">
                     <p className="text-xs text-slate-400">
-                      {generateCount}/5 free generations used
+                      {generateCount}/{serverLimit} free generations used
                     </p>
                     {generateCount >= 3 && (
                       <Link href="/pricing">

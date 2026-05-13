@@ -5,11 +5,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 process.env.DATABASE_URL ??=
   "postgresql://postgres:postgres@localhost:5432/ventureguide_test";
 
-const { listAllMock, createMock, getMessagesMock, saveAssistantMessageMock } = vi.hoisted(() => ({
+const { listAllMock, createMock, getMessagesMock, saveAssistantMessageMock, dbConversationRows, dbInsertMock } = vi.hoisted(() => ({
   listAllMock: vi.fn(),
   createMock: vi.fn(),
   getMessagesMock: vi.fn(),
   saveAssistantMessageMock: vi.fn(),
+  dbConversationRows: [] as Array<{ id: number; status: string; title: string; userId?: string }>,
+  dbInsertMock: vi.fn(),
 }));
 
 vi.mock("../server/services/conversation.service", () => ({
@@ -28,21 +30,30 @@ vi.mock("../server/db", () => ({
   db: {
     select: () => ({
       from: () => ({
-        where: () => Promise.resolve([{ id: 7, status: "active", title: "x" }]),
+        where: () => ({
+          limit: () => Promise.resolve(dbConversationRows),
+        }),
       }),
     }),
     update: () => ({
       set: () => ({ where: () => Promise.resolve() }),
     }),
+    insert: dbInsertMock,
   },
 }));
 
 vi.mock("@shared/schema", () => ({
-  conversations: { id: "id", status: "status" },
+  conversations: { id: "id", status: "status", userId: "userId" },
+  handoffRequests: {},
 }));
 
 vi.mock("drizzle-orm", () => ({
+  and: (...clauses: unknown[]) => ({ and: clauses }),
   eq: (column: string, value: unknown) => ({ [column]: value }),
+}));
+
+vi.mock("../server/lib/event-bus", () => ({
+  eventBus: { emit: vi.fn() },
 }));
 
 vi.mock("../server/lib/observability", () => ({
@@ -76,6 +87,12 @@ describe("conversations routes", () => {
     createMock.mockReset();
     getMessagesMock.mockReset();
     saveAssistantMessageMock.mockReset();
+    dbConversationRows.splice(0, dbConversationRows.length);
+    dbConversationRows.push({ id: 7, status: "active", title: "x", userId: "user_a" });
+    dbInsertMock.mockReset();
+    dbInsertMock.mockReturnValue({
+      values: () => ({ returning: () => Promise.resolve([{ id: 22 }]) }),
+    });
   });
 
   describe("GET /api/conversations", () => {
@@ -126,19 +143,33 @@ describe("conversations routes", () => {
       expect(response.status).toBe(400);
     });
 
+    it("requires authentication before reading messages", async () => {
+      const response = await request(createApp()).get("/api/conversations/7/messages");
+      expect(response.status).toBe(401);
+      expect(getMessagesMock).not.toHaveBeenCalled();
+    });
+
     it("returns messages for a valid conversation id", async () => {
       getMessagesMock.mockResolvedValue([{ id: 1, role: "user", content: "hi" }]);
-      const response = await request(createApp()).get("/api/conversations/7/messages");
+      const response = await request(createApp("user_a")).get("/api/conversations/7/messages");
       expect(response.status).toBe(200);
       expect(getMessagesMock).toHaveBeenCalledWith(7);
+    });
+
+    it("does not leak another user's conversation messages", async () => {
+      dbConversationRows.splice(0, dbConversationRows.length);
+      const response = await request(createApp("user_b")).get("/api/conversations/7/messages");
+      expect(response.status).toBe(404);
+      expect(getMessagesMock).not.toHaveBeenCalled();
     });
   });
 
   describe("POST /api/conversations/:id/handoff", () => {
     it("returns 404 for unknown conversation id once db lookup fails (mocked to return rows here)", async () => {
-      const response = await request(createApp()).post("/api/conversations/7/handoff");
+      const response = await request(createApp("user_a")).post("/api/conversations/7/handoff");
       expect(response.status).toBe(200);
       expect(saveAssistantMessageMock).toHaveBeenCalled();
+      expect(response.body.handoffId).toBe(22);
     });
   });
 });

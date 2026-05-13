@@ -347,6 +347,44 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         },
       },
     },
+    "/auth/resend-verification": {
+      post: {
+        tags: ["Auth"],
+        summary: "Re-send the authenticated user's email verification message",
+        responses: {
+          "200": { description: "Verification queued" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
+    "/mobile/auth/login": {
+      post: {
+        tags: ["Mobile"],
+        summary: "Create a mobile session",
+        security: [],
+        responses: {
+          "200": { description: "Authenticated" },
+          "401": { description: "Invalid credentials" },
+        },
+      },
+    },
+    "/mobile/auth/logout": {
+      post: {
+        tags: ["Mobile"],
+        summary: "Destroy the current mobile session",
+        responses: { "200": { description: "Signed out" } },
+      },
+    },
+    "/mobile/me": {
+      get: {
+        tags: ["Mobile"],
+        summary: "Return the current mobile user",
+        responses: {
+          "200": { description: "Current user" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
     "/funding": {
       get: {
         tags: ["Funding"],
@@ -360,6 +398,40 @@ export const openApiSpec: OpenAPIV3_1.Document = {
           "401": { description: "Unauthenticated" },
           "403": { description: "Pro subscription required" },
         },
+      },
+    },
+    "/user/funding-profile": {
+      get: {
+        tags: ["Funding"],
+        summary: "Get the user's funding personalization profile",
+        responses: { "200": { description: "Funding profile" }, "401": { description: "Unauthenticated" } },
+      },
+      put: {
+        tags: ["Funding"],
+        summary: "Update the user's funding personalization profile",
+        responses: { "200": { description: "Updated profile" }, "401": { description: "Unauthenticated" } },
+      },
+    },
+    "/funding/recommendations": {
+      get: {
+        tags: ["Funding"],
+        summary: "List personalized funding recommendations",
+        responses: { "200": { description: "Recommended funding options" }, "401": { description: "Unauthenticated" } },
+      },
+    },
+    "/user/saved-funding-options": {
+      post: {
+        tags: ["Funding"],
+        summary: "Save a funding option",
+        responses: { "201": { description: "Saved" }, "401": { description: "Unauthenticated" } },
+      },
+    },
+    "/user/saved-funding-options/{id}": {
+      delete: {
+        tags: ["Funding"],
+        summary: "Remove a saved funding option",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: { "200": { description: "Removed" }, "404": { description: "Not found" } },
       },
     },
     "/agents/funding/refresh": {
@@ -441,6 +513,17 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         },
       },
     },
+    "/generate-image": {
+      post: {
+        tags: ["AI"],
+        summary: "Generate an image from a prompt",
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { type: "object", required: ["prompt"], properties: { prompt: { type: "string" }, size: { type: "string" } } } } },
+        },
+        responses: { "200": { description: "Generated image" }, "400": { description: "Prompt required" } },
+      },
+    },
     "/documents/generate": {
       post: {
         tags: ["Documents"],
@@ -456,6 +539,40 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         },
       },
     },
+    "/formation/profile": {
+      get: {
+        tags: ["Formation"],
+        summary: "Get the authenticated user's formation profile data",
+        responses: { "200": { description: "Formation profile" }, "401": { description: "Unauthenticated" } },
+      },
+      put: {
+        tags: ["Formation"],
+        summary: "Update the authenticated user's formation profile data",
+        responses: { "200": { description: "Updated" }, "201": { description: "Created" }, "401": { description: "Unauthenticated" } },
+      },
+    },
+    "/formation/launch-package": {
+      post: {
+        tags: ["Formation"],
+        summary: "Generate a post-formation launch package",
+        responses: { "201": { description: "Launch package generated" }, "403": { description: "Pro required" } },
+      },
+    },
+    "/formation/launch-package/latest": {
+      get: {
+        tags: ["Formation"],
+        summary: "Get the latest launch package",
+        responses: { "200": { description: "Latest launch package" }, "401": { description: "Unauthenticated" } },
+      },
+    },
+    "/formation/launch-package/{id}/download": {
+      get: {
+        tags: ["Formation"],
+        summary: "Download a launch package as markdown",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: { "200": { description: "Markdown file" }, "404": { description: "Not found" } },
+      },
+    },
     "/user/documents": {
       get: {
         tags: ["Documents"],
@@ -467,6 +584,21 @@ export const openApiSpec: OpenAPIV3_1.Document = {
       },
     },
     "/user/documents/{id}": {
+      get: {
+        tags: ["Documents"],
+        summary: "Fetch one of the authenticated user's saved documents",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          "200": { description: "Document" },
+          "404": { description: "Document not found" },
+        },
+      },
+      patch: {
+        tags: ["Documents"],
+        summary: "Update a saved document",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: { "200": { description: "Updated" }, "404": { description: "Document not found" } },
+      },
       delete: {
         tags: ["Documents"],
         summary: "Delete one of the authenticated user's saved documents",
@@ -476,6 +608,17 @@ export const openApiSpec: OpenAPIV3_1.Document = {
           "401": { description: "Unauthenticated" },
           "404": { description: "Document not found" },
         },
+      },
+    },
+    "/user/documents/{id}/download": {
+      get: {
+        tags: ["Documents"],
+        summary: "Download a saved document",
+        parameters: [
+          { name: "id", in: "path", required: true, schema: { type: "integer" } },
+          { name: "format", in: "query", schema: { type: "string", enum: ["txt", "json"] } },
+        ],
+        responses: { "200": { description: "Document export" }, "404": { description: "Document not found" } },
       },
     },
     "/tools/name-generator": {
@@ -507,6 +650,14 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         },
       },
     },
+    "/tools/usage": {
+      get: {
+        tags: ["Tools"],
+        summary: "Get the current user's or visitor's monthly tool usage",
+        security: [],
+        responses: { "200": { description: "Tool usage" } },
+      },
+    },
     "/partners": {
       get: {
         tags: ["Partners"],
@@ -535,6 +686,15 @@ export const openApiSpec: OpenAPIV3_1.Document = {
           "400": { description: "Invalid partner id" },
           "404": { description: "Partner not found" },
         },
+      },
+    },
+    "/partners/{id}/impression": {
+      post: {
+        tags: ["Partners"],
+        summary: "Track a partner impression for attribution analytics",
+        security: [],
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: { "201": { description: "Tracked" }, "404": { description: "Partner not found" } },
       },
     },
     "/wizard/progress": {
@@ -643,6 +803,79 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         },
       },
     },
+    "/admin/metrics": {
+      get: {
+        tags: ["Admin"],
+        summary: "Admin metrics snapshot",
+        responses: { "200": { description: "Metrics snapshot" }, "403": { description: "Insufficient permissions" } },
+      },
+    },
+    "/admin/jobs": {
+      get: {
+        tags: ["Admin"],
+        summary: "List background jobs",
+        responses: { "200": { description: "Jobs" }, "403": { description: "Insufficient permissions" } },
+      },
+    },
+    "/admin/jobs/{jobId}": {
+      get: {
+        tags: ["Admin"],
+        summary: "Get a background job",
+        parameters: [{ name: "jobId", in: "path", required: true, schema: { type: "string" } }],
+        responses: { "200": { description: "Job" }, "404": { description: "Not found" } },
+      },
+    },
+    "/admin/jobs/{jobId}/retry": {
+      post: {
+        tags: ["Admin"],
+        summary: "Retry a failed background job record",
+        parameters: [{ name: "jobId", in: "path", required: true, schema: { type: "string" } }],
+        responses: { "200": { description: "Queued" }, "404": { description: "Not found" } },
+      },
+    },
+    "/admin/analytics/overview": {
+      get: {
+        tags: ["Admin"],
+        summary: "Admin analytics overview",
+        responses: { "200": { description: "Overview metrics" } },
+      },
+    },
+    "/admin/analytics/partners": {
+      get: {
+        tags: ["Admin"],
+        summary: "Partner attribution analytics",
+        responses: { "200": { description: "Partner analytics" } },
+      },
+    },
+    "/admin/email-events": {
+      get: {
+        tags: ["Admin"],
+        summary: "Email delivery event log",
+        responses: { "200": { description: "Email events" } },
+      },
+    },
+    "/admin/handoffs": {
+      get: {
+        tags: ["Admin"],
+        summary: "List handoff requests",
+        responses: { "200": { description: "Handoffs" } },
+      },
+    },
+    "/admin/handoffs/{id}": {
+      put: {
+        tags: ["Admin"],
+        summary: "Update a handoff request",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: { "200": { description: "Updated" }, "404": { description: "Not found" } },
+      },
+    },
+    "/admin/tool-usage": {
+      get: {
+        tags: ["Admin"],
+        summary: "List tool usage counters",
+        responses: { "200": { description: "Usage rows" } },
+      },
+    },
     "/user/checklist": {
       get: {
         tags: ["Checklist"],
@@ -665,6 +898,46 @@ export const openApiSpec: OpenAPIV3_1.Document = {
           "400": { description: "completedItems must be an array" },
           "401": { description: "Unauthenticated" },
         },
+      },
+    },
+    "/user/compliance-reminders": {
+      get: {
+        tags: ["Compliance"],
+        summary: "List compliance reminders",
+        responses: { "200": { description: "Reminders" }, "401": { description: "Unauthenticated" } },
+      },
+      post: {
+        tags: ["Compliance"],
+        summary: "Create a compliance reminder",
+        responses: { "201": { description: "Created" }, "400": { description: "Validation error" } },
+      },
+    },
+    "/user/compliance-reminders/{id}": {
+      put: {
+        tags: ["Compliance"],
+        summary: "Update a compliance reminder",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: { "200": { description: "Updated" }, "404": { description: "Not found" } },
+      },
+      delete: {
+        tags: ["Compliance"],
+        summary: "Delete a compliance reminder",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: { "200": { description: "Deleted" }, "404": { description: "Not found" } },
+      },
+    },
+    "/user/compliance-reminders.ics": {
+      get: {
+        tags: ["Compliance"],
+        summary: "Download compliance reminders as iCalendar",
+        responses: { "200": { description: "Calendar export" } },
+      },
+    },
+    "/user/compliance-reminders/send-due": {
+      post: {
+        tags: ["Compliance"],
+        summary: "Queue due reminder email deliveries",
+        responses: { "200": { description: "Queued due reminders" } },
       },
     },
     "/metrics": {

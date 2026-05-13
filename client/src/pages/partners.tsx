@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -55,6 +55,17 @@ export default function Partners() {
   });
 
   const allPartners = data?.data || [];
+
+  useEffect(() => {
+    allPartners.slice(0, 12).forEach((partner) => {
+      fetch(`/api/partners/${partner.id}/impression`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ placement: "partners", referrerPage: "/partners" }),
+      }).catch(() => undefined);
+    });
+  }, [allPartners]);
   const filtered = activeCategory
     ? allPartners.filter(p => p.category === activeCategory)
     : allPartners;

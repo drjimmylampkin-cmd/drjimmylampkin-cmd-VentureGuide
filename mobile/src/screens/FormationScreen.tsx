@@ -16,6 +16,7 @@ import { RootStackParamList } from "../navigation/RootNavigator";
 import { FORMATION_STEPS } from "../shared/data";
 import { StorageService } from "../platform/storage";
 import { NotificationService } from "../platform/notifications";
+import { api } from "../shared/api";
 import type { WizardState, FormationData } from "../shared/types";
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
@@ -40,8 +41,22 @@ export default function FormationScreen() {
   }, [wizardState]);
 
   const loadSavedProgress = async () => {
-    const saved =
+    let saved =
       await StorageService.getObject<WizardState>("formationProgress");
+    try {
+      const response = await api.get<{ data: { currentStep: number; data: FormationData; completed: boolean } | null }>(
+        "/api/wizard/progress",
+      );
+      if (response.data) {
+        saved = {
+          currentStep: response.data.currentStep,
+          data: response.data.data,
+          completed: Array(8).fill(response.data.completed),
+        };
+      }
+    } catch (syncError) {
+      console.info("Formation sync load skipped", syncError);
+    }
     if (saved) {
       setWizardState(saved);
     }
@@ -49,6 +64,15 @@ export default function FormationScreen() {
 
   const saveProgress = async () => {
     await StorageService.setObject("formationProgress", wizardState);
+    try {
+      await api.put("/api/wizard/progress", {
+        currentStep: wizardState.currentStep,
+        data: wizardState.data,
+        completed: wizardState.completed.every(Boolean),
+      });
+    } catch (syncError) {
+      console.info("Formation sync save skipped", syncError);
+    }
   };
 
   const currentStepData = FORMATION_STEPS[wizardState.currentStep - 1];

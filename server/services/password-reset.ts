@@ -1,5 +1,6 @@
 import type { Request } from "express";
 import { runtimeEnv } from "../env";
+import { deliverEmail } from "./email-delivery";
 
 export type PasswordResetDeliveryMode = "email" | "admin-review";
 
@@ -26,29 +27,17 @@ export async function deliverPasswordResetEmail({
   requestId?: string;
 }): Promise<{ mode: PasswordResetDeliveryMode; resetUrl?: string }> {
   const resetUrl = buildPasswordResetUrl(token, origin);
-  const webhookUrl = runtimeEnv.PASSWORD_RESET_WEBHOOK_URL?.trim();
-
-  if (!webhookUrl) {
-    return { mode: "admin-review", resetUrl };
-  }
-
-  const response = await fetch(webhookUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(requestId ? { "X-Request-Id": requestId } : {}),
-    },
-    body: JSON.stringify({
-      type: "password_reset",
-      email,
-      resetUrl,
-    }),
+  const delivery = await deliverEmail({
+    email,
+    type: "password_reset",
+    subject: "Reset your VentureGuide password",
+    text: `Reset your VentureGuide password: ${resetUrl}`,
+    metadata: { resetUrl },
+    requestId,
   });
 
-  if (!response.ok) {
-    throw new Error(
-      `Password reset delivery failed with status ${response.status}`,
-    );
+  if (delivery.status !== "sent" || !runtimeEnv.PASSWORD_RESET_WEBHOOK_URL) {
+    return { mode: "admin-review", resetUrl };
   }
 
   return { mode: "email" };

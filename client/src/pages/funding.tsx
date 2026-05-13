@@ -38,6 +38,8 @@ interface FundingOptionAPI {
   url: string;
   sourceAuthority: string | null;
   active: string;
+  matchScore?: number;
+  matchReasons?: string[];
 }
 
 interface PartnerAPI {
@@ -87,9 +89,14 @@ export default function Funding() {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
 
   const { data, isLoading, error } = useQuery<{ data: FundingOptionAPI[] }>({
-    queryKey: ["/api/funding"],
+    queryKey: ["/api/funding/recommendations"],
     queryFn: async () => {
-      const res = await fetch("/api/funding");
+      const res = await fetch("/api/funding/recommendations", { credentials: "include" });
+      if (res.status === 401 || res.status === 403) {
+        const fallback = await fetch("/api/funding");
+        if (!fallback.ok) throw new Error("Failed to load funding options");
+        return fallback.json();
+      }
       if (!res.ok) throw new Error("Failed to load funding options");
       return res.json();
     },
@@ -206,6 +213,11 @@ export default function Funding() {
                             </div>
                             <CardTitle className="text-xl">{item.name}</CardTitle>
                             <CardDescription>{item.description}</CardDescription>
+                            {item.matchScore && (
+                              <Badge variant="secondary" className="mt-3 w-fit">
+                                {item.matchScore}% match
+                              </Badge>
+                            )}
                           </CardHeader>
                           <CardContent>
                             <ul className="space-y-3 mb-6">
