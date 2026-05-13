@@ -31,14 +31,17 @@ export default function FormationScreen() {
   const navigation = useNavigation<NavigationProp>();
   const [wizardState, setWizardState] = useState<WizardState>(initialState);
   const [inputValue, setInputValue] = useState("");
+  const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
     loadSavedProgress();
   }, []);
 
   useEffect(() => {
-    saveProgress();
-  }, [wizardState]);
+    if (isLoaded) {
+      saveProgress();
+    }
+  }, [wizardState, isLoaded]);
 
   const loadSavedProgress = async () => {
     let saved =
@@ -60,6 +63,7 @@ export default function FormationScreen() {
     if (saved) {
       setWizardState(saved);
     }
+    setIsLoaded(true);
   };
 
   const saveProgress = async () => {

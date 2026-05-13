@@ -93,7 +93,7 @@ export default function Funding() {
     queryFn: async () => {
       const res = await fetch("/api/funding/recommendations", { credentials: "include" });
       if (res.status === 401 || res.status === 403) {
-        const fallback = await fetch("/api/funding");
+        const fallback = await fetch("/api/funding", { credentials: "include" });
         if (!fallback.ok) throw new Error("Failed to load funding options");
         return fallback.json();
       }

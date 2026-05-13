@@ -298,7 +298,7 @@ export default function NameGenerator() {
                     variant="outline"
                     size="sm"
                     onClick={handleGenerate}
-                    disabled={loading || (!isPro && generateCount >= 5)}
+                    disabled={loading || (!isPro && generateCount >= serverLimit)}
                     className="text-brand-600 border-brand-200 hover:bg-brand-50"
                   >
                     <Sparkles className="h-3.5 w-3.5 mr-1.5" />
@@ -361,7 +361,7 @@ export default function NameGenerator() {
                 <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-center">
                   <p className="text-sm text-slate-500">
                     Like a name? Click "Use Name" to start the formation wizard, or{" "}
-                    <button onClick={handleGenerate} className="text-brand-600 font-medium hover:underline disabled:opacity-50" disabled={loading || (!isPro && generateCount >= 5)}>
+                    <button onClick={handleGenerate} className="text-brand-600 font-medium hover:underline disabled:opacity-50" disabled={loading || (!isPro && generateCount >= serverLimit)}>
                       generate more suggestions
                     </button>.
                   </p>

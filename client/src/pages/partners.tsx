@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Layout } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -44,6 +44,7 @@ interface PartnerAPI {
 
 export default function Partners() {
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const impressionsSentRef = useRef(false);
 
   const { data, isLoading, error } = useQuery<{ data: PartnerAPI[] }>({
     queryKey: ["/api/partners"],
@@ -57,6 +58,9 @@ export default function Partners() {
   const allPartners = data?.data || [];
 
   useEffect(() => {
+    if (impressionsSentRef.current || allPartners.length === 0) return;
+    impressionsSentRef.current = true;
+
     allPartners.slice(0, 12).forEach((partner) => {
       fetch(`/api/partners/${partner.id}/impression`, {
         method: "POST",
