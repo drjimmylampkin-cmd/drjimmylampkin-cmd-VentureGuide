@@ -66,7 +66,9 @@ export async function registerRoutes(
   app.use("/api", apiLimiter);
 
   // ── Health ─────────────────────────────────────────────────────────────────
-  app.get("/api/health", (_req: Request, res: Response) => {
+  app.get("/api/health", async (_req: Request, res: Response) => {
+    const { checkHealth: checkRedisHealth } = await import("./lib/redis");
+    const redisHealth = await checkRedisHealth();
     res.json({
       status: "ok",
       timestamp: new Date().toISOString(),
@@ -74,6 +76,7 @@ export async function registerRoutes(
       dependencies: {
         databaseConfigured: hasDatabaseConfig(),
         openaiConfigured: hasOpenAIConfig(),
+        redis: redisHealth,
       },
     });
   });
