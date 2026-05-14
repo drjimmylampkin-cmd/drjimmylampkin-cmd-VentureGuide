@@ -31,6 +31,9 @@ WORKDIR /app
 # Copy only production artifacts
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/package*.json ./
+# Drizzle migrations are applied at startup; the SQL files must be present
+# in the runtime image since esbuild does not bundle them.
+COPY --from=builder /app/migrations ./migrations
 
 # Install production deps only
 RUN npm ci --omit=dev --prefer-offline

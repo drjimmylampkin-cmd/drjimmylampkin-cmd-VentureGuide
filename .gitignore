@@ -4,3 +4,12 @@ dist/
 *.log
 coverage/
 
+# Terraform working state — never commit
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.backup
+*.tfvars
+!*.tfvars.example
+crash.log
+

@@ -13,7 +13,9 @@ import { correlationIdMiddleware } from "./middleware/correlation-id";
 import { selfHealingAgent } from "./agents/self-healing";
 import { runMigrations } from "stripe-replit-sync";
 import { getStripeSync } from "./stripeClient";
-import { getAllowedOrigins, getEnvironmentWarnings, runtimeEnv } from "./env";
+import { getAllowedOrigins, getEnvironmentWarnings, getLogFormat, runtimeEnv } from "./env";
+import { createCsrfOriginGuard } from "./middleware/csrf";
+import { applyPendingMigrations } from "./lib/migrations";
 import { captureException, captureMessage } from "./lib/observability";
 import { ensureDefaultUsers } from "./seed-users";
 import { pool } from "./db";
@@ -268,6 +270,7 @@ const validateBody = (req: Request, res: Response, next: NextFunction) => {
 };
 
 app.use(validateBody);
+app.use(createCsrfOriginGuard(allowedOrigins));
 app.use(observabilityMiddleware);
 
 export function log(message: string, source = "express") {
@@ -283,7 +286,7 @@ export function log(message: string, source = "express") {
 
 /** Emit a structured JSON log line (used for machine-parseable audit trails). */
 export function structuredLog(fields: Record<string, unknown>): void {
-  if (process.env.LOG_FORMAT === "json") {
+  if (getLogFormat() === "json") {
     console.log(
       JSON.stringify({ timestamp: new Date().toISOString(), ...fields }),
     );
@@ -341,6 +344,17 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  // Apply pending Drizzle migrations BEFORE the app starts taking traffic.
+  // A failure here should crash the process so k8s holds the readiness
+  // probe red and traffic stays on the previous revision.
+  try {
+    await applyPendingMigrations();
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    log(`FATAL: migrations failed to apply: ${message}`);
+    process.exit(1);
+  }
+
   await registerRoutes(httpServer, app);
 
   try {

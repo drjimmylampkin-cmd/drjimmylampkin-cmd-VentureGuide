@@ -7,6 +7,9 @@ import {
   getDefaultUsersPassword,
   USERS_TO_CREATE,
 } from './defaultUsers';
+import { captureMessage } from './lib/observability';
+import { hashPassword } from './lib/passwords';
+
 import { captureException, captureMessage } from './lib/observability';
 
 export async function ensureDefaultUsers() {
@@ -14,21 +17,35 @@ export async function ensureDefaultUsers() {
 
   if (!password) {
 /**
- * Resolve the seed password.
- *
- * - In production: REQUIRED to come from `DEV_SEED_USER_PASSWORD`. If the env
- *   var is not set we skip seeding entirely rather than ship a known-public
- *   credential. Returning `null` signals "do not seed".
- * - Outside production: prefer `DEV_SEED_USER_PASSWORD`; fall back to a
- *   generated random password (logged once at startup) so local dev still
- *   gets accounts but the credential never lands in source control.
+ * Cheap early-out: if any user row already exists, skip the seed entirely.
+ * In production with autoscaling this avoids re-bcrypting on every pod
+ * boot. The first deploy still runs the full seed; subsequent boots are
+ * a single SELECT.
  */
-function resolveSeedPassword(): string | null {
-  const fromEnv = runtimeEnv.DEV_SEED_USER_PASSWORD;
-  if (fromEnv) return fromEnv;
+async function databaseAlreadySeeded(): Promise<boolean> {
+  const [row] = await db.select({ id: users.id }).from(users).limit(1);
+  return Boolean(row);
+}
 
-  if (runtimeEnv.NODE_ENV === 'production') {
+export async function ensureDefaultUsers() {
+  if (await databaseAlreadySeeded()) {
     captureMessage(
+      "info",
+      "seed-users",
+      "Users already exist — skipping default-user seed.",
+    );
+    return;
+  }
+
+  const password = getDefaultUsersPassword();
+  if (!password) {
+    console.warn(
+      `Skipping default user seeding: ${DEFAULT_USERS_PASSWORD_ENV} is not configured.`,
+    );
+    return;
+  }
+
+  const hashedPassword = await hashPassword(password);
       'info',
       'seed-users',
       `Skipping default user seeding: ${DEFAULT_USERS_PASSWORD_ENV} is not configured.`,

@@ -411,6 +411,16 @@ export const checklistProgress = pgTable("checklist_progress", {
 
 export type ChecklistProgress = typeof checklistProgress.$inferSelect;
 
+export const stripeEvents = pgTable("stripe_events", {
+  id: varchar("id").primaryKey(),
+  type: text("type").notNull(),
+  processedAt: timestamp("processed_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+}, (table) => [
+  index("stripe_events_type_idx").on(table.type),
+]);
+
+export type StripeEvent = typeof stripeEvents.$inferSelect;
+
 export const insertConversationSchema = createInsertSchema(conversations).omit({
   id: true,
   createdAt: true,

@@ -16,6 +16,7 @@ import {
   deliverPasswordResetEmail,
   isPrivilegedSupportSession,
 } from "../services/password-reset";
+import { hashPassword } from "../lib/passwords";
 import { issueEmailVerification } from "../services/email-verification";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
@@ -478,6 +479,7 @@ export function registerAuthRoutes(app: Express): void {
           .json({ error: "Invalid or expired reset token" });
       }
 
+      const hashedPassword = await hashPassword(password);
       const hashedPassword = await bcrypt.hash(password, 12);
       await db
         .update(usersTable)

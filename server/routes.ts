@@ -18,6 +18,10 @@ import { registerEmailLeadRoutes } from "./routes/email-leads";
 import { registerWizardRoutes } from "./routes/wizard";
 import { registerStripeRoutes } from "./routes/stripe";
 import { registerChecklistRoutes } from "./routes/checklist";
+import { getMetricsSnapshot } from "./observability";
+import { getJob, listJobs, resumePendingJobs } from "./jobQueue";
+import { captureClientError } from "./lib/observability";
+import { requireAdminOrDeveloper } from "./middleware/auth";
 import { registerMobileRoutes } from "./routes/mobile";
 import { registerAdminRoutes } from "./routes/admin";
 import { registerImageRoutes } from "./replit_integrations/image";
@@ -87,6 +91,9 @@ export async function registerRoutes(
   app.use("/api", apiLimiter);
 
   // ── Health ─────────────────────────────────────────────────────────────────
+  // Public-facing liveness only. Detailed dependency-configuration state is
+  // available behind admin auth via /api/ready and the metrics endpoint.
+  app.get("/api/health", (_req: Request, res: Response) => {
   app.get("/api/health", async (_req: Request, res: Response) => {
     const { checkHealth: checkRedisHealth } = await import("./lib/redis");
     const redisHealth = await checkRedisHealth();
@@ -120,6 +127,35 @@ export async function registerRoutes(
     }
   });
 
+  app.get(
+    "/api/metrics",
+    requireAdminOrDeveloper,
+    (_req: Request, res: Response) => {
+      res.json(getMetricsSnapshot());
+    },
+  );
+
+  void resumePendingJobs();
+
+  app.get(
+    "/api/jobs",
+    requireAdminOrDeveloper,
+    async (_req: Request, res: Response) => {
+      res.json({ data: await listJobs(100) });
+    },
+  );
+
+  app.get(
+    "/api/jobs/:jobId",
+    requireAdminOrDeveloper,
+    async (req: Request, res: Response) => {
+      const job = await getJob(req.params.jobId);
+      if (!job) {
+        return res.status(404).json({ error: "Job not found" });
+      }
+      return res.json({ data: job });
+    },
+  );
   app.get("/api/metrics", async (req: Request, res: Response) => {
     if (!(await requireAdminOrDeveloper(req, res))) return;
     res.json(getMetricsSnapshot());
