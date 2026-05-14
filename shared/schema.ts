@@ -13,6 +13,7 @@ export const users = pgTable("users", {
   subscriptionStatus: text("subscription_status").notNull().default("inactive"),
   emailVerified: text("email_verified").notNull().default("false"),
   emailVerificationToken: text("email_verification_token"),
+  emailVerificationExpiry: timestamp("email_verification_expiry"),
   passwordResetToken: text("password_reset_token"),
   passwordResetExpiry: timestamp("password_reset_expiry"),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
@@ -218,6 +219,25 @@ export const insertEmailLeadSchema = createInsertSchema(emailLeads).omit({
 export type EmailLead = typeof emailLeads.$inferSelect;
 export type InsertEmailLead = z.infer<typeof insertEmailLeadSchema>;
 
+export const notificationEvents = pgTable("notification_events", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
+  email: text("email").notNull(),
+  type: text("type").notNull(),
+  subject: text("subject").notNull(),
+  status: text("status").notNull().default("queued"),
+  provider: text("provider"),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+  error: text("error"),
+  sentAt: timestamp("sent_at"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+}, (table) => [
+  index("notification_events_user_id_idx").on(table.userId),
+  index("notification_events_type_idx").on(table.type),
+]);
+
+export type NotificationEvent = typeof notificationEvents.$inferSelect;
+
 export const wizardProgress = pgTable("wizard_progress", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -231,6 +251,22 @@ export const wizardProgress = pgTable("wizard_progress", {
 ]);
 
 export type WizardProgress = typeof wizardProgress.$inferSelect;
+
+export const formationLaunchPackages = pgTable("formation_launch_packages", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  stateAbbr: text("state_abbr"),
+  entityType: text("entity_type"),
+  businessName: text("business_name"),
+  packageData: jsonb("package_data").notNull().$type<Record<string, unknown>>(),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+}, (table) => [
+  index("formation_launch_packages_user_id_idx").on(table.userId),
+]);
+
+export type FormationLaunchPackage = typeof formationLaunchPackages.$inferSelect;
 
 export const savedDocuments = pgTable("saved_documents", {
   id: serial("id").primaryKey(),
@@ -247,6 +283,104 @@ export const savedDocuments = pgTable("saved_documents", {
 ]);
 
 export type SavedDocument = typeof savedDocuments.$inferSelect;
+
+export const complianceReminders = pgTable("compliance_reminders", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  stateAbbr: text("state_abbr"),
+  requirementType: text("requirement_type").notNull(),
+  dueDate: timestamp("due_date").notNull(),
+  reminderDaysBefore: integer("reminder_days_before").notNull().default(30),
+  channel: text("channel").notNull().default("email"),
+  status: text("status").notNull().default("active"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+}, (table) => [
+  index("compliance_reminders_user_id_idx").on(table.userId),
+  index("compliance_reminders_due_date_idx").on(table.dueDate),
+]);
+
+export type ComplianceReminder = typeof complianceReminders.$inferSelect;
+
+export const handoffRequests = pgTable("handoff_requests", {
+  id: serial("id").primaryKey(),
+  conversationId: integer("conversation_id").notNull().references(() => conversations.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
+  reason: text("reason"),
+  status: text("status").notNull().default("open"),
+  assignedTo: varchar("assigned_to").references(() => users.id, { onDelete: "set null" }),
+  internalNotes: text("internal_notes"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  resolvedAt: timestamp("resolved_at"),
+}, (table) => [
+  index("handoff_requests_status_idx").on(table.status),
+  index("handoff_requests_conversation_id_idx").on(table.conversationId),
+]);
+
+export type HandoffRequest = typeof handoffRequests.$inferSelect;
+
+export const toolUsage = pgTable("tool_usage", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }),
+  anonymousKey: text("anonymous_key"),
+  tool: text("tool").notNull(),
+  period: text("period").notNull(),
+  count: integer("count").notNull().default(0),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+}, (table) => [
+  uniqueIndex("tool_usage_user_tool_period_idx").on(table.userId, table.tool, table.period),
+  uniqueIndex("tool_usage_anon_tool_period_idx").on(table.anonymousKey, table.tool, table.period),
+]);
+
+export type ToolUsage = typeof toolUsage.$inferSelect;
+
+export const fundingProfiles = pgTable("funding_profiles", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  businessStage: text("business_stage"),
+  monthlyRevenue: integer("monthly_revenue"),
+  creditScoreRange: text("credit_score_range"),
+  fundingNeed: integer("funding_need"),
+  preferredCategories: jsonb("preferred_categories").notNull().$type<string[]>().default([]),
+  profileData: jsonb("profile_data").notNull().$type<Record<string, unknown>>().default({}),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+}, (table) => [
+  uniqueIndex("funding_profiles_user_id_idx").on(table.userId),
+]);
+
+export type FundingProfile = typeof fundingProfiles.$inferSelect;
+
+export const savedFundingOptions = pgTable("saved_funding_options", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  fundingOptionId: integer("funding_option_id").notNull().references(() => fundingOptions.id, { onDelete: "cascade" }),
+  notes: text("notes"),
+  status: text("status").notNull().default("saved"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+}, (table) => [
+  uniqueIndex("saved_funding_options_user_option_idx").on(table.userId, table.fundingOptionId),
+]);
+
+export type SavedFundingOption = typeof savedFundingOptions.$inferSelect;
+
+export const partnerImpressions = pgTable("partner_impressions", {
+  id: serial("id").primaryKey(),
+  partnerId: integer("partner_id").notNull().references(() => partners.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
+  placement: text("placement"),
+  campaign: text("campaign"),
+  referrerPage: text("referrer_page"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+}, (table) => [
+  index("partner_impressions_partner_id_idx").on(table.partnerId),
+]);
+
+export type PartnerImpression = typeof partnerImpressions.$inferSelect;
 
 export const jobs = pgTable("jobs", {
   id: varchar("id").primaryKey(),

@@ -3,6 +3,7 @@ import { db } from "./db";
 import { jobs } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
 import { captureException } from "./lib/observability";
+import { publish } from "./lib/redis";
 
 export type JobStatus = "queued" | "running" | "completed" | "failed";
 export type JobType =
@@ -107,6 +108,7 @@ async function runJob<TPayload extends Record<string, unknown>, TResult>(
           updatedAt: new Date(),
         })
         .where(eq(jobs.id, jobId));
+      void publish("jobs:completed", JSON.stringify({ jobId, status: "completed" }));
       return;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -125,6 +127,7 @@ async function runJob<TPayload extends Record<string, unknown>, TResult>(
         await sleep(attempt * 500);
       } else {
         captureException(error, "jobQueue.failed", { jobId, attempt });
+        void publish("jobs:failed", JSON.stringify({ jobId, status: "failed", error: message }));
       }
     }
   }

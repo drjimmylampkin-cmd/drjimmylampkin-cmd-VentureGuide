@@ -1,9 +1,10 @@
 import { captureException, captureMessage } from "../lib/observability";
 import type { Express, Request, Response } from "express";
 import { db } from "../db";
-import { partners, partnerClicks } from "@shared/schema";
+import { partners, partnerClicks, partnerImpressions } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
 import { runStartupTask } from "../startupTasks";
+import { getSessionUserId } from "./auth";
 
 async function upsertMissingPartners() {
   const expectedPartners: { name: string; data: typeof partners.$inferInsert }[] = [
@@ -387,6 +388,35 @@ export function registerPartnerRoutes(app: Express): void {
     } catch (error) {
       captureException(error, "route.Error tracking partner click");
       res.status(500).json({ error: "Failed to redirect" });
+    }
+  });
+
+  app.post("/api/partners/:id/impression", async (req: Request, res: Response) => {
+    try {
+      const partnerId = parseInt(req.params.id);
+      if (isNaN(partnerId)) {
+        return res.status(400).json({ error: "Invalid partner ID" });
+      }
+
+      const [partner] = await db.select().from(partners)
+        .where(and(eq(partners.id, partnerId), eq(partners.active, "true")))
+        .limit(1);
+      if (!partner) {
+        return res.status(404).json({ error: "Partner not found" });
+      }
+
+      const [impression] = await db.insert(partnerImpressions).values({
+        partnerId,
+        userId: getSessionUserId(req),
+        placement: typeof req.body?.placement === "string" ? req.body.placement : null,
+        campaign: typeof req.body?.campaign === "string" ? req.body.campaign : null,
+        referrerPage: typeof req.body?.referrerPage === "string" ? req.body.referrerPage : req.headers.referer ?? null,
+      }).returning();
+
+      res.status(201).json({ success: true, id: impression.id });
+    } catch (error) {
+      captureException(error, "route.Error tracking partner impression");
+      res.status(500).json({ error: "Failed to track partner impression" });
     }
   });
 }
