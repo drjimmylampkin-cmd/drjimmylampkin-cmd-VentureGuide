@@ -40,6 +40,8 @@ const envSchema = z.object({
   AI_INTEGRATIONS_OPENAI_BASE_URL: optionalUrl,
   PASSWORD_RESET_WEBHOOK_URL: optionalUrl,
   PASSWORD_RESET_BASE_URL: optionalUrl,
+  EMAIL_DELIVERY_WEBHOOK_URL: optionalUrl,
+  REDIS_URL: optionalUrl,
   OBSERVABILITY_WEBHOOK_URL: optionalUrl,
   DEFAULT_USERS_PASSWORD: optionalString,
   LOG_FORMAT: z.enum(["text", "json"]).optional(),

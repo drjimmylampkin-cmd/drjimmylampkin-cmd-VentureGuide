@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import { db } from './db';
 import { users } from '@shared/schema';
 import { eq, sql } from 'drizzle-orm';
@@ -9,6 +10,12 @@ import {
 import { captureMessage } from './lib/observability';
 import { hashPassword } from './lib/passwords';
 
+import { captureException, captureMessage } from './lib/observability';
+
+export async function ensureDefaultUsers() {
+  const password = getDefaultUsersPassword();
+
+  if (!password) {
 /**
  * Cheap early-out: if any user row already exists, skip the seed entirely.
  * In production with autoscaling this avoids re-bcrypting on every pod
@@ -39,6 +46,14 @@ export async function ensureDefaultUsers() {
   }
 
   const hashedPassword = await hashPassword(password);
+      'info',
+      'seed-users',
+      `Skipping default user seeding: ${DEFAULT_USERS_PASSWORD_ENV} is not configured.`,
+    );
+    return;
+  }
+
+  const hashedPassword = await bcrypt.hash(password, 12);
 
   for (const userData of USERS_TO_CREATE) {
     try {
@@ -75,9 +90,15 @@ export async function ensureDefaultUsers() {
           role: userData.role,
         });
       }
-    } catch (error: any) {
-      if (error.code !== '23505') {
-        console.error(`Error seeding user ${userData.username}:`, error.message);
+    } catch (error) {
+      const code =
+        error && typeof error === 'object' && 'code' in error
+          ? error.code
+          : undefined;
+      if (code !== '23505') {
+        captureException(error, 'seed-users', {
+          username: userData.username,
+        });
       }
     }
   }

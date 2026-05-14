@@ -438,6 +438,13 @@ app.use((req, res, next) => {
       } catch (err) {
         captureException(err, "shutdown.pool");
       }
+      try {
+        const { disconnect: disconnectRedis } = await import("./lib/redis");
+        await disconnectRedis();
+        log("Redis disconnected");
+      } catch (err) {
+        captureException(err, "shutdown.redis");
+      }
       process.exit(0);
     });
 

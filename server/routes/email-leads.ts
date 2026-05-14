@@ -70,7 +70,7 @@ export function registerEmailLeadRoutes(app: Express): void {
         .from(emailLeads)
         .where(whereClause);
 
-      res.json({ data: leads, total: Number(countResult.count) });
+      res.json({ data: leads, leads, total: Number(countResult.count) });
     } catch (error) {
       captureException(error, "route.Error fetching email leads");
       res.status(500).json({ error: "Failed to fetch email leads" });
