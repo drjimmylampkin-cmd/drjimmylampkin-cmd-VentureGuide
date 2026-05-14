@@ -13,6 +13,21 @@ export async function ensureDefaultUsers() {
   const password = getDefaultUsersPassword();
 
   if (!password) {
+/**
+ * Resolve the seed password.
+ *
+ * - In production: REQUIRED to come from `DEV_SEED_USER_PASSWORD`. If the env
+ *   var is not set we skip seeding entirely rather than ship a known-public
+ *   credential. Returning `null` signals "do not seed".
+ * - Outside production: prefer `DEV_SEED_USER_PASSWORD`; fall back to a
+ *   generated random password (logged once at startup) so local dev still
+ *   gets accounts but the credential never lands in source control.
+ */
+function resolveSeedPassword(): string | null {
+  const fromEnv = runtimeEnv.DEV_SEED_USER_PASSWORD;
+  if (fromEnv) return fromEnv;
+
+  if (runtimeEnv.NODE_ENV === 'production') {
     captureMessage(
       'info',
       'seed-users',
