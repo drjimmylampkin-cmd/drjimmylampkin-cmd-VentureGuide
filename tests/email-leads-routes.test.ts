@@ -197,6 +197,7 @@ describe("email-leads routes", () => {
       const response = await request(createApp("admin_z")).get("/api/admin/email-leads");
       expect(response.status).toBe(200);
       expect(response.body.data).toHaveLength(2);
+      expect(response.body.leads).toHaveLength(2);
       expect(response.body.total).toBe(2);
     });
   });

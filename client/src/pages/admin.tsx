@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/lib/auth";
 import { useLocation } from "wouter";
-import { Mail, Users, ShieldAlert } from "lucide-react";
+import { Activity, BriefcaseBusiness, Mail, Users, ShieldAlert } from "lucide-react";
 
 interface EmailLead {
   id: number;
@@ -21,6 +21,27 @@ interface AdminUser {
   username: string;
   email: string;
   role: string;
+  createdAt: string;
+}
+
+interface AnalyticsOverview {
+  users: number;
+  leads: number;
+  conversations: number;
+  documents: number;
+  launchPackages: number;
+  handoffs: number;
+  partnerClicks: number;
+  activeWizards: number;
+  proUsers: number;
+  leadsLast30Days: number;
+}
+
+interface HandoffRequest {
+  id: number;
+  conversationId: number;
+  status: string;
+  reason: string | null;
   createdAt: string;
 }
 
@@ -48,6 +69,10 @@ export default function Admin() {
 
         <Tabs defaultValue="email-leads">
           <TabsList className="mb-6">
+            <TabsTrigger value="analytics" className="flex items-center gap-2">
+              <Activity className="h-4 w-4" />
+              Analytics
+            </TabsTrigger>
             <TabsTrigger value="email-leads" className="flex items-center gap-2">
               <Mail className="h-4 w-4" />
               Email Leads
@@ -56,7 +81,15 @@ export default function Admin() {
               <Users className="h-4 w-4" />
               Users
             </TabsTrigger>
+            <TabsTrigger value="handoffs" className="flex items-center gap-2">
+              <BriefcaseBusiness className="h-4 w-4" />
+              Handoffs
+            </TabsTrigger>
           </TabsList>
+
+          <TabsContent value="analytics">
+            <AnalyticsTab />
+          </TabsContent>
 
           <TabsContent value="email-leads">
             <EmailLeadsTab />
@@ -65,9 +98,90 @@ export default function Admin() {
           <TabsContent value="users">
             <UsersTab />
           </TabsContent>
+
+          <TabsContent value="handoffs">
+            <HandoffsTab />
+          </TabsContent>
         </Tabs>
       </div>
     </Layout>
+  );
+}
+
+function AnalyticsTab() {
+  const { data, isLoading, error } = useQuery<{ data: AnalyticsOverview }>({
+    queryKey: ["/api/admin/analytics/overview"],
+  });
+
+  if (isLoading) return <div className="text-slate-500 dark:text-slate-400 text-sm">Loading...</div>;
+  if (error) return <div className="text-red-600 dark:text-red-400 text-sm">Failed to load analytics.</div>;
+
+  const overview = data?.data;
+  const stats = overview
+    ? [
+        ["Users", overview.users],
+        ["Pro/admin users", overview.proUsers],
+        ["Email leads", overview.leads],
+        ["Leads last 30 days", overview.leadsLast30Days],
+        ["Conversations", overview.conversations],
+        ["Documents", overview.documents],
+        ["Launch packages", overview.launchPackages],
+        ["Handoffs", overview.handoffs],
+        ["Partner clicks", overview.partnerClicks],
+        ["Active wizards", overview.activeWizards],
+      ]
+    : [];
+
+  return (
+    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      {stats.map(([label, value]) => (
+        <Card key={label} className="border-slate-200 dark:border-slate-700 dark:bg-slate-800/50">
+          <CardContent className="p-5">
+            <div className="text-sm text-slate-500 dark:text-slate-400">{label}</div>
+            <div className="mt-2 text-3xl font-bold text-slate-900 dark:text-white">{value}</div>
+          </CardContent>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function HandoffsTab() {
+  const { data, isLoading, error } = useQuery<{ data: HandoffRequest[] }>({
+    queryKey: ["/api/admin/handoffs"],
+  });
+
+  if (isLoading) return <div className="text-slate-500 dark:text-slate-400 text-sm">Loading...</div>;
+  if (error) return <div className="text-red-600 dark:text-red-400 text-sm">Failed to load handoffs.</div>;
+  const handoffs = data?.data ?? [];
+
+  return (
+    <Card className="border-slate-200 dark:border-slate-700 dark:bg-slate-800/50">
+      <CardHeader>
+        <CardTitle className="text-slate-900 dark:text-white flex items-center justify-between">
+          Handoff Queue
+          <Badge variant="outline">{handoffs.length} total</Badge>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {handoffs.length === 0 ? (
+          <p className="text-slate-500 dark:text-slate-400 text-sm">No handoff requests.</p>
+        ) : (
+          <div className="space-y-3">
+            {handoffs.map((handoff) => (
+              <div key={handoff.id} className="rounded-lg border border-slate-200 p-3 dark:border-slate-700">
+                <div className="flex items-center justify-between">
+                  <div className="font-medium text-slate-900 dark:text-white">Conversation #{handoff.conversationId}</div>
+                  <Badge variant="outline">{handoff.status}</Badge>
+                </div>
+                {handoff.reason && <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{handoff.reason}</p>}
+                <p className="mt-1 text-xs text-slate-400">{new Date(handoff.createdAt).toLocaleString()}</p>
+              </div>
+            ))}
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

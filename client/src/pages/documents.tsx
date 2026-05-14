@@ -142,6 +142,10 @@ export default function Documents() {
 
   const handleDownload = () => {
     if (!generatedDoc) return;
+    if ("id" in generatedDoc && generatedDoc.id) {
+      window.location.href = `/api/user/documents/${generatedDoc.id}/download?format=txt`;
+      return;
+    }
     const blob = new Blob([generatedDoc.content], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

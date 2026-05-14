@@ -14,6 +14,47 @@ vi.mock("../server/lib/observability", () => ({
   captureMessage: vi.fn(),
 }));
 
+vi.mock("../server/db", () => ({
+  db: {
+    select: () => ({
+      from: () => ({
+        where: () => ({ limit: () => Promise.resolve([]) }),
+      }),
+    }),
+    insert: () => ({ values: () => Promise.resolve() }),
+    update: () => ({ set: () => ({ where: () => Promise.resolve() }) }),
+  },
+}));
+
+vi.mock("@shared/schema", () => ({
+  toolUsage: {
+    id: "id",
+    userId: "userId",
+    anonymousKey: "anonymousKey",
+    tool: "tool",
+    period: "period",
+    count: "count",
+  },
+}));
+
+vi.mock("drizzle-orm", () => ({
+  and: (...clauses: unknown[]) => ({ and: clauses }),
+  eq: (column: string, value: unknown) => ({ [column]: value }),
+  sql: (strings: TemplateStringsArray, ...values: unknown[]) => ({ strings, values }),
+}));
+
+vi.mock("../server/routes/auth", () => ({
+  getSessionUserId: () => null,
+}));
+
+vi.mock("../server/auth", () => ({
+  getUserById: vi.fn(),
+}));
+
+vi.mock("../server/roleConfig", () => ({
+  isProRole: () => false,
+}));
+
 import { registerToolRoutes } from "../server/routes/tools";
 import { getOpenAIClient } from "../server/routes/conversations";
 

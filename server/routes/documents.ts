@@ -116,4 +116,71 @@ export function registerDocumentRoutes(app: Express): void {
       res.status(isValidation ? 400 : 500).json({ error: message });
     }
   });
+
+  app.get("/api/user/documents/:id", async (req: Request, res: Response) => {
+    try {
+      const userId = getSessionUserId(req);
+      if (!userId) return res.status(401).json({ error: "Authentication required" });
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id)) return res.status(400).json({ error: "Invalid document ID" });
+      const [doc] = await db.select().from(savedDocuments)
+        .where(and(eq(savedDocuments.id, id), eq(savedDocuments.userId, userId)))
+        .limit(1);
+      if (!doc) return res.status(404).json({ error: "Document not found" });
+      res.json({ data: doc });
+    } catch (error) {
+      captureException(error, "route.Error fetching document");
+      res.status(500).json({ error: "Failed to fetch document" });
+    }
+  });
+
+  app.patch("/api/user/documents/:id", async (req: Request, res: Response) => {
+    try {
+      const userId = getSessionUserId(req);
+      if (!userId) return res.status(401).json({ error: "Authentication required" });
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id)) return res.status(400).json({ error: "Invalid document ID" });
+      const title = typeof req.body?.title === "string" ? req.body.title.trim() : undefined;
+      const content = typeof req.body?.content === "string" ? req.body.content : undefined;
+      if (!title && !content) return res.status(400).json({ error: "No document fields provided" });
+      const [doc] = await db.update(savedDocuments)
+        .set({
+          ...(title ? { title } : {}),
+          ...(content ? { content } : {}),
+        })
+        .where(and(eq(savedDocuments.id, id), eq(savedDocuments.userId, userId)))
+        .returning();
+      if (!doc) return res.status(404).json({ error: "Document not found" });
+      res.json({ data: doc });
+    } catch (error) {
+      captureException(error, "route.Error updating document");
+      res.status(500).json({ error: "Failed to update document" });
+    }
+  });
+
+  app.get("/api/user/documents/:id/download", async (req: Request, res: Response) => {
+    try {
+      const userId = getSessionUserId(req);
+      if (!userId) return res.status(401).json({ error: "Authentication required" });
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id)) return res.status(400).json({ error: "Invalid document ID" });
+      const [doc] = await db.select().from(savedDocuments)
+        .where(and(eq(savedDocuments.id, id), eq(savedDocuments.userId, userId)))
+        .limit(1);
+      if (!doc) return res.status(404).json({ error: "Document not found" });
+      const format = String(req.query.format ?? "txt").toLowerCase();
+      const filename = doc.title.replace(/[^a-zA-Z0-9_-]+/g, "_").slice(0, 80);
+      if (format === "json") {
+        res.setHeader("Content-Type", "application/json; charset=utf-8");
+        res.setHeader("Content-Disposition", `attachment; filename=${filename}.json`);
+        return res.send(JSON.stringify(doc, null, 2));
+      }
+      res.setHeader("Content-Type", "text/plain; charset=utf-8");
+      res.setHeader("Content-Disposition", `attachment; filename=${filename}.txt`);
+      res.send(doc.content);
+    } catch (error) {
+      captureException(error, "route.Error downloading document");
+      res.status(500).json({ error: "Failed to download document" });
+    }
+  });
 }

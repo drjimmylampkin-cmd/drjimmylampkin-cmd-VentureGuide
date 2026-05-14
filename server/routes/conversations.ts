@@ -3,10 +3,11 @@ import type { Express, Request, Response } from "express";
 import OpenAI from "openai";
 import { z } from "zod";
 import { db } from "../db";
-import { conversations } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { conversations, handoffRequests } from "@shared/schema";
+import { and, eq } from "drizzle-orm";
 import { conversationService, openai } from "../services/conversation.service";
 import { getSessionUserId } from "./auth";
+import { eventBus } from "../lib/event-bus";
 
 // Re-export openai for tools.ts compatibility
 export { openai };
@@ -73,6 +74,33 @@ Use quick reply suggestions when helpful by including them in your response as: 
 
 export { getOpenAIClient };
 
+async function requireConversationAccess(
+  req: Request,
+  res: Response,
+  conversationId: number,
+) {
+  const userId = getSessionUserId(req);
+  if (!userId) {
+    res.status(401).json({ error: "Authentication required" });
+    return null;
+  }
+
+  const [conversation] = await db
+    .select()
+    .from(conversations)
+    .where(
+      and(eq(conversations.id, conversationId), eq(conversations.userId, userId)),
+    )
+    .limit(1);
+
+  if (!conversation) {
+    res.status(404).json({ error: "Conversation not found" });
+    return null;
+  }
+
+  return { conversation, userId };
+}
+
 export function registerConversationRoutes(app: Express): void {
   app.get("/api/conversations", async (req: Request, res: Response) => {
     const userId = getSessionUserId(req);
@@ -119,6 +147,8 @@ export function registerConversationRoutes(app: Express): void {
         if (isNaN(conversationId)) {
           return res.status(400).json({ error: "Invalid conversation ID" });
         }
+        const access = await requireConversationAccess(req, res, conversationId);
+        if (!access) return;
         const msgs = await conversationService.getMessages(conversationId);
         res.json(msgs);
       } catch (error) {
@@ -136,6 +166,8 @@ export function registerConversationRoutes(app: Express): void {
         if (isNaN(conversationId)) {
           return res.status(400).json({ error: "Invalid conversation ID" });
         }
+        const access = await requireConversationAccess(req, res, conversationId);
+        if (!access) return;
 
         const parsed = sendMessageSchema.safeParse(req.body);
         if (!parsed.success) {
@@ -219,27 +251,39 @@ export function registerConversationRoutes(app: Express): void {
           return res.status(400).json({ error: "Invalid conversation ID" });
         }
 
-        const [existing] = await db
-          .select()
-          .from(conversations)
-          .where(eq(conversations.id, conversationId));
-
-        if (!existing) {
-          return res.status(404).json({ error: "Conversation not found" });
-        }
+        const access = await requireConversationAccess(req, res, conversationId);
+        if (!access) return;
 
         await db
           .update(conversations)
           .set({ status: "handoff_requested" })
           .where(eq(conversations.id, conversationId));
 
+        const [handoff] = await db
+          .insert(handoffRequests)
+          .values({
+            conversationId,
+            userId: access.userId,
+            reason:
+              typeof req.body?.reason === "string"
+                ? req.body.reason.slice(0, 1000)
+                : null,
+          })
+          .returning();
+
         await conversationService.saveAssistantMessage(
           conversationId,
           "User requested to speak with a human agent. A team member will review this conversation and follow up shortly.",
         );
 
+        eventBus.emit("handoff.requested", {
+          conversationId,
+          userId: access.userId,
+        });
+
         res.json({
           success: true,
+          handoffId: handoff.id,
           message:
             "Your request has been submitted. Our team will review your conversation and reach out soon.",
         });

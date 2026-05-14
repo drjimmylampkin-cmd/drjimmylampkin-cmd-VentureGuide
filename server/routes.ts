@@ -10,6 +10,7 @@ import { registerConversationRoutes } from "./routes/conversations";
 import { registerFundingRoutes } from "./routes/funding";
 import { registerResourceRoutes } from "./routes/resources";
 import { registerComplianceRoutes } from "./routes/compliance";
+import { registerComplianceReminderRoutes } from "./routes/compliance-reminders";
 import { registerDocumentRoutes } from "./routes/documents";
 import { registerToolRoutes } from "./routes/tools";
 import { registerPartnerRoutes } from "./routes/partners";
@@ -17,10 +18,16 @@ import { registerEmailLeadRoutes } from "./routes/email-leads";
 import { registerWizardRoutes } from "./routes/wizard";
 import { registerStripeRoutes } from "./routes/stripe";
 import { registerChecklistRoutes } from "./routes/checklist";
+import { registerMobileRoutes } from "./routes/mobile";
+import { registerAdminRoutes } from "./routes/admin";
+import { registerImageRoutes } from "./replit_integrations/image";
 import { hasDatabaseConfig, hasOpenAIConfig } from "./startupTasks";
 import { getMetricsSnapshot } from "./observability";
 import { getJob, listJobs, resumePendingJobs } from "./jobQueue";
 import { captureClientError } from "./lib/observability";
+import { getUserById } from "./auth";
+import { getSessionUserId } from "./routes/auth";
+import { hasPermission } from "./roleConfig";
 
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -50,6 +57,20 @@ const passwordResetLimiter = rateLimit({
       : req.ip ?? "unknown",
   message: { message: "Too many password reset requests, please try again later." },
 });
+
+async function requireAdminOrDeveloper(req: Request, res: Response): Promise<boolean> {
+  const userId = getSessionUserId(req);
+  if (!userId) {
+    res.status(401).json({ error: "Authentication required" });
+    return false;
+  }
+  const user = await getUserById(userId);
+  if (!user || !hasPermission(user.role as any, "canViewAnalytics")) {
+    res.status(403).json({ error: "Insufficient permissions" });
+    return false;
+  }
+  return true;
+}
 
 export async function registerRoutes(
   httpServer: Server,
@@ -99,17 +120,20 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/metrics", (_req: Request, res: Response) => {
+  app.get("/api/metrics", async (req: Request, res: Response) => {
+    if (!(await requireAdminOrDeveloper(req, res))) return;
     res.json(getMetricsSnapshot());
   });
 
   void resumePendingJobs();
 
-  app.get("/api/jobs", async (_req: Request, res: Response) => {
+  app.get("/api/jobs", async (req: Request, res: Response) => {
+    if (!(await requireAdminOrDeveloper(req, res))) return;
     res.json({ data: await listJobs(100) });
   });
 
   app.get("/api/jobs/:jobId", async (req: Request, res: Response) => {
+    if (!(await requireAdminOrDeveloper(req, res))) return;
     const job = await getJob(req.params.jobId);
     if (!job) {
       return res.status(404).json({ error: "Job not found" });
@@ -136,6 +160,7 @@ export async function registerRoutes(
   registerFundingRoutes(app);
   registerResourceRoutes(app);
   registerComplianceRoutes(app);
+  registerComplianceReminderRoutes(app);
   registerDocumentRoutes(app);
   registerToolRoutes(app);
   registerPartnerRoutes(app);
@@ -143,6 +168,9 @@ export async function registerRoutes(
   registerWizardRoutes(app);
   registerStripeRoutes(app);
   registerChecklistRoutes(app);
+  registerMobileRoutes(app);
+  registerAdminRoutes(app);
+  registerImageRoutes(app);
 
   // ── API Docs (Swagger UI) ──────────────────────────────────────────────────
   app.use(
