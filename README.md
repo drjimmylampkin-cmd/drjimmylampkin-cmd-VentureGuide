@@ -168,35 +168,55 @@ Verified as of May 2026 on `claude/analyze-app-documentation-hAa9E`:
   change there into the Tailwind `@theme` block in `client/src/index.css`.
 - Backend routes are wired in `server/routes.ts`.
 - Frontend API helpers are centralized in `client/src/lib/api.ts`.
-- `mobile/` and `packages/*` are npm workspaces declared in the root
-  `package.json`. Running `npm install` from the repo root installs all
-  workspaces. The mobile app retains its own `package.json` so Expo's
-  native module setup keeps working; you can still run `cd mobile && npm
-  install` if needed. Some Expo native modules have postinstall scripts
-  that require a full RN dev environment — pass `--ignore-scripts` when
-  running `npm install` from CI or sandboxed environments without a
-  configured Android/iOS toolchain.
+- `packages/*` (currently just `packages/shared-ui`) are npm workspaces
+  declared in the root `package.json`. Running `npm install` from the
+  repo root installs the web app and every workspace package.
+- `mobile/` is **not** an npm workspace because the mobile app pins
+  React 18 (Expo SDK 51) while the web app uses React 19. Workspace
+  hoisting puts both versions in conflict and breaks the mobile
+  TypeScript check. Mobile consumes `@ventureguide/shared-ui` via a
+  `file:../packages/shared-ui` dependency, so the package source is
+  still shared, but mobile resolves its own node_modules tree.
+  Run `cd mobile && npm install --ignore-scripts` to set it up.
+  `--ignore-scripts` is required because several Expo native modules
+  have postinstall hooks that need a full Android/iOS toolchain;
+  Metro and EAS handle the same work at build time.
 
 ### Shared UI (`@ventureguide/shared-ui`)
 
-Cross-platform primitives — `Box`, `Stack`, `Text`, `Button`, `Card`,
-plus a `SharedUIThemeProvider` — written against React Native APIs.
-Mobile imports them directly; the web app aliases `react-native` →
-`react-native-web` in `vite.config.ts`, so the same JSX renders in the
-browser. Visual values come from `shared/design-tokens.ts` via the
-`tokens.ts` bridge, so a 16 px `spacing.md` is identical on both
-platforms.
+Cross-platform primitives written against React Native APIs that
+render on both platforms — `Box`, `Stack`, `Text`, `Button`, `Card`,
+`Icon`, `Input`, `QuickLinkGrid`, `FeatureList` — plus a
+`SharedUIThemeProvider` for light/dark scheme. The web app aliases
+`react-native` → `react-native-web` in `vite.config.ts` so the same
+JSX renders in the browser. Visual values come from
+`shared/design-tokens.ts` via `packages/shared-ui/src/tokens.ts`, so a
+16 px `spacing.md` is identical on both platforms.
 
-A living showcase is at `/ui-kit` on the web. The mobile `HomeScreen`'s
-primary CTA is wired through the shared `Button` to keep both platforms
-honest about visual parity.
+**Platform-specific overrides:** When a component needs DOM-only
+affordances (Tailwind responsive classes, CSS pseudo-states), add a
+sibling `*.web.tsx` file. Vite picks `.web.tsx` over `.tsx` thanks to
+`resolve.extensions`. See `packages/shared-ui/src/Text.tsx` (native
+path) and `Text.web.tsx` (renders semantic `<h1>`/`<p>`/`<span>` with
+className passthrough) for the pattern.
+
+A living showcase is at `/ui-kit` on the web. The mobile `HomeScreen`
+uses the shared `Button`, `QuickLinkGrid`, and `FeatureList` so visual
+drift between platforms surfaces immediately.
+
+**Cross-platform contract is covered by tests.** `tests/shared-ui-rnw.test.tsx`
+renders every primitive through react-native-web under JSDOM. If a
+component breaks the RNW contract (or its `.web.tsx` override drifts
+from the native version), the test fails.
 
 When adding a new shared component:
 1. Implement it in `packages/shared-ui/src/<Name>.tsx` using RN
    primitives (`View`, `Text`, `Pressable`, `StyleSheet`).
-2. Export it from `packages/shared-ui/src/index.ts`.
-3. Run `npm --workspace @ventureguide/shared-ui run check` to verify
-   it builds against the package's stricter standalone tsconfig.
+2. Optionally add a `<Name>.web.tsx` if you need DOM-only behavior.
+3. Export it from `packages/shared-ui/src/index.ts`.
+4. Add a story at `<Name>.stories.tsx` (auto-discovered by Storybook).
+5. Add a render assertion to `tests/shared-ui-rnw.test.tsx`.
+6. Run `npm --workspace @ventureguide/shared-ui run check`.
 
 ### Database Migrations
 

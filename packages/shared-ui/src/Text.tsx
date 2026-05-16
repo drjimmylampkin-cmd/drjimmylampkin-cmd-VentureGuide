@@ -17,6 +17,12 @@ export interface TextProps extends RNTextProps {
   color?: string;
   align?: TextStyle["textAlign"];
   weight?: TextStyle["fontWeight"];
+  /**
+   * Web-only utility classes. Ignored on native (RN has no className
+   * concept). Use sparingly — prefer the typography variants and
+   * theme tokens so styling stays portable.
+   */
+  className?: string;
 }
 
 export function Text({
@@ -40,5 +46,10 @@ export function Text({
     fontWeight: weight ?? base.fontWeight,
   };
 
+  // react-native-web passes unknown props (including className) through
+  // to the underlying DOM element, so this is automatically web-aware
+  // without a separate .web.tsx override. The override exists only when
+  // a component needs to opt into richer web-only behavior (responsive
+  // classes, CSS pseudo-states, etc.).
   return <RNText {...rest} style={[composed, style]} />;
 }
