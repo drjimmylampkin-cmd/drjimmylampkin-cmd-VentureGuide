@@ -87,6 +87,46 @@ npm run e2e:ui         # Playwright UI mode for debugging
 E2E_BASE_URL=https://staging.example.com npm run e2e  # target a remote env
 ```
 
+### Storybook
+
+The component catalog runs on Storybook 10 with the Vite builder. Stories
+live next to their components as `*.stories.tsx`, plus token/intro stories
+under `client/src/stories/`.
+
+```bash
+npm run storybook         # dev server on http://localhost:6006
+npm run storybook:build   # static export to storybook-static/
+```
+
+Coverage today: every shadcn primitive that's reused across pages
+(Button, Card, Badge), the PageHeader and Breadcrumbs patterns, the
+`@ventureguide/shared-ui` Button, and a Foundations section that renders
+the canonical tokens. Add a `*.stories.tsx` file alongside any new
+reusable component — the config auto-discovers them under `client/src/`
+and `packages/shared-ui/src/`.
+
+### OpenTelemetry
+
+Distributed tracing is opt-in. Set either `OTEL_ENABLED=1` or
+`OTEL_EXPORTER_OTLP_ENDPOINT=<url>` and the server bootstraps the OTel
+Node SDK with auto-instrumentation for HTTP, Express, PostgreSQL (pg),
+and ioredis on startup. Traces export over OTLP/HTTP to whatever
+endpoint you point at — Datadog, Honeycomb, Tempo, Jaeger, Grafana
+Cloud, etc.
+
+```bash
+OTEL_ENABLED=1 \
+OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://otel-collector:4318/v1/traces \
+OTEL_SERVICE_NAME=ventureguide-api \
+npm run dev
+```
+
+Custom spans for AI agent calls (`agent.naming`,
+`agent.funding_refresh`, etc.) are wired through the
+`withSpan(name, fn)` helper from `server/observability/tracing.ts`.
+Wrap any new latency-sensitive operation in `withSpan` to add it to the
+trace.
+
 ## Production Build
 
 ```bash

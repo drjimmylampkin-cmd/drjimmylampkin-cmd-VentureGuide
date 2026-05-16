@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Layout } from "@/components/layout";
+import { Breadcrumbs } from "@/components/ui-custom/breadcrumbs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -85,6 +86,12 @@ export default function Partners() {
     <Layout>
       <div className="bg-slate-900 text-white py-20">
         <div className="container mx-auto px-4 text-center">
+          <div className="max-w-2xl mx-auto mb-6 text-left">
+            <Breadcrumbs
+              className="[&_*]:text-slate-400 [&_[aria-current=page]]:text-white"
+              items={[{ label: "Recommended Partners" }]}
+            />
+          </div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800 text-brand-300 text-sm font-medium mb-6 border border-slate-700">
             <Handshake className="h-4 w-4" /> Trusted Partners
           </div>

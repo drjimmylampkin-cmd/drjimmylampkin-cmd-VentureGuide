@@ -1,0 +1,36 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="Introduction" />
+
+# VentureGuide Component Library
+
+This Storybook is the visual catalog for every reusable piece of the
+VentureGuide UI. It pulls from three layers:
+
+- **Foundations** — design tokens (color, spacing, radii, icon sizes)
+  shared between web, mobile, and email templates.
+- **UI** — shadcn / Radix primitives that live in
+  `client/src/components/ui/`. These are the building blocks for every
+  page.
+- **Patterns** — domain compositions from
+  `client/src/components/ui-custom/` (PageHeader, Breadcrumbs, Hero,
+  formation wizard pieces).
+- **Shared UI** — cross-platform primitives from the
+  `@ventureguide/shared-ui` workspace that render identically on web
+  (via react-native-web) and the Expo mobile app.
+
+## When to add a story
+
+If a component is reused in more than one place, give it a story. The
+story doubles as living documentation for designers, a regression
+playground for engineers, and the spec for the component's variants.
+
+A useful story should cover:
+
+1. The default state.
+2. Every variant declared via CVA / props.
+3. Edge cases that change layout (long text, no-data, loading, error).
+
+Stories live next to the components they document
+(`Component.stories.tsx`). Token previews live under
+`client/src/stories/`.

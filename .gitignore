@@ -3,6 +3,9 @@ dist/
 .env
 *.log
 coverage/
+storybook-static/
+playwright-report/
+test-results/
 
 # Terraform working state — never commit
 .terraform/

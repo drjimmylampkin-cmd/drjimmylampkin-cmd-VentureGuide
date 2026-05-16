@@ -15,6 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth";
 import { stripeApi } from "@/lib/api";
 import { ProUpgradeBanner } from "@/components/ui-custom/pro-upgrade-banner";
+import { Breadcrumbs } from "@/components/ui-custom/breadcrumbs";
 
 interface InputField {
   name: string;
@@ -161,6 +162,18 @@ export default function Documents() {
     <Layout>
       <div className="bg-linear-to-b from-brand-50/50 to-white dark:from-slate-900 dark:to-slate-950 py-12 border-b border-slate-100 dark:border-slate-800">
         <div className="container mx-auto px-4 max-w-6xl">
+          <Breadcrumbs
+            className="mb-4"
+            items={
+              selectedTemplate
+                ? [
+                    { label: "Documents", href: "/documents" },
+                    { label: selectedTemplate.category, href: "/documents" },
+                    { label: selectedTemplate.name },
+                  ]
+                : [{ label: "Documents" }]
+            }
+          />
           <div className="flex items-center gap-3 mb-2">
             <Badge variant="secondary" className="bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300 border-0">
               <FileText className="h-3 w-3 mr-1" />

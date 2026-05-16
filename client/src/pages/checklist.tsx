@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Layout } from "@/components/layout";
+import { Breadcrumbs } from "@/components/ui-custom/breadcrumbs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -132,6 +133,10 @@ export default function Checklist() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
           >
+            <Breadcrumbs
+              className="mb-4"
+              items={[{ label: "Post-Formation Checklist" }]}
+            />
             <div className="mb-2">
               <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/50 dark:text-emerald-300 dark:border-emerald-800">
                 <CheckCircle2 className="h-3.5 w-3.5 mr-1" />

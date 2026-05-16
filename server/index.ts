@@ -17,6 +17,7 @@ import { getAllowedOrigins, getEnvironmentWarnings, getLogFormat, runtimeEnv } f
 import { createCsrfOriginGuard } from "./middleware/csrf";
 import { applyPendingMigrations } from "./lib/migrations";
 import { captureException, captureMessage } from "./lib/observability";
+import { initTracing } from "./observability/tracing";
 import { ensureDefaultUsers } from "./seed-users";
 import { pool } from "./db";
 
@@ -344,6 +345,11 @@ app.use((req, res, next) => {
 });
 
 (async () => {
+  // Initialize OpenTelemetry as early as possible so subsequent module
+  // loads can be patched. No-op unless OTEL_ENABLED / OTEL_EXPORTER_OTLP_ENDPOINT
+  // is configured.
+  await initTracing();
+
   // Apply pending Drizzle migrations BEFORE the app starts taking traffic.
   // A failure here should crash the process so k8s holds the readiness
   // probe red and traffic stays on the previous revision.

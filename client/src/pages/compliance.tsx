@@ -3,6 +3,7 @@ import { Layout } from "@/components/layout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Breadcrumbs } from "@/components/ui-custom/breadcrumbs";
 import {
   Calendar, DollarSign, ExternalLink, Shield, FileText,
   Clock, MapPin, Loader2, AlertTriangle, Calculator, ChevronRight
@@ -169,6 +170,17 @@ export default function Compliance() {
     <Layout>
       <div className="bg-gradient-to-b from-brand-50/50 to-white dark:from-slate-900 dark:to-slate-950 py-12 border-b border-slate-100 dark:border-slate-800">
         <div className="container mx-auto px-4 max-w-6xl">
+          <Breadcrumbs
+            className="mb-4"
+            items={
+              currentState
+                ? [
+                    { label: "Compliance", href: "/compliance" },
+                    { label: currentState.stateName },
+                  ]
+                : [{ label: "Compliance" }]
+            }
+          />
           <div className="flex items-center gap-3 mb-2">
             <Badge variant="secondary" className="bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300 border-0">
               <Shield className="h-3 w-3 mr-1" />
