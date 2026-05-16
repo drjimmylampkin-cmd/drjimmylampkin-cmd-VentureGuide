@@ -7,12 +7,7 @@ import heroImage from "@assets/generated_images/abstract_blue_geometric_shapes.p
 
 export function Hero() {
   return (
-    <section className="relative overflow-hidden pt-12 pb-24 lg:pt-20 lg:pb-32">
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full h-[800px] z-0 pointer-events-none opacity-40 dark:opacity-20">
-        <div className="absolute inset-0 bg-gradient-to-b from-brand-100/50 via-white to-white dark:from-brand-900/50 dark:via-slate-950 dark:to-slate-950 blur-3xl"></div>
-        <div className="absolute top-20 left-1/4 w-96 h-96 bg-brand-200/40 dark:bg-brand-800/30 rounded-full blur-[100px] mix-blend-multiply dark:mix-blend-screen animate-pulse"></div>
-        <div className="absolute top-40 right-1/4 w-96 h-96 bg-purple-200/40 dark:bg-purple-800/30 rounded-full blur-[100px] mix-blend-multiply dark:mix-blend-screen animate-pulse" style={{ animationDelay: "1s" }}></div>
-      </div>
+    <section className="hero-glow relative overflow-hidden pt-12 pb-24 lg:pt-20 lg:pb-32">
 
       <div className="container mx-auto px-4 relative z-10 max-w-5xl text-center">
         <motion.div 
@@ -71,7 +66,7 @@ export function Hero() {
         className="mt-20 max-w-6xl mx-auto px-4"
       >
         <div className="relative rounded-2xl overflow-hidden shadow-2xl shadow-slate-900/10 border border-white/50 dark:border-slate-700 bg-white/50 dark:bg-slate-800/50 backdrop-blur-sm aspect-[21/9] group">
-          <div className="absolute inset-0 bg-gradient-to-tr from-slate-50 to-white/0 dark:from-slate-900 dark:to-slate-800/0 z-0"></div>
+          <div className="absolute inset-0 bg-linear-to-tr from-slate-50 to-white/0 dark:from-slate-900 dark:to-slate-800/0 z-0"></div>
           <img 
             src={heroImage} 
             alt="Dashboard Preview" 

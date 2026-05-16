@@ -26,6 +26,9 @@ const SERVICE_VERSION =
   process.env.OTEL_SERVICE_VERSION ?? process.env.npm_package_version ?? "0.0.0";
 
 let sdkStarted = false;
+// Track the running SDK instance so tests (and shutdown hooks) can
+// trigger forceFlush / shutdown without traversing the global provider.
+let sdkInstance: { forceFlush?: () => Promise<void>; shutdown: () => Promise<void> } | null = null;
 
 export async function initTracing(): Promise<void> {
   if (!OTEL_ENABLED) return;
@@ -65,6 +68,7 @@ export async function initTracing(): Promise<void> {
     });
 
     sdk.start();
+    sdkInstance = sdk;
     sdkStarted = true;
 
     const shutdown = async () => {
@@ -146,4 +150,22 @@ export interface Span {
 
 export function isTracingEnabled(): boolean {
   return sdkStarted;
+}
+
+/**
+ * Force the BatchSpanProcessor to drain its queue immediately. Useful
+ * during graceful shutdown and in tests that need to assert against
+ * exported spans without waiting on the default 5s schedule.
+ */
+export async function flushTracing(): Promise<void> {
+  if (!sdkInstance?.forceFlush) return;
+  await sdkInstance.forceFlush();
+}
+
+/** Stop the SDK. Idempotent. Test-friendly. */
+export async function shutdownTracing(): Promise<void> {
+  if (!sdkInstance) return;
+  await sdkInstance.shutdown();
+  sdkInstance = null;
+  sdkStarted = false;
 }

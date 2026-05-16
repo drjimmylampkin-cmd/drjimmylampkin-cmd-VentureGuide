@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { getOpenAICostSnapshot } from "./lib/openai-metering";
 
 type StatusBucket = "2xx" | "3xx" | "4xx" | "5xx";
 
@@ -48,5 +49,6 @@ export function getMetricsSnapshot() {
     ...metrics,
     avgLatencyMs: Number(metrics.avgLatencyMs.toFixed(2)),
     uptimeSeconds: Math.floor(process.uptime()),
+    openai: getOpenAICostSnapshot(),
   };
 }

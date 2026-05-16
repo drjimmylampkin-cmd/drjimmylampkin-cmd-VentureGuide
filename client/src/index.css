@@ -143,6 +143,24 @@
   }
 }
 
+/*
+ * Semantic radius scale — pin each utility to a purpose so new code
+ * doesn't drift through every value Tailwind ships.
+ *
+ *   .rounded-control  → buttons, inputs, badges               (md / 12px)
+ *   .rounded-surface  → cards, sheets, modals                 (xl / 24px)
+ *   .rounded-pill     → pills, chips                          (9999)
+ *   .rounded-section  → full-bleed hero blocks                (2xl / 32px)
+ *
+ * Use these classes for new components. Existing Tailwind utilities
+ * (rounded-lg/xl/2xl/full) keep working — these are aliases, not
+ * replacements.
+ */
+.rounded-control { border-radius: var(--radius-md); }
+.rounded-surface { border-radius: var(--radius-xl); }
+.rounded-pill { border-radius: 9999px; }
+.rounded-section { border-radius: var(--radius-2xl); }
+
 /* Skip-to-content link — visually hidden until focused via keyboard */
 .skip-to-content {
   position: absolute;
@@ -182,6 +200,51 @@
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
+}
+
+/*
+ * Pure-CSS hero background — replaces the prior DOM-element blur blobs
+ * (two absolutely-positioned divs with backdrop-filter). Uses a single
+ * radial-gradient stacked over the section's pseudo-element so the
+ * paint cost is one composite layer rather than several blurred DOM
+ * subtrees.
+ */
+.hero-glow {
+  position: relative;
+  isolation: isolate;
+}
+.hero-glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      45% 35% at 30% 25%,
+      rgba(56, 189, 248, 0.28),
+      transparent 65%
+    ),
+    radial-gradient(
+      45% 35% at 70% 30%,
+      rgba(168, 85, 247, 0.22),
+      transparent 65%
+    );
+  opacity: 0.7;
+}
+.dark .hero-glow::before {
+  background:
+    radial-gradient(
+      45% 35% at 30% 25%,
+      rgba(2, 132, 199, 0.25),
+      transparent 65%
+    ),
+    radial-gradient(
+      45% 35% at 70% 30%,
+      rgba(124, 58, 237, 0.2),
+      transparent 65%
+    );
+  opacity: 0.5;
 }
 
 .shimmer {

@@ -43,7 +43,7 @@ export function CompletionStep({
       transition={{ duration: 0.5 }}
     >
       <Card className="border-emerald-200 shadow-lg overflow-hidden">
-        <div className="bg-gradient-to-br from-emerald-500 to-emerald-700 text-white text-center py-10 px-6">
+        <div className="bg-linear-to-br from-emerald-500 to-emerald-700 text-white text-center py-10 px-6">
           <motion.div
             initial={{ scale: 0 }}
             animate={{ scale: 1 }}

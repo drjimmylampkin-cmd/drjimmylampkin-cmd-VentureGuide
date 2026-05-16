@@ -34,6 +34,21 @@ env:
   NODE_ENV: production
   PORT: "5000"
 
+# OpenTelemetry tracing. Set tracing.enabled=true and provide an OTLP
+# endpoint to start exporting traces. The application reads
+# OTEL_EXPORTER_OTLP_TRACES_ENDPOINT (preferred) or
+# OTEL_EXPORTER_OTLP_ENDPOINT. See server/observability/tracing.ts.
+tracing:
+  enabled: false
+  serviceName: ventureguide-api
+  # serviceVersion is auto-set from .Chart.AppVersion at render time.
+  # In-cluster OTel collector — adjust if you run a sidecar or use a
+  # vendor endpoint (Honeycomb / Datadog / Grafana Cloud / etc.).
+  exporterEndpoint: http://otel-collector.observability:4318/v1/traces
+  # Sampling: 0.1 = 10% of root spans. The app respects
+  # OTEL_TRACES_SAMPLER + OTEL_TRACES_SAMPLER_ARG envs.
+  samplerArg: "0.1"
+
 secretName: ventureguide-secrets
 
 livenessProbe:

@@ -222,7 +222,7 @@ export default function Home() {
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            className="mt-12 max-w-4xl mx-auto bg-gradient-to-br from-brand-600 to-brand-700 rounded-2xl p-8 text-white text-center"
+            className="mt-12 max-w-4xl mx-auto bg-linear-to-br from-brand-600 to-brand-700 rounded-2xl p-8 text-white text-center"
           >
             <h3 className="text-2xl font-heading font-bold mb-4">
               The VentureGuide Difference

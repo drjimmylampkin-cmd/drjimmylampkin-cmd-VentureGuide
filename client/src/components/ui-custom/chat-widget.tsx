@@ -284,10 +284,10 @@ export function ChatWidget() {
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            className="fixed bottom-24 right-6 z-50 w-96 max-w-[calc(100vw-3rem)]"
+            className="fixed z-50 inset-x-2 bottom-2 sm:inset-auto sm:bottom-24 sm:right-6 sm:w-96"
           >
-            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col h-[500px]">
-              <div className="bg-gradient-to-r from-brand-600 to-brand-700 p-4 flex items-center justify-between">
+            <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col h-[min(85vh,520px)] sm:h-[500px]">
+              <div className="bg-linear-to-r from-brand-600 to-brand-700 p-4 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
                     <Bot className="h-5 w-5 text-white" />

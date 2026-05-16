@@ -18,6 +18,7 @@ import { createCsrfOriginGuard } from "./middleware/csrf";
 import { applyPendingMigrations } from "./lib/migrations";
 import { captureException, captureMessage } from "./lib/observability";
 import { initTracing } from "./observability/tracing";
+import { initEventBusRedisBridge } from "./lib/event-bus-redis";
 import { ensureDefaultUsers } from "./seed-users";
 import { pool } from "./db";
 
@@ -349,6 +350,14 @@ app.use((req, res, next) => {
   // loads can be patched. No-op unless OTEL_ENABLED / OTEL_EXPORTER_OTLP_ENDPOINT
   // is configured.
   await initTracing();
+
+  // Bridge the in-process event bus to Redis pub/sub so events fan out
+  // across replicas. No-op unless EVENT_BUS_REDIS=1.
+  try {
+    await initEventBusRedisBridge();
+  } catch (err) {
+    log(`event-bus Redis bridge init failed: ${err instanceof Error ? err.message : String(err)}`);
+  }
 
   // Apply pending Drizzle migrations BEFORE the app starts taking traffic.
   // A failure here should crash the process so k8s holds the readiness

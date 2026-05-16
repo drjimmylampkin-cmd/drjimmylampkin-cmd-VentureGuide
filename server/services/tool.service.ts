@@ -4,6 +4,7 @@
  */
 import { z } from "zod";
 import { openai } from "./conversation.service";
+import { meteredChat } from "../lib/openai-metering";
 
 const SYSTEM_PROMPT = `You are a business naming expert for VentureGuide, a business formation platform. Generate business name suggestions that follow these strict rules:
 
@@ -67,14 +68,20 @@ export const toolService = {
       userPrompt += ` The entity type will be ${input.entityType}.`;
     }
 
-    const completion = await openai.chat.completions.create({
+    const completion = await meteredChat({
       model: "gpt-4.1",
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: userPrompt },
-      ],
-      temperature: 0.8,
-      max_tokens: 1500,
+      caller: "tool.naming",
+      client: openai,
+      call: (c) =>
+        c.chat.completions.create({
+          model: "gpt-4.1",
+          messages: [
+            { role: "system", content: SYSTEM_PROMPT },
+            { role: "user", content: userPrompt },
+          ],
+          temperature: 0.8,
+          max_tokens: 1500,
+        }),
     });
 
     const raw = completion.choices[0]?.message?.content?.trim() ?? "[]";

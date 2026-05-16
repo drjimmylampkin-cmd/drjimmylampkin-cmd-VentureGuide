@@ -66,16 +66,16 @@ export default function ResetPassword() {
             {success ? (
               <div
                 role="status"
-                className="bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 rounded-lg p-4 flex items-start gap-3"
+                className="bg-success-subtle border border-success/30 rounded-lg p-4 flex items-start gap-3"
               >
-                <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <CheckCircle2 className="h-5 w-5 text-success shrink-0 mt-0.5" />
                 <div>
-                  <p className="text-sm text-emerald-700 dark:text-emerald-300 mb-2">
+                  <p className="text-sm text-success-strong dark:text-success-subtle mb-2">
                     Password updated successfully!
                   </p>
                   <Link
                     href="/login"
-                    className="text-sm font-medium text-emerald-700 dark:text-emerald-300 underline"
+                    className="text-sm font-medium text-success-strong dark:text-success-subtle underline"
                   >
                     Sign in with your new password
                   </Link>

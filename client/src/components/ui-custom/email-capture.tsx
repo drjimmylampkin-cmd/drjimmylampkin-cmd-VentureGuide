@@ -104,7 +104,7 @@ export function EmailCapture({
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -10 }}
-        className={`relative rounded-xl border border-brand-200 bg-gradient-to-br from-brand-50 to-white p-5 ${variant === "banner" ? "max-w-xl mx-auto" : ""}`}
+        className={`relative rounded-xl border border-brand-200 bg-linear-to-br from-brand-50 to-white p-5 ${variant === "banner" ? "max-w-xl mx-auto" : ""}`}
       >
         <button
           type="button"

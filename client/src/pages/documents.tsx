@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   FileText, ArrowLeft, Download, Loader2, AlertTriangle,
   ChevronRight, ScrollText, FileCheck, ShieldCheck,
@@ -174,19 +175,21 @@ export default function Documents() {
                 : [{ label: "Documents" }]
             }
           />
-          <div className="flex items-center gap-3 mb-2">
-            <Badge variant="secondary" className="bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300 border-0">
-              <FileText className="h-3 w-3 mr-1" />
-              Document Generator
-            </Badge>
-          </div>
-          <h1 className="text-4xl font-heading font-bold text-slate-900 dark:text-white mb-4">
-            Business Document Generator
-          </h1>
-          <p className="text-slate-600 dark:text-slate-400 text-lg max-w-2xl">
-            Generate professional business documents powered by AI. Operating agreements, bylaws,
-            contracts, and more — customized for your business.
-          </p>
+          <PageHeader
+            align="left"
+            size="default"
+            badge={
+              <Badge
+                variant="secondary"
+                className="bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300 border-0"
+              >
+                <FileText className="h-3 w-3 mr-1" />
+                Document Generator
+              </Badge>
+            }
+            title="Business Document Generator"
+            subtitle="Generate professional business documents powered by AI. Operating agreements, bylaws, contracts, and more — customized for your business."
+          />
         </div>
       </div>
 

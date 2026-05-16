@@ -3,6 +3,7 @@ import { Layout } from "@/components/layout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/ui/page-header";
 import { Breadcrumbs } from "@/components/ui-custom/breadcrumbs";
 import {
   Calendar, DollarSign, ExternalLink, Shield, FileText,
@@ -168,7 +169,7 @@ export default function Compliance() {
 
   return (
     <Layout>
-      <div className="bg-gradient-to-b from-brand-50/50 to-white dark:from-slate-900 dark:to-slate-950 py-12 border-b border-slate-100 dark:border-slate-800">
+      <div className="bg-linear-to-b from-brand-50/50 to-white dark:from-slate-900 dark:to-slate-950 py-12 border-b border-slate-100 dark:border-slate-800">
         <div className="container mx-auto px-4 max-w-6xl">
           <Breadcrumbs
             className="mb-4"
@@ -181,19 +182,21 @@ export default function Compliance() {
                 : [{ label: "Compliance" }]
             }
           />
-          <div className="flex items-center gap-3 mb-2">
-            <Badge variant="secondary" className="bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300 border-0">
-              <Shield className="h-3 w-3 mr-1" />
-              Compliance & Fees
-            </Badge>
-          </div>
-          <h1 className="text-4xl font-heading font-bold text-slate-900 dark:text-white mb-4">
-            State Compliance Calendar & Fee Calculator
-          </h1>
-          <p className="text-slate-600 dark:text-slate-400 text-lg max-w-2xl">
-            Know exactly what it costs to form and maintain your business in any US state.
-            See deadlines, fees, and filing links — all in one place.
-          </p>
+          <PageHeader
+            align="left"
+            size="default"
+            badge={
+              <Badge
+                variant="secondary"
+                className="bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300 border-0"
+              >
+                <Shield className="h-3 w-3 mr-1" />
+                Compliance & Fees
+              </Badge>
+            }
+            title="State Compliance Calendar & Fee Calculator"
+            subtitle="Know exactly what it costs to form and maintain your business in any US state. See deadlines, fees, and filing links — all in one place."
+          />
         </div>
       </div>
 
@@ -327,7 +330,7 @@ export default function Compliance() {
                   </div>
 
                   {totalFirstYearCost !== null && (
-                    <Card className="bg-gradient-to-r from-brand-50 to-blue-50 dark:from-brand-900/30 dark:to-blue-900/30 border-brand-200 dark:border-brand-800 mb-8">
+                    <Card className="bg-linear-to-r from-brand-50 to-blue-50 dark:from-brand-900/30 dark:to-blue-900/30 border-brand-200 dark:border-brand-800 mb-8">
                       <CardContent className="p-6">
                         <div className="flex items-center justify-between">
                           <div>
