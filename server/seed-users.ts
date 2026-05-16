@@ -1,4 +1,3 @@
-import bcrypt from 'bcryptjs';
 import { db } from './db';
 import { users } from '@shared/schema';
 import { eq, sql } from 'drizzle-orm';
@@ -7,15 +6,9 @@ import {
   getDefaultUsersPassword,
   USERS_TO_CREATE,
 } from './defaultUsers';
-import { captureMessage } from './lib/observability';
+import { captureException, captureMessage } from './lib/observability';
 import { hashPassword } from './lib/passwords';
 
-import { captureException, captureMessage } from './lib/observability';
-
-export async function ensureDefaultUsers() {
-  const password = getDefaultUsersPassword();
-
-  if (!password) {
 /**
  * Cheap early-out: if any user row already exists, skip the seed entirely.
  * In production with autoscaling this avoids re-bcrypting on every pod
@@ -30,22 +23,16 @@ async function databaseAlreadySeeded(): Promise<boolean> {
 export async function ensureDefaultUsers() {
   if (await databaseAlreadySeeded()) {
     captureMessage(
-      "info",
-      "seed-users",
-      "Users already exist — skipping default-user seed.",
+      'info',
+      'seed-users',
+      'Users already exist — skipping default-user seed.',
     );
     return;
   }
 
   const password = getDefaultUsersPassword();
   if (!password) {
-    console.warn(
-      `Skipping default user seeding: ${DEFAULT_USERS_PASSWORD_ENV} is not configured.`,
-    );
-    return;
-  }
-
-  const hashedPassword = await hashPassword(password);
+    captureMessage(
       'info',
       'seed-users',
       `Skipping default user seeding: ${DEFAULT_USERS_PASSWORD_ENV} is not configured.`,
@@ -53,29 +40,39 @@ export async function ensureDefaultUsers() {
     return;
   }
 
-  const hashedPassword = await bcrypt.hash(password, 12);
+  const hashedPassword = await hashPassword(password);
 
   for (const userData of USERS_TO_CREATE) {
     try {
-      const existingUser = await db.select()
+      const existingUser = await db
+        .select()
         .from(users)
         .where(sql`lower(${users.username}) = ${userData.username.toLowerCase()}`)
         .limit(1);
 
-      const existingByEmail = existingUser.length === 0
-        ? await db.select().from(users).where(eq(users.email, userData.email)).limit(1)
-        : [];
+      const existingByEmail =
+        existingUser.length === 0
+          ? await db
+              .select()
+              .from(users)
+              .where(eq(users.email, userData.email))
+              .limit(1)
+          : [];
 
       if (existingUser.length > 0) {
-        await db.update(users)
+        await db
+          .update(users)
           .set({
             email: userData.email,
             password: hashedPassword,
             role: userData.role,
           })
-          .where(sql`lower(${users.username}) = ${userData.username.toLowerCase()}`);
+          .where(
+            sql`lower(${users.username}) = ${userData.username.toLowerCase()}`,
+          );
       } else if (existingByEmail.length > 0) {
-        await db.update(users)
+        await db
+          .update(users)
           .set({
             username: userData.username,
             password: hashedPassword,
@@ -93,8 +90,9 @@ export async function ensureDefaultUsers() {
     } catch (error) {
       const code =
         error && typeof error === 'object' && 'code' in error
-          ? error.code
+          ? (error as { code?: unknown }).code
           : undefined;
+      // Postgres unique_violation — benign race with another concurrent boot.
       if (code !== '23505') {
         captureException(error, 'seed-users', {
           username: userData.username,

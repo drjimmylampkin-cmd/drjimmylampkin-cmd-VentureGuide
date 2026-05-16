@@ -6,6 +6,7 @@ export type CardVariant = "default" | "elevated" | "bordered";
 
 export interface CardProps extends Omit<BoxProps, "background" | "bordered" | "rounded" | "p"> {
   variant?: CardVariant;
+  children?: React.ReactNode;
 }
 
 export function Card({ variant = "default", style, ...rest }: CardProps) {

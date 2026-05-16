@@ -23,6 +23,7 @@ export interface TextProps extends RNTextProps {
    * theme tokens so styling stays portable.
    */
   className?: string;
+  children?: React.ReactNode;
 }
 
 export function Text({

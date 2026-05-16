@@ -18,6 +18,10 @@ export interface BoxProps extends ViewProps {
   bordered?: boolean;
   /** Flex direction shorthand. */
   direction?: "row" | "column";
+  // React 19 no longer auto-includes children on function components,
+  // and RNW's ViewProps doesn't ship explicit children types, so we
+  // declare it here.
+  children?: React.ReactNode;
 }
 
 export function Box({
