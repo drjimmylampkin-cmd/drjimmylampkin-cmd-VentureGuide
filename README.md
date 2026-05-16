@@ -12,14 +12,15 @@ VentureGuide is a production-focused TypeScript monorepo for a business formatio
 
 ## Monorepo Layout
 
-| Path              | Purpose                                        |
-| ----------------- | ---------------------------------------------- |
-| `client/`         | React web UI                                   |
-| `server/`         | Express API, auth, integrations, route modules |
-| `shared/`         | Shared Drizzle schema, contracts, and types    |
-| `mobile/`         | Expo / React Native mobile app                 |
-| `migrations/`     | SQL migrations and snapshots                   |
-| `infra/`, `helm/` | Deployment infrastructure                      |
+| Path                   | Purpose                                                       |
+| ---------------------- | ------------------------------------------------------------- |
+| `client/`              | React web UI                                                  |
+| `server/`              | Express API, auth, integrations, route modules                |
+| `shared/`              | Shared Drizzle schema, Zod contracts, types, design tokens    |
+| `packages/shared-ui/`  | Cross-platform UI primitives (web via react-native-web)       |
+| `mobile/`              | Expo / React Native mobile app                                |
+| `migrations/`          | SQL migrations and snapshots                                  |
+| `infra/`, `helm/`      | Deployment infrastructure                                     |
 
 ## Prerequisites
 
@@ -127,10 +128,35 @@ Verified as of May 2026 on `claude/analyze-app-documentation-hAa9E`:
   change there into the Tailwind `@theme` block in `client/src/index.css`.
 - Backend routes are wired in `server/routes.ts`.
 - Frontend API helpers are centralized in `client/src/lib/api.ts`.
-- `mobile/` is declared as an npm workspace in the root `package.json`.
-  Running `npm install` from the repo root installs both workspaces. The
-  mobile app retains its own `package.json` so Expo's native module setup
-  keeps working; you can still run `cd mobile && npm install` if needed.
+- `mobile/` and `packages/*` are npm workspaces declared in the root
+  `package.json`. Running `npm install` from the repo root installs all
+  workspaces. The mobile app retains its own `package.json` so Expo's
+  native module setup keeps working; you can still run `cd mobile && npm
+  install` if needed. Some Expo native modules have postinstall scripts
+  that require a full RN dev environment — pass `--ignore-scripts` when
+  running `npm install` from CI or sandboxed environments without a
+  configured Android/iOS toolchain.
+
+### Shared UI (`@ventureguide/shared-ui`)
+
+Cross-platform primitives — `Box`, `Stack`, `Text`, `Button`, `Card`,
+plus a `SharedUIThemeProvider` — written against React Native APIs.
+Mobile imports them directly; the web app aliases `react-native` →
+`react-native-web` in `vite.config.ts`, so the same JSX renders in the
+browser. Visual values come from `shared/design-tokens.ts` via the
+`tokens.ts` bridge, so a 16 px `spacing.md` is identical on both
+platforms.
+
+A living showcase is at `/ui-kit` on the web. The mobile `HomeScreen`'s
+primary CTA is wired through the shared `Button` to keep both platforms
+honest about visual parity.
+
+When adding a new shared component:
+1. Implement it in `packages/shared-ui/src/<Name>.tsx` using RN
+   primitives (`View`, `Text`, `Pressable`, `StyleSheet`).
+2. Export it from `packages/shared-ui/src/index.ts`.
+3. Run `npm --workspace @ventureguide/shared-ui run check` to verify
+   it builds against the package's stricter standalone tsconfig.
 
 ### Database Migrations
 

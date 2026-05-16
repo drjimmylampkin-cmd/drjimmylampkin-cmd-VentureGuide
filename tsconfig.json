@@ -1,5 +1,10 @@
 {
-  "include": ["client/src/**/*", "shared/**/*", "server/**/*"],
+  "include": [
+    "client/src/**/*",
+    "shared/**/*",
+    "server/**/*",
+    "packages/shared-ui/src/**/*"
+  ],
   "exclude": ["node_modules", "build", "dist", "e2e", "**/*.test.ts"],
   "compilerOptions": {
     "incremental": true,
@@ -17,7 +22,9 @@
     "types": ["node", "vite/client"],
     "paths": {
       "@/*": ["./client/src/*"],
-      "@shared/*": ["./shared/*"]
+      "@shared/*": ["./shared/*"],
+      "@ventureguide/shared-ui": ["./packages/shared-ui/src/index.ts"],
+      "react-native": ["./node_modules/react-native-web"]
     }
   }
 }
