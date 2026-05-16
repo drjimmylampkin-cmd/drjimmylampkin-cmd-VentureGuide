@@ -69,6 +69,7 @@ export default defineConfig({
             "@radix-ui/react-tooltip",
           ],
           "data-vendor": ["date-fns", "recharts", "d3-geo", "topojson-client"],
+          "form-vendor": ["react-hook-form", "@hookform/resolvers/zod", "zod"],
         },
       },
     },

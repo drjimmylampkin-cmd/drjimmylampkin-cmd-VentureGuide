@@ -1,12 +1,24 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useLocation } from "wouter";
-import { 
-  MessageCircle, X, Send, User, Bot, Loader2, 
+import {
+  MessageCircle, X, Send, User, Bot, Loader2,
   ChevronDown, UserPlus, Sparkles
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+} from "@/components/ui/form";
+import {
+  chatMessageFormSchema,
+  type ChatMessageFormValues,
+} from "@shared/auth-schemas";
 
 interface Message {
   id: number;
@@ -24,7 +36,6 @@ interface ChatContext {
 export function ChatWidget() {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [conversationId, setConversationId] = useState<number | null>(null);
   const [streamingContent, setStreamingContent] = useState("");
@@ -36,6 +47,11 @@ export function ChatWidget() {
   const prefersReducedMotion = useReducedMotion();
   const hoverScale = prefersReducedMotion ? 1 : 1.1;
   const tapScale = prefersReducedMotion ? 1 : 0.95;
+
+  const form = useForm<ChatMessageFormValues>({
+    resolver: zodResolver(chatMessageFormSchema),
+    defaultValues: { content: "" },
+  });
 
   const getContext = useCallback((): ChatContext => {
     const pageName = location === "/" ? "Home" 
@@ -95,11 +111,11 @@ export function ChatWidget() {
     }
   };
 
-  const sendMessage = async (messageContent?: string) => {
-    const content = messageContent || input.trim();
+  const sendMessage = async (rawContent: string) => {
+    const content = rawContent.trim();
     if (!content || isLoading) return;
 
-    setInput("");
+    form.reset({ content: "" });
     setIsLoading(true);
     setStreamingContent("");
 
@@ -413,37 +429,49 @@ export function ChatWidget() {
               )}
 
               <div className="p-4 border-t border-slate-100">
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    sendMessage();
-                  }}
-                  className="flex gap-2"
-                >
-                  <Input
-                    ref={inputRef}
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    placeholder="Type your message..."
-                    disabled={isLoading}
-                    className="flex-1"
-                    data-testid="input-chat-message"
-                  />
-                  <Button
-                    type="submit"
-                    size="icon"
-                    aria-label="Send message"
-                    disabled={!input.trim() || isLoading}
-                    className="bg-brand-600 hover:bg-brand-700"
-                    data-testid="button-send-message"
+                <Form {...form}>
+                  <form
+                    onSubmit={form.handleSubmit((values) => sendMessage(values.content))}
+                    className="flex gap-2"
+                    noValidate
                   >
-                    {isLoading ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Send className="h-4 w-4" />
-                    )}
-                  </Button>
-                </form>
+                    <FormField
+                      control={form.control}
+                      name="content"
+                      render={({ field }) => (
+                        <FormItem className="flex-1 space-y-0">
+                          <FormControl>
+                            <Input
+                              {...field}
+                              ref={(el) => {
+                                field.ref(el);
+                                inputRef.current = el;
+                              }}
+                              placeholder="Type your message..."
+                              disabled={isLoading}
+                              aria-label="Message input"
+                              data-testid="input-chat-message"
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                    <Button
+                      type="submit"
+                      size="icon"
+                      aria-label="Send message"
+                      disabled={isLoading || !form.watch("content").trim()}
+                      className="bg-brand-600 hover:bg-brand-700"
+                      data-testid="button-send-message"
+                    >
+                      {isLoading ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Send className="h-4 w-4" />
+                      )}
+                    </Button>
+                  </form>
+                </Form>
               </div>
             </div>
           </motion.div>

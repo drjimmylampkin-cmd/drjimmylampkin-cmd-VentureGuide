@@ -31,7 +31,14 @@ test.describe("public smoke", () => {
 
   test("login page renders form fields", async ({ page }) => {
     await page.goto("/login");
-    await expect(page.getByLabel(/email/i)).toBeVisible();
-    await expect(page.getByLabel(/password/i)).toBeVisible();
+    await expect(page.getByTestId("input-login-username")).toBeVisible();
+    await expect(page.getByTestId("input-login-password")).toBeVisible();
+  });
+
+  test("login form surfaces zod validation errors inline", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByTestId("button-login-submit").click();
+    await expect(page.getByText("Username or email is required")).toBeVisible();
+    await expect(page.getByText("Password is required")).toBeVisible();
   });
 });
