@@ -74,6 +74,18 @@ Route and server tests live under `tests/` and `server/**/*.test.ts`. The
 production-integrity scanner is in `scripts/check-production-integrity.ts`
 with its allowlist at `scripts/production-integrity-allowlist.json`.
 
+### End-to-End Tests
+
+Playwright covers the critical user-facing surface from `e2e/`. The config
+boots `npm run dev:client` on port 5000 automatically.
+
+```bash
+npm run e2e:install    # one-time: install Chromium + system deps
+npm run e2e            # headless run
+npm run e2e:ui         # Playwright UI mode for debugging
+E2E_BASE_URL=https://staging.example.com npm run e2e  # target a remote env
+```
+
 ## Production Build
 
 ```bash
@@ -110,12 +122,33 @@ Verified as of May 2026 on `claude/analyze-app-documentation-hAa9E`:
 ## Developer Notes
 
 - `shared/schema.ts` is the source of truth for shared database models and contracts.
+- `shared/design-tokens.ts` is the source of truth for visual tokens
+  (brand palette, semantic colors, spacing, radii, icon sizes). Mirror any
+  change there into the Tailwind `@theme` block in `client/src/index.css`.
 - Backend routes are wired in `server/routes.ts`.
 - Frontend API helpers are centralized in `client/src/lib/api.ts`.
-- Use `npm run db:push` only for intentional schema changes.
-- All migrations live under `migrations/`. Through `0008_jobs_email_leads_indexes.sql`
-  the schema's `jobs`, `email_leads`, FK indexes, and `wizard_progress.completed`
-  boolean type are aligned with `shared/schema.ts`.
+- `mobile/` is declared as an npm workspace in the root `package.json`.
+  Running `npm install` from the repo root installs both workspaces. The
+  mobile app retains its own `package.json` so Expo's native module setup
+  keeps working; you can still run `cd mobile && npm install` if needed.
+
+### Database Migrations
+
+Versioned SQL migrations live under `migrations/` and are applied at server
+startup via `server/lib/migrations.ts`. The recommended workflow is:
+
+```bash
+# 1. Edit shared/schema.ts
+# 2. Generate a new versioned migration file
+npm run db:generate
+# 3. Review the generated SQL under migrations/
+# 4. Apply it
+npm run db:migrate
+```
+
+`npm run db:push` is retained for local prototyping but should not be used
+to apply changes to a shared environment — use `db:generate + db:migrate`
+so every change is reviewable, committable, and rollbackable.
 
 ## CI / Scheduled Workflows
 

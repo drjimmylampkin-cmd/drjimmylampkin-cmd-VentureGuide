@@ -5,11 +5,11 @@ import { US_STATES } from "@/lib/data";
 import { BUSINESS_DIRECTORIES, DIRECTORY_CATEGORIES } from "@/lib/directories-data";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
-import { 
-  Check, ChevronRight, ArrowLeft, Building2, 
+import {
+  Check, ChevronRight, ArrowLeft, Building2,
   Search as SearchIcon, MapPin, Hash, Mail, Phone, Landmark,
   Lightbulb, AlertTriangle, ExternalLink, Sparkles, Loader2, ShieldCheck,
-  PartyPopper, ClipboardList, Shield, DollarSign, Settings, TrendingUp, Star, Handshake,
+  ClipboardList, Shield, Settings, TrendingUp, Star, Handshake,
   Globe, Filter, FileText, MonitorSmartphone,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,144 +21,32 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EmailCapture } from "./email-capture";
-
-interface WizardPartner {
-  id: number;
-  name: string;
-  category: string;
-  description: string;
-  recommended: string;
-  recommendedReason: string | null;
-  features: string[] | null;
-}
-
-interface NameSuggestion {
-  name: string;
-  risk: "low" | "medium";
-  explanation: string;
-}
-
-interface State {
-  name: string;
-  abbr: string;
-}
+import { CompletionStep } from "./wizard-steps/CompletionStep";
+import { WizardNav } from "./wizard-steps/WizardNav";
+import {
+  NAICS_CODES,
+  VIRTUAL_OFFICE_PROVIDERS,
+  REGISTERED_AGENT_SERVICES,
+  BUSINESS_PHONE_PROVIDERS,
+  WIZARD_SUFFIXES,
+  WIZARD_TOTAL_STEPS,
+  WIZARD_NEXT_BUTTON_LABELS,
+  type WizardPartner,
+  type NameSuggestion,
+  type WizardStateRef as State,
+} from "./wizard-steps/wizard-data";
 
 const STEP_INFO = [
-  { 
-    num: 1, 
-    title: "Business Name", 
-    icon: Building2,
-    desc: "Choose a low-risk business name"
-  },
-  { 
-    num: 2, 
-    title: "Name Search", 
-    icon: SearchIcon,
-    desc: "Check if name is available"
-  },
-  { 
-    num: 3, 
-    title: "Pick a State", 
-    icon: MapPin,
-    desc: "Select your jurisdiction"
-  },
-  { 
-    num: 4, 
-    title: "Business Address", 
-    icon: Building2,
-    desc: "Choose your official address"
-  },
-  { 
-    num: 5, 
-    title: "NAICS Code", 
-    icon: Hash,
-    desc: "Select your industry code"
-  },
-  { 
-    num: 6, 
-    title: "EIN (Tax ID)", 
-    icon: FileText,
-    desc: "Get your Employer ID Number"
-  },
-  { 
-    num: 7, 
-    title: "Professional Email", 
-    icon: Mail,
-    desc: "Get a business email address"
-  },
-  { 
-    num: 8, 
-    title: "Business Website", 
-    icon: MonitorSmartphone,
-    desc: "Build your online presence"
-  },
-  { 
-    num: 9, 
-    title: "411 Directory", 
-    icon: Phone,
-    desc: "List your business publicly"
-  },
-  { 
-    num: 10, 
-    title: "Bank Account", 
-    icon: Landmark,
-    desc: "Open your business bank account"
-  },
-];
-
-const NAICS_CODES = [
-  { code: "541611", name: "Administrative Management Consulting" },
-  { code: "541618", name: "Other Management Consulting" },
-  { code: "541990", name: "Professional Services" },
-  { code: "484110", name: "General Freight Trucking, Local" },
-  { code: "484121", name: "General Freight Trucking, Long-Distance" },
-  { code: "561499", name: "All Other Business Support Services" },
-  { code: "541511", name: "Custom Computer Programming Services" },
-  { code: "531110", name: "Lessors of Residential Buildings" },
-  { code: "454110", name: "Electronic Shopping (E-Commerce)" },
-  { code: "561720", name: "Janitorial Services" },
-  { code: "551112", name: "Offices of Other Holding Companies" },
-  { code: "523999", name: "Miscellaneous Financial Investment Activities" },
-  { code: "531390", name: "Other Activities Related to Real Estate" },
-];
-
-const VIRTUAL_OFFICE_PROVIDERS = [
-  { name: "Alliance Virtual Offices", url: "https://www.alliancevirtualoffices.com", price: "From $49/mo", description: "1,400+ locations with mail forwarding, live receptionist, and meeting rooms." },
-  { name: "Regus", url: "https://www.regus.com", price: "From $50/mo", description: "Global network of 3,000+ locations with flexible office and virtual address plans." },
-  { name: "Davinci Virtual", url: "https://www.davincivirtual.com", price: "From $49/mo", description: "Virtual addresses with mail handling, live answering, and meeting space in 1,500+ cities." },
-  { name: "iPostal1", url: "https://ipostal1.com", price: "From $9.99/mo", description: "Digital mailbox with real street address, mail scanning, and package forwarding." },
-  { name: "Opus Virtual Offices", url: "https://www.opusvirtualoffices.com", price: "From $99/mo", description: "Full-service virtual office with dedicated phone number, mail, and meeting rooms." },
-  { name: "LiquidSpace", url: "https://liquidspace.com", price: "Varies", description: "On-demand workspace marketplace for meeting rooms, desks, and private offices." },
-  { name: "WeWork All Access", url: "https://www.wework.com", price: "From $299/mo", description: "Premium coworking with virtual address options and global workspace access." },
-  { name: "Servcorp", url: "https://www.servcorp.com", price: "From $95/mo", description: "Premium virtual offices in 150+ locations with dedicated receptionist, IT support, and boardrooms." },
-  { name: "Pacific Business Centers", url: "https://www.pacificbusinesscenters.com", price: "From $75/mo", description: "Virtual office with professional address, mail handling, phone answering, and day office access." },
-  { name: "Intelligent Office", url: "https://www.intelligentoffice.com", price: "From $95/mo", description: "Virtual offices with live receptionist, dedicated phone, and day offices." },
-];
-
-const REGISTERED_AGENT_SERVICES = [
-  { name: "Northwest Registered Agent", url: "https://www.northwestregisteredagent.com", price: "From $125/yr", description: "Privacy-focused with free mail forwarding, compliance alerts, and a local address in all 50 states." },
-  { name: "ZenBusiness", url: "https://www.zenbusiness.com", price: "From $199/yr", description: "Registered agent bundled with LLC formation, annual report filing, and compliance tools." },
-  { name: "Incfile", url: "https://www.incfile.com", price: "Free (1st year)", description: "Free first-year registered agent with LLC formation; includes compliance calendar." },
-  { name: "LegalZoom", url: "https://www.legalzoom.com", price: "From $299/yr", description: "Full-service legal platform with registered agent, document templates, and attorney access." },
-  { name: "Rocket Lawyer", url: "https://www.rocketlawyer.com", price: "From $149.99/yr", description: "Registered agent with on-call attorney consultations and document review." },
-  { name: "Harbor Compliance", url: "https://www.harborcompliance.com", price: "From $99/yr", description: "Compliance-focused with registered agent, annual reports, and state filings." },
-  { name: "Swyft Filings", url: "https://www.swyftfilings.com", price: "From $149/yr", description: "Fast LLC formation with registered agent, EIN filing, and operating agreement." },
-  { name: "MyCompanyWorks", url: "https://www.mycompanyworks.com", price: "From $99/yr", description: "Registered agent in all 50 states with annual report reminders and document storage." },
-  { name: "CSC Global", url: "https://www.cscglobal.com", price: "Custom pricing", description: "Enterprise registered agent for multi-state compliance, UCC filings, and corporate governance." },
-  { name: "CT Corporation", url: "https://www.ctcorporation.com", price: "Custom pricing", description: "Trusted by Fortune 500 companies for registered agent, compliance, and entity management." },
-];
-
-const BUSINESS_PHONE_PROVIDERS = [
-  { name: "iPlum", url: "https://my.iplum.com/getnumber", price: "From $8.99/mo", description: "Second phone line for business with call recording, auto-attendant, and HIPAA compliance." },
-  { name: "Google Voice", url: "https://voice.google.com", price: "Free / From $10/mo", description: "Free personal number or paid business plans with call forwarding, voicemail transcription, and Google Workspace integration." },
-  { name: "Grasshopper", url: "https://grasshopper.com", price: "From $14/mo", description: "Virtual phone system with custom greetings, extensions, call forwarding, and business texting." },
-  { name: "OpenPhone", url: "https://www.openphone.com", price: "From $15/mo", description: "Modern business phone with shared numbers, CRM integrations, and team messaging." },
-  { name: "RingCentral", url: "https://www.ringcentral.com", price: "From $20/mo", description: "All-in-one business communications with voice, video, messaging, and fax." },
-  { name: "Dialpad", url: "https://www.dialpad.com", price: "From $15/mo", description: "AI-powered business phone with real-time transcription, coaching, and analytics." },
-  { name: "Vonage Business", url: "https://www.vonage.com/business", price: "From $13.99/mo", description: "Cloud communications with unlimited calls, SMS, video meetings, and 50+ integrations." },
-  { name: "Nextiva", url: "https://www.nextiva.com", price: "From $18.95/mo", description: "Business VoIP with auto-attendant, CRM, analytics, and 99.999% uptime guarantee." },
-  { name: "Phone.com", url: "https://www.phone.com", price: "From $12.74/mo", description: "Affordable business phone with video conferencing, texting, and vanity numbers." },
-  { name: "Sideline", url: "https://www.sideline.com", price: "From $9.99/mo", description: "Second phone number app with auto-reply, business hours, and team numbers." },
+  { num: 1, title: "Business Name", icon: Building2, desc: "Choose a low-risk business name" },
+  { num: 2, title: "Name Search", icon: SearchIcon, desc: "Check if name is available" },
+  { num: 3, title: "Pick a State", icon: MapPin, desc: "Select your jurisdiction" },
+  { num: 4, title: "Business Address", icon: Building2, desc: "Choose your official address" },
+  { num: 5, title: "NAICS Code", icon: Hash, desc: "Select your industry code" },
+  { num: 6, title: "EIN (Tax ID)", icon: FileText, desc: "Get your Employer ID Number" },
+  { num: 7, title: "Professional Email", icon: Mail, desc: "Get a business email address" },
+  { num: 8, title: "Business Website", icon: MonitorSmartphone, desc: "Build your online presence" },
+  { num: 9, title: "411 Directory", icon: Phone, desc: "List your business publicly" },
+  { num: 10, title: "Bank Account", icon: Landmark, desc: "Open your business bank account" },
 ];
 
 export function FormationWizard() {
@@ -283,8 +171,6 @@ export function FormationWizard() {
     },
   });
 
-  const WIZARD_SUFFIXES = ["Management", "Consulting", "Logistics", "Enterprises", "Solutions", "Group", "Partners", "Holdings", "LLC"];
-
   const parseSuffix = (fullName: string): { baseName: string; suffix: string } => {
     for (const suf of WIZARD_SUFFIXES) {
       if (fullName.endsWith(` ${suf}`)) {
@@ -304,7 +190,7 @@ export function FormationWizard() {
     }
   }, []);
 
-  const totalSteps = 10;
+  const totalSteps = WIZARD_TOTAL_STEPS;
   const progress = Math.min(step, totalSteps);
   const progressPercent = (progress / totalSteps) * 100;
 
@@ -356,21 +242,7 @@ export function FormationWizard() {
 
   const fullBusinessName = businessName + (nameSuffix ? ` ${nameSuffix}` : "");
 
-  const getNextButtonLabel = () => {
-    const labels: Record<number, string> = {
-      1: "Continue to Name Search",
-      2: "Continue to State Selection",
-      3: "Continue to Business Address",
-      4: "Continue to NAICS Code",
-      5: "Continue to EIN Application",
-      6: "Continue to Professional Email",
-      7: "Continue to Business Website",
-      8: "Continue to 411 Directory",
-      9: "Continue to Bank Account",
-      10: "Complete Formation Guide",
-    };
-    return labels[step] || "Next";
-  };
+  const getNextButtonLabel = () => WIZARD_NEXT_BUTTON_LABELS[step] || "Next";
 
   const isNextDisabled = () => {
     const conditions: Record<number, boolean> = {
@@ -1923,143 +1795,24 @@ export function FormationWizard() {
         )}
 
         {step === 11 && (
-          <motion.div
-            key="step-complete"
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.5 }}
-          >
-            <Card className="border-emerald-200 shadow-lg overflow-hidden">
-              <div className="bg-gradient-to-br from-emerald-500 to-emerald-700 text-white text-center py-10 px-6">
-                <motion.div
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
-                  transition={{ type: "spring", stiffness: 200, delay: 0.2 }}
-                >
-                  <PartyPopper className="h-16 w-16 mx-auto mb-4 text-emerald-200" />
-                </motion.div>
-                <h2 className="text-3xl font-heading font-bold mb-2">Congratulations!</h2>
-                <p className="text-emerald-100 text-lg">
-                  You've completed the 10-step business formation guide.
-                </p>
-              </div>
-
-              <CardContent className="py-8 space-y-6">
-                <div className="bg-slate-50 dark:bg-slate-700/50 border border-slate-200 dark:border-slate-600 rounded-xl p-5">
-                  <p className="font-semibold text-slate-900 dark:text-white mb-4">Your Formation Summary</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                    <div className="flex justify-between p-2 bg-white dark:bg-slate-800 rounded-lg">
-                      <span className="text-slate-500">Business Name</span>
-                      <span className="font-medium text-slate-900 dark:text-white">{fullBusinessName || "Not set"}</span>
-                    </div>
-                    <div className="flex justify-between p-2 bg-white dark:bg-slate-800 rounded-lg">
-                      <span className="text-slate-500">State</span>
-                      <span className="font-medium text-slate-900 dark:text-white">{selectedState?.name || "Not set"}</span>
-                    </div>
-                    <div className="flex justify-between p-2 bg-white dark:bg-slate-800 rounded-lg">
-                      <span className="text-slate-500">Address Type</span>
-                      <span className="font-medium text-slate-900 dark:text-white capitalize">{addressType || "Not set"}</span>
-                    </div>
-                    <div className="flex justify-between p-2 bg-white dark:bg-slate-800 rounded-lg">
-                      <span className="text-slate-500">NAICS Code</span>
-                      <span className="font-medium text-slate-900 dark:text-white">{naicsCode || "Not set"}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="border-t border-slate-100 dark:border-slate-700 pt-6">
-                  <EmailCapture
-                    source="wizard-completion"
-                    context={{
-                      businessName: fullBusinessName,
-                      state: selectedState?.name,
-                      addressType,
-                      naicsCode,
-                    }}
-                    heading="Save your formation results"
-                    description="Enter your email to save your business formation summary and receive next-step guidance."
-                    variant="inline"
-                  />
-                </div>
-
-                <div className="border-t border-slate-100 dark:border-slate-700 pt-6">
-                  <div className="flex items-center gap-3 mb-4">
-                    <ClipboardList className="h-6 w-6 text-brand-600" />
-                    <div>
-                      <h3 className="font-bold text-slate-900 text-lg">What's Next?</h3>
-                      <p className="text-sm text-slate-500">Essential steps to set your business up for success</p>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-6">
-                    {[
-                      { icon: Shield, label: "Legal & Compliance", desc: "EIN, insurance, contracts", color: "blue" },
-                      { icon: DollarSign, label: "Financial Setup", desc: "Bookkeeping, taxes, invoicing", color: "emerald" },
-                      { icon: Settings, label: "Operations", desc: "Website, Google Business", color: "violet" },
-                      { icon: TrendingUp, label: "Growth & Marketing", desc: "First clients, networking", color: "amber" },
-                    ].map((cat) => (
-                      <div key={cat.label} className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
-                        <cat.icon className="h-5 w-5 text-slate-500 flex-shrink-0" />
-                        <div>
-                          <p className="text-sm font-semibold text-slate-900 dark:text-white">{cat.label}</p>
-                          <p className="text-xs text-slate-500">{cat.desc}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <Link href="/checklist">
-                    <Button className="w-full h-12 bg-brand-600 hover:bg-brand-700">
-                      <ClipboardList className="h-4 w-4 mr-2" />
-                      View Full Post-Formation Checklist
-                      <ChevronRight className="h-4 w-4 ml-2" />
-                    </Button>
-                  </Link>
-
-                  <div className="flex gap-3 mt-3">
-                    <Link href="/" className="flex-1">
-                      <Button variant="outline" className="w-full">
-                        Back to Home
-                      </Button>
-                    </Link>
-                    <Link href="/documents" className="flex-1">
-                      <Button variant="outline" className="w-full">
-                        Generate Documents
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
+          <CompletionStep
+            fullBusinessName={fullBusinessName}
+            selectedState={selectedState}
+            addressType={addressType}
+            naicsCode={naicsCode}
+          />
         )}
       </AnimatePresence>
 
       {step <= totalSteps && (
-        <div className="fixed bottom-0 left-0 right-0 bg-slate-900 backdrop-blur-sm border-t border-slate-700 z-50 shadow-[0_-4px_12px_rgba(0,0,0,0.15)]">
-          <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
-            <Button
-              variant="outline"
-              onClick={prevStep}
-              className="px-6 border-slate-600 text-white hover:bg-slate-800 bg-transparent!"
-            >
-              <ArrowLeft className="h-4 w-4 mr-2" />
-              {step === 1 ? "Home" : "Back"}
-            </Button>
-            <span className="text-sm text-slate-300 font-medium hidden sm:block">
-              Step {step} of {totalSteps}
-            </span>
-            <Button
-              onClick={nextStep}
-              disabled={isNextDisabled()}
-              className="px-6 bg-brand-600! hover:bg-brand-700! text-white! disabled:bg-slate-300! disabled:text-slate-500! disabled:opacity-100!"
-            >
-              {getNextButtonLabel()}
-              <ChevronRight className="h-4 w-4 ml-2" />
-            </Button>
-          </div>
-        </div>
+        <WizardNav
+          step={step}
+          totalSteps={totalSteps}
+          nextLabel={getNextButtonLabel()}
+          nextDisabled={isNextDisabled()}
+          onPrev={prevStep}
+          onNext={nextStep}
+        />
       )}
     </div>
   );
