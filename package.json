@@ -3,6 +3,10 @@
   "version": "1.0.0",
   "type": "module",
   "license": "MIT",
+  "workspaces": [
+    "mobile",
+    "packages/*"
+  ],
   "scripts": {
     "dev:client": "vite dev --port 5000",
     "dev": "NODE_ENV=development tsx server/index.ts",
@@ -12,7 +16,13 @@
     "lint": "npm run check",
     "test": "vitest run",
     "test:watch": "vitest",
+    "e2e": "playwright test",
+    "e2e:ui": "playwright test --ui",
+    "e2e:install": "playwright install --with-deps chromium",
     "db:push": "drizzle-kit push",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio",
     "quality:integrity": "tsx scripts/check-production-integrity.ts --patterns --empty-catch",
     "quality:routes": "tsx scripts/check-production-integrity.ts --routes",
     "quality:all": "tsx scripts/check-production-integrity.ts"
@@ -49,6 +59,7 @@
     "@radix-ui/react-tooltip": "^1.2.8",
     "@stripe/stripe-js": "^9.0.1",
     "@tanstack/react-query": "^5.60.5",
+    "@ventureguide/shared-ui": "*",
     "@types/bcryptjs": "^2.4.6",
     "@types/d3-scale": "^4.0.9",
     "@types/react-simple-maps": "^3.0.6",
@@ -81,6 +92,7 @@
     "react-day-picker": "^9.11.1",
     "react-dom": "^19.2.0",
     "react-hook-form": "^7.66.0",
+    "react-native-web": "^0.20.0",
     "react-resizable-panels": "^2.1.9",
     "recharts": "^2.15.4",
     "sonner": "^2.0.7",
@@ -100,6 +112,7 @@
     "zod-validation-error": "^3.5.4"
   },
   "devDependencies": {
+    "@playwright/test": "^1.48.0",
     "@replit/vite-plugin-cartographer": "^0.4.4",
     "@replit/vite-plugin-dev-banner": "^0.1.1",
     "@replit/vite-plugin-runtime-error-modal": "^0.0.4",

@@ -1,39 +1,50 @@
-import React, { useState } from "react";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Layout } from "@/components/layout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { Loader2, Lock, AlertCircle, CheckCircle2 } from "lucide-react";
 import { Link, useSearch } from "wouter";
 import { authApi } from "@/lib/api";
+import {
+  resetPasswordFormSchema,
+  type ResetPasswordFormValues,
+} from "@shared/auth-schemas";
 
 export default function ResetPassword() {
   const search = useSearch();
   const token = new URLSearchParams(search).get("token") ?? "";
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (password !== confirm) {
-      setError("Passwords do not match");
-      return;
-    }
-    setLoading(true);
-    setError(null);
+  const form = useForm<ResetPasswordFormValues>({
+    resolver: zodResolver(resetPasswordFormSchema),
+    defaultValues: { password: "", confirmPassword: "" },
+  });
 
+  const onSubmit = async (values: ResetPasswordFormValues) => {
+    setSubmitError(null);
     try {
-      await authApi.resetPassword(token, password);
+      await authApi.resetPassword(token, values.password);
       setSuccess(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Reset failed");
-    } finally {
-      setLoading(false);
+      setSubmitError(err instanceof Error ? err.message : "Reset failed");
     }
   };
+
+  const loading = form.formState.isSubmitting;
+  const disabled = loading || !token;
 
   return (
     <Layout>
@@ -53,7 +64,10 @@ export default function ResetPassword() {
             </div>
 
             {success ? (
-              <div className="bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 rounded-lg p-4 flex items-start gap-3">
+              <div
+                role="status"
+                className="bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 rounded-lg p-4 flex items-start gap-3"
+              >
                 <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                 <div>
                   <p className="text-sm text-emerald-700 dark:text-emerald-300 mb-2">
@@ -70,62 +84,91 @@ export default function ResetPassword() {
             ) : (
               <>
                 {!token && (
-                  <div className="bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-lg p-3 mb-6">
+                  <div
+                    role="alert"
+                    className="bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-lg p-3 mb-6"
+                  >
                     <p className="text-sm text-amber-700 dark:text-amber-300">
                       Missing reset token. Please use the link from your email.
                     </p>
                   </div>
                 )}
-                {error && (
-                  <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg p-3 mb-6 flex items-center gap-2">
+                {submitError && (
+                  <div
+                    role="alert"
+                    className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg p-3 mb-6 flex items-center gap-2"
+                  >
                     <AlertCircle className="h-4 w-4 text-red-500 flex-shrink-0" />
                     <p className="text-sm text-red-700 dark:text-red-300">
-                      {error}
+                      {submitError}
                     </p>
                   </div>
                 )}
-                <form onSubmit={handleSubmit} className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                      New password
-                    </label>
-                    <Input
-                      type="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="At least 8 characters"
-                      required
-                      disabled={loading || !token}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                      Confirm password
-                    </label>
-                    <Input
-                      type="password"
-                      value={confirm}
-                      onChange={(e) => setConfirm(e.target.value)}
-                      placeholder="Repeat your new password"
-                      required
-                      disabled={loading || !token}
-                    />
-                  </div>
-                  <Button
-                    type="submit"
-                    className="w-full bg-slate-900 hover:bg-slate-800 dark:bg-brand-600 dark:hover:bg-brand-700 text-white"
-                    disabled={loading || !token}
+                <Form {...form}>
+                  <form
+                    onSubmit={form.handleSubmit(onSubmit)}
+                    className="space-y-4"
                   >
-                    {loading ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                        Updating...
-                      </>
-                    ) : (
-                      "Update password"
-                    )}
-                  </Button>
-                </form>
+                    <FormField
+                      control={form.control}
+                      name="password"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>New password</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="password"
+                              autoComplete="new-password"
+                              placeholder="At least 8 characters"
+                              disabled={disabled}
+                              data-testid="input-reset-password"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormDescription>
+                            Include uppercase, lowercase, and a number.
+                          </FormDescription>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name="confirmPassword"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Confirm password</FormLabel>
+                          <FormControl>
+                            <Input
+                              type="password"
+                              autoComplete="new-password"
+                              placeholder="Repeat your new password"
+                              disabled={disabled}
+                              data-testid="input-reset-confirm-password"
+                              {...field}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <Button
+                      type="submit"
+                      className="w-full bg-slate-900 hover:bg-slate-800 dark:bg-brand-600 dark:hover:bg-brand-700 text-white"
+                      disabled={disabled}
+                      data-testid="button-reset-password-submit"
+                    >
+                      {loading ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                          Updating...
+                        </>
+                      ) : (
+                        "Update password"
+                      )}
+                    </Button>
+                  </form>
+                </Form>
               </>
             )}
 

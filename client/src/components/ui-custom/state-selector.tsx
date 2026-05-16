@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { US_STATES } from "@/lib/data";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { Search, MapPin, ArrowRight } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ export function StateSelector({ onStateSelect }: StateSelectorProps) {
   const [search, setSearch] = useState("");
   const [, setLocation] = useLocation();
   const [selectedState, setSelectedState] = useState<{ name: string; abbr: string } | null>(null);
+  const prefersReducedMotion = useReducedMotion();
 
   const filteredStates = US_STATES.filter(state => 
     state.name.toLowerCase().includes(search.toLowerCase()) || 
@@ -64,8 +65,8 @@ export function StateSelector({ onStateSelect }: StateSelectorProps) {
             <motion.button
               key={state.abbr}
               data-testid={`button-state-${state.abbr}`}
-              whileHover={{ scale: 1.02, y: -1 }}
-              whileTap={{ scale: 0.98 }}
+              whileHover={prefersReducedMotion ? undefined : { scale: 1.02, y: -1 }}
+              whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
               onClick={() => handleStateClick(state)}
               className="group flex items-center justify-between p-3 bg-white dark:bg-slate-800 rounded-lg border border-slate-100 dark:border-slate-700 hover:border-brand-200 dark:hover:border-brand-600 hover:shadow-sm transition-all text-left"
             >

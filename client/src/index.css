@@ -11,19 +11,40 @@
   --radius-2xl: 2rem;
 
   /* Brand Palette: Sleek Tech Blue & Deep Slate */
-  --color-brand-50: 240 249 255; 
-  --color-brand-100: 224 242 254; 
-  --color-brand-200: 186 230 253; 
-  --color-brand-300: 125 211 252; 
-  --color-brand-400: 56 189 248; 
-  --color-brand-500: 14 165 233; 
+  --color-brand-50: 240 249 255;
+  --color-brand-100: 224 242 254;
+  --color-brand-200: 186 230 253;
+  --color-brand-300: 125 211 252;
+  --color-brand-400: 56 189 248;
+  --color-brand-500: 14 165 233;
   --color-brand-600: 2 132 199; /* Primary Action */
-  --color-brand-700: 3 105 161; 
-  --color-brand-800: 7 89 133; 
-  --color-brand-900: 12 74 110; 
+  --color-brand-700: 3 105 161;
+  --color-brand-800: 7 89 133;
+  --color-brand-900: 12 74 110;
 
-  --color-success-500: 16 185 129; 
-  
+  --color-success-500: 16 185 129;
+
+  /* Semantic color tokens — mirror shared/design-tokens.ts */
+  --color-success: hsl(160 84% 39%);
+  --color-success-subtle: hsl(152 81% 90%);
+  --color-success-strong: hsl(163 94% 24%);
+  --color-success-foreground: hsl(0 0% 100%);
+
+  --color-warning: hsl(38 92% 50%);
+  --color-warning-subtle: hsl(48 96% 89%);
+  --color-warning-strong: hsl(26 90% 37%);
+  --color-warning-foreground: hsl(220 13% 18%);
+
+  --color-info: hsl(217 91% 60%);
+  --color-info-subtle: hsl(214 95% 93%);
+  --color-info-strong: hsl(224 76% 48%);
+  --color-info-foreground: hsl(0 0% 100%);
+
+  --color-danger: hsl(0 84% 60%);
+  --color-danger-subtle: hsl(0 93% 94%);
+  --color-danger-strong: hsl(0 74% 42%);
+  --color-danger-foreground: hsl(0 0% 100%);
+
   --color-background: hsl(0 0% 100%);
   --color-foreground: hsl(222 47% 11%); /* Deep Navy/Slate */
 
@@ -53,7 +74,24 @@
   --color-ring: hsl(217 91% 60%);
 
   --radius: 1rem;
-  
+
+  /* 4px-based spacing scale — mirror shared/design-tokens.ts */
+  --spacing-1: 0.25rem;
+  --spacing-2: 0.5rem;
+  --spacing-3: 0.75rem;
+  --spacing-4: 1rem;
+  --spacing-6: 1.5rem;
+  --spacing-8: 2rem;
+  --spacing-12: 3rem;
+  --spacing-16: 4rem;
+  --spacing-24: 6rem;
+
+  /* Icon size tokens */
+  --size-icon-sm: 0.75rem;
+  --size-icon-md: 1rem;
+  --size-icon-lg: 1.25rem;
+  --size-icon-xl: 1.5rem;
+
   --font-sans: "Inter", system-ui, sans-serif;
   --font-heading: "Plus Jakarta Sans", system-ui, sans-serif;
 }
@@ -75,7 +113,7 @@
   --color-secondary-foreground: hsl(210 40% 98%);
 
   --color-muted: hsl(217 33% 17%);
-  --color-muted-foreground: hsl(215 20% 65%);
+  --color-muted-foreground: hsl(215 20% 70%);
 
   --color-accent: hsl(217 33% 14%);
   --color-accent-foreground: hsl(210 40% 98%);
@@ -86,6 +124,11 @@
   --color-border: hsl(217 33% 20%);
   --color-input: hsl(217 33% 20%);
   --color-ring: hsl(217 91% 60%);
+
+  --color-success-subtle: hsl(160 60% 16%);
+  --color-warning-subtle: hsl(30 60% 18%);
+  --color-info-subtle: hsl(217 70% 22%);
+  --color-danger-subtle: hsl(0 50% 22%);
 }
 
 @layer base {
@@ -98,6 +141,26 @@
   h1, h2, h3, h4, h5, h6 {
     @apply font-heading font-bold tracking-tight text-foreground;
   }
+}
+
+/* Skip-to-content link — visually hidden until focused via keyboard */
+.skip-to-content {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 100;
+  padding: 0.5rem 1rem;
+  background: hsl(217 91% 60%);
+  color: white;
+  border-radius: 0.5rem;
+  font-weight: 600;
+  transform: translateY(-200%);
+  transition: transform 0.2s;
+}
+.skip-to-content:focus {
+  transform: translateY(0);
+  outline: 2px solid white;
+  outline-offset: 2px;
 }
 
 .glass {
@@ -139,4 +202,24 @@
 .shimmer:hover::after {
   transform: skewX(-20deg) translateX(150%);
   transition: transform 1s;
+}
+
+/*
+ * Respect the user's OS-level reduced-motion preference. Disable
+ * decorative animations (pulse, spin, bounce, shimmer) and shrink
+ * transitions to near-zero so Framer Motion's `useReducedMotion`
+ * hook reads the same signal.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .shimmer::after {
+    display: none;
+  }
 }

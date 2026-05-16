@@ -1,43 +1,53 @@
-import React, { useState } from "react";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Layout } from "@/components/layout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { Loader2, UserPlus, AlertCircle } from "lucide-react";
 import { useLocation, Link } from "wouter";
 import { useAuth } from "@/lib/auth";
+import {
+  registerFormSchema,
+  type RegisterFormValues,
+} from "@shared/auth-schemas";
 
 export default function Register() {
-  const [username, setUsername] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [, setLocation] = useLocation();
   const { register } = useAuth();
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
+  const form = useForm<RegisterFormValues>({
+    resolver: zodResolver(registerFormSchema),
+    defaultValues: {
+      username: "",
+      email: "",
+      password: "",
+      confirmPassword: "",
+    },
+  });
 
-    if (password !== confirmPassword) {
-      setError("Passwords do not match");
-      setLoading(false);
-      return;
-    }
-
-    const result = await register(username, email, password);
-
+  const onSubmit = async (values: RegisterFormValues) => {
+    setSubmitError(null);
+    const result = await register(values.username, values.email, values.password);
     if (result.success) {
       setLocation("/");
     } else {
-      setError(result.error || "Registration failed");
+      setSubmitError(result.error || "Registration failed");
     }
-
-    setLoading(false);
   };
+
+  const loading = form.formState.isSubmitting;
 
   return (
     <Layout>
@@ -48,82 +58,138 @@ export default function Register() {
               <div className="w-12 h-12 bg-brand-100 dark:bg-brand-900/50 rounded-xl flex items-center justify-center mx-auto mb-4">
                 <UserPlus className="h-6 w-6 text-brand-600 dark:text-brand-400" />
               </div>
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Create an account</h1>
-              <p className="text-slate-500 dark:text-slate-400 mt-2">Get started with VentureGuide</p>
+              <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+                Create an account
+              </h1>
+              <p className="text-slate-500 dark:text-slate-400 mt-2">
+                Get started with VentureGuide
+              </p>
             </div>
 
-            {error && (
-              <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg p-3 mb-6 flex items-center gap-2">
+            {submitError && (
+              <div
+                role="alert"
+                className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg p-3 mb-6 flex items-center gap-2"
+              >
                 <AlertCircle className="h-4 w-4 text-red-500 shrink-0" />
-                <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+                <p className="text-sm text-red-700 dark:text-red-300">
+                  {submitError}
+                </p>
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Username</label>
-                <Input
-                  type="text"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Choose a username"
-                  required
-                  disabled={loading}
-                  minLength={3}
-                  maxLength={50}
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                <FormField
+                  control={form.control}
+                  name="username"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Username</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="text"
+                          autoComplete="username"
+                          placeholder="Choose a username"
+                          disabled={loading}
+                          data-testid="input-register-username"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        Letters, numbers, and underscores only
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
-                <p className="text-xs text-slate-400 mt-1">Letters, numbers, and underscores only</p>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Email</label>
-                <Input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Enter your email"
-                  required
-                  disabled={loading}
+                <FormField
+                  control={form.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="email"
+                          autoComplete="email"
+                          placeholder="Enter your email"
+                          disabled={loading}
+                          data-testid="input-register-email"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Password</label>
-                <Input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Create a password"
-                  required
-                  disabled={loading}
-                  minLength={8}
+                <FormField
+                  control={form.control}
+                  name="password"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Password</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="password"
+                          autoComplete="new-password"
+                          placeholder="Create a password"
+                          disabled={loading}
+                          data-testid="input-register-password"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        At least 8 characters with uppercase, lowercase, and a number
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
-                <p className="text-xs text-slate-400 mt-1">At least 8 characters with uppercase, lowercase, and a number</p>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Confirm Password</label>
-                <Input
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Confirm your password"
-                  required
-                  disabled={loading}
+                <FormField
+                  control={form.control}
+                  name="confirmPassword"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Confirm Password</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="password"
+                          autoComplete="new-password"
+                          placeholder="Confirm your password"
+                          disabled={loading}
+                          data-testid="input-register-confirm-password"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
-              </div>
-              <Button type="submit" className="w-full bg-slate-900 hover:bg-slate-800 dark:bg-brand-600 dark:hover:bg-brand-700 text-white" disabled={loading}>
-                {loading ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                    Creating account...
-                  </>
-                ) : (
-                  "Create account"
-                )}
-              </Button>
-            </form>
+                <Button
+                  type="submit"
+                  className="w-full bg-slate-900 hover:bg-slate-800 dark:bg-brand-600 dark:hover:bg-brand-700 text-white"
+                  disabled={loading}
+                  data-testid="button-register-submit"
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      Creating account...
+                    </>
+                  ) : (
+                    "Create account"
+                  )}
+                </Button>
+              </form>
+            </Form>
 
             <p className="text-center text-sm text-slate-500 dark:text-slate-400 mt-6">
               Already have an account?{" "}
-              <Link href="/login" className="text-brand-600 dark:text-brand-400 hover:text-brand-700 font-medium">
+              <Link
+                href="/login"
+                className="text-brand-600 dark:text-brand-400 hover:text-brand-700 font-medium"
+              >
                 Sign in
               </Link>
             </p>

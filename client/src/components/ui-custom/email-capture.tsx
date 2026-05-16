@@ -1,8 +1,21 @@
-import React, { useState } from "react";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { motion, AnimatePresence } from "framer-motion";
 import { Mail, X, Send, CheckCircle, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormMessage,
+} from "@/components/ui/form";
+import {
+  emailCaptureFormSchema,
+  type EmailCaptureFormValues,
+} from "@shared/auth-schemas";
 
 interface EmailCaptureProps {
   source: string;
@@ -23,45 +36,37 @@ export function EmailCapture({
   onSuccess,
   variant = "banner",
 }: EmailCaptureProps) {
-  const [email, setEmail] = useState("");
-  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
-  const [errorMsg, setErrorMsg] = useState("");
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [successEmail, setSuccessEmail] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState(false);
+
+  const form = useForm<EmailCaptureFormValues>({
+    resolver: zodResolver(emailCaptureFormSchema),
+    defaultValues: { email: "" },
+  });
 
   if (dismissed) return null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim()) return;
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      setErrorMsg("Please enter a valid email address.");
-      setStatus("error");
-      return;
-    }
-
-    setStatus("loading");
-    setErrorMsg("");
-
+  const onSubmit = async (values: EmailCaptureFormValues) => {
+    setSubmitError(null);
     try {
       const res = await fetch("/api/email-leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), source, context }),
+        body: JSON.stringify({ email: values.email, source, context }),
       });
 
       if (!res.ok) {
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         throw new Error(data.error || "Something went wrong");
       }
 
-      setStatus("success");
+      setSuccessEmail(values.email);
       onSuccess?.();
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Failed to submit. Please try again.";
-      setErrorMsg(message);
-      setStatus("error");
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error ? err.message : "Failed to submit. Please try again.",
+      );
     }
   };
 
@@ -70,18 +75,23 @@ export function EmailCapture({
     onDismiss?.();
   };
 
-  if (status === "success") {
+  const loading = form.formState.isSubmitting;
+
+  if (successEmail) {
     return (
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
+        role="status"
         className={`rounded-xl border border-emerald-200 bg-emerald-50 p-5 ${variant === "banner" ? "max-w-xl mx-auto" : ""}`}
       >
         <div className="flex items-center gap-3">
           <CheckCircle className="h-6 w-6 text-emerald-600 flex-shrink-0" />
           <div>
             <p className="font-semibold text-emerald-800">You're all set!</p>
-            <p className="text-sm text-emerald-700">We'll be in touch at {email}.</p>
+            <p className="text-sm text-emerald-700">
+              We'll be in touch at {successEmail}.
+            </p>
           </div>
         </div>
       </motion.div>
@@ -97,6 +107,7 @@ export function EmailCapture({
         className={`relative rounded-xl border border-brand-200 bg-gradient-to-br from-brand-50 to-white p-5 ${variant === "banner" ? "max-w-xl mx-auto" : ""}`}
       >
         <button
+          type="button"
           onClick={handleDismiss}
           className="absolute top-3 right-3 text-slate-400 hover:text-slate-600 transition-colors"
           aria-label="Dismiss"
@@ -114,40 +125,57 @@ export function EmailCapture({
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex gap-2">
-          <Input
-            type="email"
-            placeholder="you@example.com"
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              if (status === "error") {
-                setStatus("idle");
-                setErrorMsg("");
-              }
-            }}
-            className="flex-1 bg-white"
-            disabled={status === "loading"}
-          />
-          <Button
-            type="submit"
-            disabled={!email.trim() || status === "loading"}
-            className="bg-brand-600 hover:bg-brand-700 gap-1"
+        <Form {...form}>
+          <form
+            onSubmit={form.handleSubmit(onSubmit)}
+            className="space-y-2"
+            noValidate
           >
-            {status === "loading" ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <>
-                <Send className="h-4 w-4" />
-                <span className="hidden sm:inline">Send</span>
-              </>
+            <div className="flex gap-2">
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem className="flex-1 space-y-1">
+                    <FormControl>
+                      <Input
+                        type="email"
+                        autoComplete="email"
+                        placeholder="you@example.com"
+                        disabled={loading}
+                        className="bg-white"
+                        data-testid="input-email-capture"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <Button
+                type="submit"
+                disabled={loading}
+                className="bg-brand-600 hover:bg-brand-700 gap-1"
+                data-testid="button-email-capture-submit"
+                aria-label="Submit email"
+              >
+                {loading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <>
+                    <Send className="h-4 w-4" />
+                    <span className="hidden sm:inline">Send</span>
+                  </>
+                )}
+              </Button>
+            </div>
+            {submitError && (
+              <p role="alert" className="text-sm text-red-600">
+                {submitError}
+              </p>
             )}
-          </Button>
-        </form>
-
-        {status === "error" && errorMsg && (
-          <p className="text-sm text-red-600 mt-2">{errorMsg}</p>
-        )}
+          </form>
+        </Form>
       </motion.div>
     </AnimatePresence>
   );

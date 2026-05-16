@@ -28,7 +28,18 @@ export default defineConfig({
       "@": path.resolve(import.meta.dirname, "client", "src"),
       "@shared": path.resolve(import.meta.dirname, "shared"),
       "@assets": path.resolve(import.meta.dirname, "attached_assets"),
+      // Route React Native imports from @ventureguide/shared-ui to
+      // react-native-web so the same JSX renders in the browser.
+      "react-native": "react-native-web",
     },
+    extensions: [".web.tsx", ".web.ts", ".tsx", ".ts", ".web.jsx", ".web.js", ".jsx", ".js"],
+  },
+  define: {
+    // react-native-web checks `__DEV__` at runtime.
+    __DEV__: JSON.stringify(process.env.NODE_ENV !== "production"),
+  },
+  optimizeDeps: {
+    include: ["react-native-web", "@ventureguide/shared-ui"],
   },
   css: {
     postcss: {
@@ -69,6 +80,8 @@ export default defineConfig({
             "@radix-ui/react-tooltip",
           ],
           "data-vendor": ["date-fns", "recharts", "d3-geo", "topojson-client"],
+          "form-vendor": ["react-hook-form", "@hookform/resolvers/zod", "zod"],
+          "rnw-vendor": ["react-native-web", "@ventureguide/shared-ui"],
         },
       },
     },

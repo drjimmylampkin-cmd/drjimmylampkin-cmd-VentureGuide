@@ -13,6 +13,10 @@ import {
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
+import {
+  Button as SharedButton,
+  SharedUIThemeProvider,
+} from "@ventureguide/shared-ui";
 
 import {
   RootStackParamList,
@@ -62,7 +66,7 @@ const QUICK_LINKS: Array<{
 
 export default function HomeScreen() {
   const navigation = useNavigation<NavigationProp>();
-  const { palette } = useThemePreference();
+  const { palette, isDark } = useThemePreference();
   const styles = createStyles(palette);
 
   return (
@@ -74,12 +78,16 @@ export default function HomeScreen() {
           Practical guidance for formation, compliance, funding, and the next
           steps after launch.
         </Text>
-        <TouchableOpacity
-          style={styles.ctaButton}
-          onPress={() => navigation.navigate("Formation")}
-        >
-          <Text style={styles.ctaButtonText}>Start the Formation Flow</Text>
-        </TouchableOpacity>
+        <SharedUIThemeProvider scheme={isDark ? "dark" : "light"}>
+          <SharedButton
+            size="lg"
+            fullWidth
+            onPress={() => navigation.navigate("Formation")}
+            accessibilityLabel="Start the formation flow"
+          >
+            Start the Formation Flow
+          </SharedButton>
+        </SharedUIThemeProvider>
       </View>
 
       <View style={styles.quickSection}>
@@ -187,18 +195,6 @@ const createStyles = (palette: Palette) =>
       color: "#cbd5e1",
       marginBottom: 24,
       lineHeight: 24,
-    },
-    ctaButton: {
-      backgroundColor: palette.accent,
-      paddingVertical: 16,
-      paddingHorizontal: 32,
-      borderRadius: 8,
-      alignItems: "center",
-    },
-    ctaButtonText: {
-      color: "#fff",
-      fontSize: 18,
-      fontWeight: "bold",
     },
     quickSection: {
       padding: 20,
