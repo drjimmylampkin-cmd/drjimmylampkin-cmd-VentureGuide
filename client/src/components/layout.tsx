@@ -31,6 +31,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col font-sans bg-background">
+      <a href="#main-content" className="skip-to-content">
+        Skip to main content
+      </a>
       <div className="fixed top-0 left-0 right-0 z-50 flex justify-center pt-4 px-4">
         <header className="w-full max-w-5xl glass rounded-2xl shadow-sm/5 transition-all duration-300">
           <div className="px-6 h-16 flex items-center justify-between">
@@ -66,6 +69,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 variant="ghost"
                 size="icon"
                 onClick={toggleTheme}
+                aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
                 className="text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
               >
                 {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -106,7 +110,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
             <Sheet>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="md:hidden">
+                <Button variant="ghost" size="icon" aria-label="Open navigation menu" className="md:hidden">
                   <Menu className="h-6 w-6" />
                 </Button>
               </SheetTrigger>
@@ -167,7 +171,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </header>
       </div>
 
-      <main className="flex-1 pt-24">
+      <main id="main-content" className="flex-1 pt-24" tabIndex={-1}>
         {children}
       </main>
 

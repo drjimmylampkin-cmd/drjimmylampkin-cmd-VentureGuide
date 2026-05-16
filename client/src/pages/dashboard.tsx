@@ -336,6 +336,7 @@ export default function Dashboard() {
                             variant="ghost"
                             size="sm"
                             onClick={() => handleDownload(doc)}
+                            aria-label={`Download ${doc.title}`}
                             className="text-slate-500 hover:text-brand-600"
                           >
                             <Download className="h-4 w-4" />
@@ -344,6 +345,7 @@ export default function Dashboard() {
                             variant="ghost"
                             size="sm"
                             onClick={() => deleteDocMutation.mutate(doc.id)}
+                            aria-label={`Delete ${doc.title}`}
                             className="text-slate-400 hover:text-red-500"
                             disabled={deleteDocMutation.isPending}
                           >

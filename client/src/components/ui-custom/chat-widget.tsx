@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useLocation } from "wouter";
 import { 
   MessageCircle, X, Send, User, Bot, Loader2, 
@@ -33,6 +33,9 @@ export function ChatWidget() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [location] = useLocation();
   const idleTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const prefersReducedMotion = useReducedMotion();
+  const hoverScale = prefersReducedMotion ? 1 : 1.1;
+  const tapScale = prefersReducedMotion ? 1 : 0.95;
 
   const getContext = useCallback((): ChatContext => {
     const pageName = location === "/" ? "Home" 
@@ -233,6 +236,7 @@ export function ChatWidget() {
             <div className="bg-white rounded-2xl shadow-xl border border-slate-200 p-4">
               <button
                 onClick={() => setShowProactive(false)}
+                aria-label="Dismiss chat invitation"
                 className="absolute top-2 right-2 text-slate-400 hover:text-slate-600"
               >
                 <X className="h-4 w-4" />
@@ -279,6 +283,7 @@ export function ChatWidget() {
                 </div>
                 <button
                   onClick={() => setIsOpen(false)}
+                  aria-label="Minimize chat"
                   className="text-white/80 hover:text-white transition-colors"
                   data-testid="button-close-chat"
                 >
@@ -427,6 +432,7 @@ export function ChatWidget() {
                   <Button
                     type="submit"
                     size="icon"
+                    aria-label="Send message"
                     disabled={!input.trim() || isLoading}
                     className="bg-brand-600 hover:bg-brand-700"
                     data-testid="button-send-message"
@@ -446,9 +452,11 @@ export function ChatWidget() {
 
       <motion.button
         onClick={handleOpen}
+        aria-label={isOpen ? "Close chat" : "Open chat"}
+        aria-expanded={isOpen}
         className="fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-brand-600 hover:bg-brand-700 text-white shadow-lg shadow-brand-600/30 flex items-center justify-center transition-all hover:scale-110"
-        whileHover={{ scale: 1.1 }}
-        whileTap={{ scale: 0.95 }}
+        whileHover={{ scale: hoverScale }}
+        whileTap={{ scale: tapScale }}
         data-testid="button-open-chat"
       >
         <AnimatePresence mode="wait">
