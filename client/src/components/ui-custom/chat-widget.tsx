@@ -19,6 +19,12 @@ import {
   chatMessageFormSchema,
   type ChatMessageFormValues,
 } from "@shared/auth-schemas";
+import { useSSE } from "@/hooks/use-sse";
+
+interface ChatStreamChunk {
+  content?: string;
+  done?: boolean;
+}
 
 interface Message {
   id: number;
@@ -38,7 +44,6 @@ export function ChatWidget() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [conversationId, setConversationId] = useState<number | null>(null);
-  const [streamingContent, setStreamingContent] = useState("");
   const [showProactive, setShowProactive] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -47,6 +52,9 @@ export function ChatWidget() {
   const prefersReducedMotion = useReducedMotion();
   const hoverScale = prefersReducedMotion ? 1 : 1.1;
   const tapScale = prefersReducedMotion ? 1 : 0.95;
+
+  const sse = useSSE<ChatStreamChunk>();
+  const streamingContent = sse.content;
 
   const form = useForm<ChatMessageFormValues>({
     resolver: zodResolver(chatMessageFormSchema),
@@ -117,7 +125,7 @@ export function ChatWidget() {
 
     form.reset({ content: "" });
     setIsLoading(true);
-    setStreamingContent("");
+    sse.reset();
 
     let activeConversationId = conversationId;
     if (!activeConversationId) {
@@ -136,54 +144,36 @@ export function ChatWidget() {
     };
     setMessages((prev) => [...prev, userMessage]);
 
+    let aggregated = "";
     try {
       const context = getContext();
-      const response = await fetch(`/api/conversations/${activeConversationId}/messages`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content, context }),
-      });
-
-      const reader = response.body?.getReader();
-      if (!reader) throw new Error("No reader");
-
-      const decoder = new TextDecoder();
-      let fullContent = "";
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        const chunk = decoder.decode(value);
-        const lines = chunk.split("\n");
-
-        for (const line of lines) {
-          if (line.startsWith("data: ")) {
-            try {
-              const data = JSON.parse(line.slice(6));
-              if (data.content) {
-                fullContent += data.content;
-                setStreamingContent(fullContent);
-              }
-              if (data.done) {
-                const finalContent = fullContent;
-                setMessages((prev) => [
-                  ...prev,
-                  {
-                    id: Date.now() + 1,
-                    role: "assistant",
-                    content: finalContent,
-                    createdAt: new Date().toISOString(),
-                  },
-                ]);
-                setTimeout(() => setStreamingContent(""), 50);
-              }
-            } catch (parseError) {
-              console.warn("chat-widget: dropped malformed SSE chunk", parseError);
+      await sse.stream(
+        `/api/conversations/${activeConversationId}/messages`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ content, context }),
+        },
+        {
+          onChunk: (data) => {
+            if (typeof data.content === "string") aggregated += data.content;
+            if (data.done) {
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: Date.now() + 1,
+                  role: "assistant",
+                  content: aggregated,
+                  createdAt: new Date().toISOString(),
+                },
+              ]);
+              setTimeout(() => sse.reset(), 50);
             }
-          }
-        }
-      }
+          },
+          onError: (err) =>
+            console.warn("chat-widget: SSE error", err),
+        },
+      );
     } catch (error) {
       console.error("Failed to send message:", error);
       setMessages((prev) => [

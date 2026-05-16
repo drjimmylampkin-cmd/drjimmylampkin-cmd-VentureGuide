@@ -2,6 +2,7 @@ import { captureException, captureMessage } from "../lib/observability";
 import type { Express, Request, Response } from "express";
 import { db } from "../db";
 import { formationLaunchPackages, partners, savedDocuments, stateCompliance, wizardProgress } from "@shared/schema";
+import { wizardDataSchema } from "@shared/wizard-schemas";
 import { eq, and, desc, sql } from "drizzle-orm";
 import { getSessionUserId } from "./auth";
 import { getUserById } from "../auth";
@@ -45,11 +46,26 @@ export function registerWizardRoutes(app: Express): void {
         return res.status(403).json({ error: "Pro subscription required to access the formation wizard." });
       }
 
-      const { currentStep, data: wizardData, completed } = req.body;
+      const { currentStep, data: rawWizardData, completed } = req.body;
 
       if (typeof currentStep !== "number" || currentStep < 1 || currentStep > 10) {
         return res.status(400).json({ error: "Invalid step number" });
       }
+
+      // Validate the wizard payload against the shared schema before
+      // persisting. Catches malformed clients that would otherwise
+      // poison the `data` jsonb column.
+      const parsed = wizardDataSchema.safeParse(rawWizardData ?? {});
+      if (!parsed.success) {
+        return res.status(400).json({
+          error: "Invalid wizard data",
+          issues: parsed.error.issues.map((i) => ({
+            path: i.path.join("."),
+            message: i.message,
+          })),
+        });
+      }
+      const wizardData = parsed.data;
 
       const [existing] = await db.select().from(wizardProgress)
         .where(eq(wizardProgress.userId, userId))

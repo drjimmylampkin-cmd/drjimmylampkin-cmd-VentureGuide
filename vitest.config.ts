@@ -12,6 +12,7 @@ export default defineConfig({
     environmentMatchGlobs: [
       // Tests that render React via react-native-web need a DOM.
       ["tests/shared-ui-rnw.test.tsx", "jsdom"],
+      ["tests/use-sse.test.tsx", "jsdom"],
     ],
   },
   resolve: {
