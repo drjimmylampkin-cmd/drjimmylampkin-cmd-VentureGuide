@@ -12,14 +12,17 @@
       "backgroundColor": "#1e3a5f"
     },
     "assetBundlePatterns": ["**/*"],
+    "scheme": "ventureguide",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.ventureguide.app",
       "buildNumber": "1",
+      "associatedDomains": ["applinks:ventureguide.com"],
       "infoPlist": {
         "NSCameraUsageDescription": "VentureGuide uses the camera to scan business documents.",
         "NSPhotoLibraryUsageDescription": "VentureGuide accesses your photos to upload business documents.",
-        "NSLocationWhenInUseUsageDescription": "VentureGuide uses your location to show state-specific business information."
+        "NSLocationWhenInUseUsageDescription": "VentureGuide uses your location to show state-specific business information.",
+        "NSFaceIDUsageDescription": "VentureGuide uses Face ID to securely authenticate you."
       }
     },
     "android": {
@@ -29,6 +32,23 @@
       },
       "package": "com.ventureguide.app",
       "versionCode": 1,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "ventureguide.com",
+              "pathPrefix": "/app"
+            },
+            {
+              "scheme": "ventureguide"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "permissions": [
         "CAMERA",
         "READ_EXTERNAL_STORAGE",
@@ -36,7 +56,9 @@
         "ACCESS_FINE_LOCATION",
         "ACCESS_COARSE_LOCATION",
         "RECEIVE_BOOT_COMPLETED",
-        "VIBRATE"
+        "VIBRATE",
+        "USE_BIOMETRIC",
+        "USE_FINGERPRINT"
       ]
     },
     "web": {

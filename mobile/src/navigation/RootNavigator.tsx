@@ -2,7 +2,9 @@ import React from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
+import { ActivityIndicator, View } from "react-native";
 
+import LoginScreen from "../screens/LoginScreen";
 import HomeScreen from "../screens/HomeScreen";
 import FormationScreen from "../screens/FormationScreen";
 import ResourcesScreen from "../screens/ResourcesScreen";
@@ -16,8 +18,10 @@ import ComplianceScreen from "../screens/ComplianceScreen";
 import DocumentsScreen from "../screens/DocumentsScreen";
 import PartnersScreen from "../screens/PartnersScreen";
 import { useThemePreference } from "../shared/theme";
+import { useAuth } from "../shared/AuthContext";
 
 export type RootStackParamList = {
+  Login: undefined;
   MainTabs: undefined;
   Chat: undefined;
   CompetitorDetail: { competitorId: string };
@@ -119,6 +123,15 @@ function MainTabs() {
 
 export default function RootNavigator() {
   const { palette } = useThemePreference();
+  const { isAuthenticated, isLoading } = useAuth();
+
+  if (isLoading) {
+    return (
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: palette.background }}>
+        <ActivityIndicator size="large" color={palette.accent} />
+      </View>
+    );
+  }
 
   return (
     <Stack.Navigator
@@ -135,46 +148,56 @@ export default function RootNavigator() {
         },
       }}
     >
-      <Stack.Screen
-        name="MainTabs"
-        component={MainTabs}
-        options={{ headerShown: false }}
-      />
-      <Stack.Screen
-        name="Chat"
-        component={ChatScreen}
-        options={{ title: "AI Assistant" }}
-      />
-      <Stack.Screen
-        name="Checklist"
-        component={ChecklistScreen}
-        options={{ title: "Checklist" }}
-      />
-      <Stack.Screen
-        name="Compliance"
-        component={ComplianceScreen}
-        options={{ title: "Compliance" }}
-      />
-      <Stack.Screen
-        name="Documents"
-        component={DocumentsScreen}
-        options={{ title: "Documents" }}
-      />
-      <Stack.Screen
-        name="Partners"
-        component={PartnersScreen}
-        options={{ title: "Partners" }}
-      />
-      <Stack.Screen
-        name="CompetitorDetail"
-        component={CompetitorDetailScreen}
-        options={{ title: "Service Details" }}
-      />
-      <Stack.Screen
-        name="StepDetail"
-        component={StepDetailScreen}
-        options={{ title: "Step Details" }}
-      />
+      {!isAuthenticated ? (
+        <Stack.Screen
+          name="Login"
+          component={LoginScreen}
+          options={{ headerShown: false }}
+        />
+      ) : (
+        <>
+          <Stack.Screen
+            name="MainTabs"
+            component={MainTabs}
+            options={{ headerShown: false }}
+          />
+          <Stack.Screen
+            name="Chat"
+            component={ChatScreen}
+            options={{ title: "AI Assistant" }}
+          />
+          <Stack.Screen
+            name="Checklist"
+            component={ChecklistScreen}
+            options={{ title: "Checklist" }}
+          />
+          <Stack.Screen
+            name="Compliance"
+            component={ComplianceScreen}
+            options={{ title: "Compliance" }}
+          />
+          <Stack.Screen
+            name="Documents"
+            component={DocumentsScreen}
+            options={{ title: "Documents" }}
+          />
+          <Stack.Screen
+            name="Partners"
+            component={PartnersScreen}
+            options={{ title: "Partners" }}
+          />
+          <Stack.Screen
+            name="CompetitorDetail"
+            component={CompetitorDetailScreen}
+            options={{ title: "Service Details" }}
+          />
+          <Stack.Screen
+            name="StepDetail"
+            component={StepDetailScreen}
+            options={{ title: "Step Details" }}
+          />
+        </>
+      )}
     </Stack.Navigator>
   );
 }

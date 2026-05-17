@@ -18,6 +18,7 @@ import {
   ThemePreferenceProvider,
   useThemePreference,
 } from "./src/shared/theme";
+import { AuthProvider } from "./src/shared/AuthContext";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -153,10 +154,12 @@ export default function App() {
 
   return (
     <ThemePreferenceProvider>
-      <AppShell
-        showSplash={showSplash}
-        handleSplashComplete={handleSplashComplete}
-      />
+      <AuthProvider>
+        <AppShell
+          showSplash={showSplash}
+          handleSplashComplete={handleSplashComplete}
+        />
+      </AuthProvider>
     </ThemePreferenceProvider>
   );
 }
