@@ -3,6 +3,13 @@ import { View, type ViewStyle } from "react-native";
 import { Text } from "./Text";
 import { spacing } from "./tokens";
 
+/**
+ * Cross-platform page header with badge / title / subtitle / actions slots.
+ *
+ * Note: the web app has its own `client/src/components/ui/page-header.tsx`
+ * built on Tailwind. This shared-ui PageHeader targets mobile / RNW and
+ * uses token-based spacing so both platforms stay in sync.
+ */
 export interface PageHeaderProps extends Omit<React.ComponentProps<typeof View>, "title"> {
   /** Primary heading text. */
   title: React.ReactNode;
@@ -12,7 +19,6 @@ export interface PageHeaderProps extends Omit<React.ComponentProps<typeof View>,
   badge?: React.ReactNode;
   /** Right-aligned actions slot. */
   actions?: React.ReactNode;
-  children?: React.ReactNode;
 }
 
 export function PageHeader({
@@ -33,11 +39,13 @@ export function PageHeader({
     justifyContent: "space-between",
   };
 
+  const titleWrap: ViewStyle = { flex: 1 };
+
   return (
     <View style={[container, style]} {...rest}>
       {badge && <View>{badge}</View>}
       <View style={row}>
-        <View style={{ flex: 1 }}>
+        <View style={titleWrap}>
           <Text variant="heading" heading>
             {title}
           </Text>

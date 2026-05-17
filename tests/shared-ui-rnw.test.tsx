@@ -17,6 +17,9 @@ import {
   Card,
   Icon,
   Input,
+  QuickLinkGrid,
+  FeatureList,
+  PageHeader,
   SharedUIThemeProvider,
 } from "@ventureguide/shared-ui";
 
@@ -92,5 +95,64 @@ describe("shared-ui RNW contract", () => {
       </Wrapper>,
     );
     expect(screen.getByTestId("input")).toBeTruthy();
+  });
+
+  it("renders QuickLinkGrid with items", () => {
+    const { container } = render(
+      <Wrapper>
+        <QuickLinkGrid
+          items={[
+            { key: "a", title: "Alpha", subtitle: "First", icon: <span>A</span> },
+            { key: "b", title: "Beta", subtitle: "Second", icon: <span>B</span> },
+          ]}
+        />
+      </Wrapper>,
+    );
+    expect(container.textContent).toContain("Alpha");
+    expect(container.textContent).toContain("Beta");
+  });
+
+  it("renders QuickLinkGrid empty state as null", () => {
+    const { container } = render(
+      <Wrapper>
+        <QuickLinkGrid items={[]} />
+      </Wrapper>,
+    );
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("renders FeatureList with token-colored dots and a11y roles", () => {
+    const { container } = render(
+      <Wrapper>
+        <FeatureList
+          items={[
+            { key: "f1", label: "Free", included: true },
+            { key: "f2", label: "Paid", included: false, description: "Extra cost" },
+          ]}
+        />
+      </Wrapper>,
+    );
+    expect(container.textContent).toContain("Free");
+    expect(container.textContent).toContain("Paid");
+    expect(container.textContent).toContain("Extra cost");
+    expect(container.querySelector('[role="list"]')).toBeTruthy();
+    expect(container.querySelectorAll('[role="listitem"]').length).toBe(2);
+  });
+
+  it("renders PageHeader with title, subtitle, badge, and actions", () => {
+    const { container } = render(
+      <Wrapper>
+        <PageHeader
+          title="Test Page"
+          subtitle="A subtitle"
+          badge={<span data-testid="badge">BETA</span>}
+          actions={<button data-testid="action">Go</button>}
+        />
+      </Wrapper>,
+    );
+    expect(container.textContent).toContain("Test Page");
+    expect(container.textContent).toContain("A subtitle");
+    expect(screen.getByTestId("badge")).toBeTruthy();
+    expect(screen.getByTestId("action")).toBeTruthy();
   });
 });

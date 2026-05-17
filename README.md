@@ -49,10 +49,15 @@ Typical local development values include:
 ## Run the Web App + API
 
 ```bash
-npm install
+npm install --legacy-peer-deps
 npm run db:push
 npm run dev
 ```
+
+> **Why `--legacy-peer-deps`?** The root `react-native` devDependency
+> (needed for TypeScript type resolution) has peer-dep conflicts with
+> React 19. The flag is harmless for the web build — Vite aliases
+> `react-native` → `react-native-web` at runtime.
 
 Local endpoints:
 
@@ -128,14 +133,20 @@ Verified as of May 2026 on `claude/analyze-app-documentation-hAa9E`:
   change there into the Tailwind `@theme` block in `client/src/index.css`.
 - Backend routes are wired in `server/routes.ts`.
 - Frontend API helpers are centralized in `client/src/lib/api.ts`.
-- `mobile/` and `packages/*` are npm workspaces declared in the root
-  `package.json`. Running `npm install` from the repo root installs all
-  workspaces. The mobile app retains its own `package.json` so Expo's
-  native module setup keeps working; you can still run `cd mobile && npm
-  install` if needed. Some Expo native modules have postinstall scripts
-  that require a full RN dev environment — pass `--ignore-scripts` when
-  running `npm install` from CI or sandboxed environments without a
-  configured Android/iOS toolchain.
+- `packages/*` is an npm workspace declared in the root `package.json`.
+  `mobile/` is **not** a workspace — it is isolated to avoid hoisting
+  `@react-navigation` dependencies against the web's React 19 types.
+  Mobile consumes `@ventureguide/shared-ui` via a `"file:"` reference.
+  You must install it separately:
+
+  ```bash
+  cd mobile && npm install
+  ```
+
+  Some Expo native modules have postinstall scripts that require a full
+  RN dev environment — pass `--ignore-scripts` when running
+  `npm install` from CI or sandboxed environments without a configured
+  Android/iOS toolchain.
 
 ### Shared UI (`@ventureguide/shared-ui`)
 

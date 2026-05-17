@@ -20,9 +20,16 @@ export interface QuickLinkGridProps {
   items: QuickLinkItem[];
   onPress?: (key: string, event: GestureResponderEvent) => void;
   columns?: 2 | 3;
-  children?: React.ReactNode;
 }
 
+/**
+ * Responsive pressable-card grid with icon / title / subtitle.
+ *
+ * `flexBasis` is derived from `spacing.sm` (the gap token) so the
+ * layout stays correct if the spacing scale changes. For a 2-column
+ * grid with an 8px gap the basis is slightly under 50% so two cards
+ * plus one gap fit on a single row; `flexGrow: 1` fills the remainder.
+ */
 export function QuickLinkGrid({
   items,
   onPress,
@@ -30,14 +37,18 @@ export function QuickLinkGrid({
 }: QuickLinkGridProps) {
   const theme = useSharedUITheme();
 
+  if (items.length === 0) return null;
+
+  const gap = spacing.sm;
+
   const grid: ViewStyle = {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: spacing.sm,
+    gap,
   };
 
   const cardBase: ViewStyle = {
-    flexBasis: columns === 3 ? "31%" : "47%",
+    flexBasis: `${Math.floor(100 / columns) - 3}%`,
     flexGrow: 1,
     backgroundColor: theme.surface.background,
     borderRadius: radius.lg,

@@ -17,6 +17,8 @@ export interface TextProps extends RNTextProps {
   color?: string;
   align?: TextStyle["textAlign"];
   weight?: TextStyle["fontWeight"];
+  /** Web-only: renders as `<label htmlFor>`. Ignored on native. */
+  htmlFor?: string;
   children?: React.ReactNode;
 }
 

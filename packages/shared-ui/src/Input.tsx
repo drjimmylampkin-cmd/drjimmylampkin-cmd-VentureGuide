@@ -7,7 +7,7 @@ import {
   type TextStyle,
 } from "react-native";
 import { Text } from "./Text";
-import { spacing, radius, colors } from "./tokens";
+import { spacing, radius, colors, typography } from "./tokens";
 import { useSharedUITheme } from "./Theme";
 
 export interface InputProps extends Omit<TextInputProps, "style"> {
@@ -19,9 +19,15 @@ export interface InputProps extends Omit<TextInputProps, "style"> {
   error?: string;
   /** Additional style applied to the outer wrapper. */
   wrapperStyle?: ViewStyle;
-  children?: React.ReactNode;
 }
 
+/**
+ * TextInput with label, helper text, and error state.
+ *
+ * Full ARIA wiring: `aria-invalid`, `aria-describedby` (linked via
+ * `nativeID` on the hint text), and programmatic label association
+ * via `nativeID` on the TextInput.
+ */
 export function Input({
   label,
   helper,
@@ -37,8 +43,8 @@ export function Input({
   const hasHint = Boolean(error || helper);
 
   const inputStyle: TextStyle = {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: typography.body.fontSize,
+    lineHeight: typography.body.lineHeight,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.sm,
     borderRadius: radius.md,
@@ -56,13 +62,13 @@ export function Input({
   return (
     <View style={wrapper}>
       {label && (
-        <Text variant="caption" weight="600">
+        <Text variant="caption" weight="600" htmlFor={inputId}>
           {label}
         </Text>
       )}
       <TextInput
+        nativeID={inputId}
         accessibilityLabel={accessibilityLabel ?? label}
-        accessibilityRole="none"
         aria-invalid={Boolean(error)}
         aria-describedby={hasHint ? hintId : undefined}
         placeholderTextColor={theme.surface.mutedForeground}

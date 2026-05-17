@@ -8,7 +8,9 @@ import {
   Input,
   QuickLinkGrid,
   FeatureList,
+  PageHeader,
   SharedUIThemeProvider,
+  colors,
 } from "@ventureguide/shared-ui";
 import { Layout } from "@/components/layout";
 import { useTheme } from "@/lib/theme";
@@ -174,11 +176,33 @@ export default function UiKitPage() {
                 </Text>
                 <FeatureList
                   items={[
-                    { label: "Free LLC formation", included: true },
-                    { label: "Registered agent", included: true, description: "Included for the first year" },
-                    { label: "Hidden upsells", included: false },
-                    { label: "Annual compliance alerts", included: true },
+                    { key: "llc", label: "Free LLC formation", included: true },
+                    { key: "agent", label: "Registered agent", included: true, description: "Included for the first year" },
+                    { key: "upsells", label: "Hidden upsells", included: false },
+                    { key: "compliance", label: "Annual compliance alerts", included: true },
                   ]}
+                />
+              </Stack>
+            </Card>
+
+            <Card>
+              <Stack space="md">
+                <Text variant="title" heading>
+                  PageHeader
+                </Text>
+                <PageHeader
+                  title="Sample Page"
+                  subtitle="Cross-platform header with badge, title, subtitle, and actions."
+                  badge={
+                    <Text variant="caption" color={colors.brand[600]} weight="700">
+                      BETA
+                    </Text>
+                  }
+                  actions={
+                    <Button size="sm" variant="secondary" onPress={() => alert("action")}>
+                      Action
+                    </Button>
+                  }
                 />
               </Stack>
             </Card>
