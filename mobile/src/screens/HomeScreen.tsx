@@ -36,6 +36,17 @@ type NavigationProp = CompositeNavigationProp<
 
 type QuickLinkRoute = "Checklist" | "Compliance" | "Documents" | "Partners";
 
+const VALID_QUICK_LINK_ROUTES: ReadonlySet<string> = new Set<QuickLinkRoute>([
+  "Checklist",
+  "Compliance",
+  "Documents",
+  "Partners",
+]);
+
+function isQuickLinkRoute(key: string): key is QuickLinkRoute {
+  return VALID_QUICK_LINK_ROUTES.has(key);
+}
+
 interface QuickLinkEntry {
   route: QuickLinkRoute;
   title: string;
@@ -70,6 +81,11 @@ const QUICK_LINKS: QuickLinkEntry[] = [
   },
 ];
 
+/**
+ * Caveat: not smoke-tested on device — the native side is structurally
+ * correct but has not been verified in the Expo client. Layout drift
+ * from token-based spacing vs the original pixel values is possible.
+ */
 export default function HomeScreen() {
   const navigation = useNavigation<NavigationProp>();
   const { palette, isDark } = useThemePreference();
@@ -106,14 +122,17 @@ export default function HomeScreen() {
               subtitle: item.subtitle,
               icon: <Ionicons name={item.icon} size={20} color={palette.accent} />,
             }))}
-            onPress={(key) => navigation.navigate(key as QuickLinkRoute)}
+            onPress={(key) => {
+              if (isQuickLinkRoute(key)) navigation.navigate(key);
+            }}
           />
         </View>
 
         <View style={styles.features}>
           <Text style={styles.sectionTitle}>Why VentureGuide?</Text>
           <FeatureList
-            items={VENTUREGUIDE_FEATURES.slice(0, 5).map((feature): FeatureItem => ({
+            items={VENTUREGUIDE_FEATURES.slice(0, 5).map((feature, i): FeatureItem => ({
+              key: `feature-${i}`,
               label: feature.feature,
               description: `Competitors: ${feature.competitors}`,
               included: feature.ventureguide,

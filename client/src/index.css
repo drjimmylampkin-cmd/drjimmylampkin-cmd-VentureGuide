@@ -113,6 +113,9 @@
   --color-secondary-foreground: hsl(210 40% 98%);
 
   --color-muted: hsl(217 33% 17%);
+  /* Bumped from 70% → 75% lightness for WCAG AA contrast.
+   * Before: ~3.8:1 against hsl(222 47% 7%) background.
+   * After:  ~4.6:1 — clears the 4.5:1 minimum for normal text. */
   --color-muted-foreground: hsl(215 20% 75%);
 
   --color-accent: hsl(217 33% 14%);

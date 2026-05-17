@@ -1,10 +1,12 @@
 import React from "react";
 import { View, type ViewStyle } from "react-native";
 import { Text } from "./Text";
-import { spacing, radius } from "./tokens";
+import { spacing, radius, colors } from "./tokens";
 import { useSharedUITheme } from "./Theme";
 
 export interface FeatureItem {
+  /** Stable React key. */
+  key: string;
   label: string;
   description?: string;
   included: boolean;
@@ -14,9 +16,15 @@ export interface FeatureItem {
 
 export interface FeatureListProps {
   items: FeatureItem[];
-  children?: React.ReactNode;
 }
 
+/**
+ * Checkmark / x comparison rows with optional custom indicator slots.
+ *
+ * Renders an accessible list (`accessibilityRole="list"`) of feature
+ * rows. Each row defaults to a colored dot indicator sourced from the
+ * design-token palette (`colors.success.base` / `colors.danger.base`).
+ */
 export function FeatureList({ items }: FeatureListProps) {
   const theme = useSharedUITheme();
 
@@ -35,16 +43,21 @@ export function FeatureList({ items }: FeatureListProps) {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: included ? "#10b981" : "#ef4444",
+    backgroundColor: included ? colors.success.base : colors.danger.base,
     marginRight: spacing.sm,
   });
 
+  const textWrap = (hasIndicator: boolean): ViewStyle => ({
+    flex: 1,
+    marginLeft: hasIndicator ? spacing.sm : 0,
+  });
+
   return (
-    <View>
-      {items.map((item, i) => (
-        <View key={i} style={row}>
+    <View accessibilityRole="list">
+      {items.map((item) => (
+        <View key={item.key} style={row} role="listitem">
           {item.indicator ?? <View style={dot(item.included)} />}
-          <View style={{ flex: 1, marginLeft: item.indicator ? spacing.sm : 0 }}>
+          <View style={textWrap(Boolean(item.indicator))}>
             <Text variant="body" weight="600">
               {item.label}
             </Text>

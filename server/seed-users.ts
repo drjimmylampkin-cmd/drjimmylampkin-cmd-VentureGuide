@@ -14,14 +14,17 @@ import { hashPassword } from './lib/passwords';
  * In production with autoscaling this avoids re-bcrypting on every pod
  * boot. The first deploy still runs the full seed; subsequent boots are
  * a single SELECT.
+ *
+ * Note: checks for existing *rows*, not migration state. An empty table
+ * (schema applied, zero rows) correctly returns false so the seed runs.
  */
-async function databaseAlreadySeeded(): Promise<boolean> {
+async function hasExistingUsers(): Promise<boolean> {
   const [row] = await db.select({ id: users.id }).from(users).limit(1);
   return Boolean(row);
 }
 
 export async function ensureDefaultUsers() {
-  if (await databaseAlreadySeeded()) {
+  if (await hasExistingUsers()) {
     captureMessage(
       "info",
       "seed-users",
@@ -40,6 +43,7 @@ export async function ensureDefaultUsers() {
     return;
   }
 
+  // All default users share the same password by design — hash once and reuse.
   const hashedPassword = await hashPassword(password);
 
   for (const userData of USERS_TO_CREATE) {

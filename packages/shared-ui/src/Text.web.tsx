@@ -4,6 +4,13 @@ import { useSharedUITheme } from "./Theme";
 
 export interface TextProps {
   variant?: TypographyVariant;
+  /**
+   * Apply the heading font family (`fontFamily.heading`).
+   *
+   * Named `heading` (not `isHeading`) to keep the JSX API concise:
+   * `<Text variant="heading" heading>`. Internally destructured as
+   * `isHeading` to avoid shadowing the `"heading"` variant value.
+   */
   heading?: boolean;
   muted?: boolean;
   color?: string;
@@ -12,9 +19,12 @@ export interface TextProps {
   style?: React.CSSProperties | React.CSSProperties[];
   children?: React.ReactNode;
   className?: string;
+  /** Maps to the DOM `role` attribute on the rendered tag. */
   accessibilityRole?: string;
   numberOfLines?: number;
   testID?: string;
+  /** Forwarded as the `id` attribute. Used by Input for aria-describedby linking. */
+  nativeID?: string;
 }
 
 const VARIANT_TAG: Record<TypographyVariant, keyof React.JSX.IntrinsicElements> = {
@@ -38,6 +48,8 @@ export function Text({
   children,
   numberOfLines,
   testID,
+  accessibilityRole,
+  nativeID,
   ...rest
 }: TextProps) {
   const theme = useSharedUITheme();
@@ -70,6 +82,8 @@ export function Text({
       className={className}
       style={composed}
       data-testid={testID}
+      id={nativeID}
+      role={accessibilityRole}
       {...rest}
     >
       {children}
