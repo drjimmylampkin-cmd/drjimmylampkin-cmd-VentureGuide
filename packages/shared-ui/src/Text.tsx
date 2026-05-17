@@ -17,6 +17,7 @@ export interface TextProps extends RNTextProps {
   color?: string;
   align?: TextStyle["textAlign"];
   weight?: TextStyle["fontWeight"];
+  children?: React.ReactNode;
 }
 
 export function Text({

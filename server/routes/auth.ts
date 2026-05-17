@@ -18,7 +18,6 @@ import {
 } from "../services/password-reset";
 import { hashPassword } from "../lib/passwords";
 import { issueEmailVerification } from "../services/email-verification";
-import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
 
 const PASSWORD_RULES_MESSAGE =
@@ -480,7 +479,6 @@ export function registerAuthRoutes(app: Express): void {
       }
 
       const hashedPassword = await hashPassword(password);
-      const hashedPassword = await bcrypt.hash(password, 12);
       await db
         .update(usersTable)
         .set({

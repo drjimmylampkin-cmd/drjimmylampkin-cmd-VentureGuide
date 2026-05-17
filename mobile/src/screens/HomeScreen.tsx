@@ -15,7 +15,11 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Ionicons } from "@expo/vector-icons";
 import {
   Button as SharedButton,
+  QuickLinkGrid,
+  FeatureList,
   SharedUIThemeProvider,
+  type QuickLinkItem,
+  type FeatureItem,
 } from "@ventureguide/shared-ui";
 
 import {
@@ -32,12 +36,14 @@ type NavigationProp = CompositeNavigationProp<
 
 type QuickLinkRoute = "Checklist" | "Compliance" | "Documents" | "Partners";
 
-const QUICK_LINKS: Array<{
+interface QuickLinkEntry {
   route: QuickLinkRoute;
   title: string;
   subtitle: string;
   icon: keyof typeof Ionicons.glyphMap;
-}> = [
+}
+
+const QUICK_LINKS: QuickLinkEntry[] = [
   {
     route: "Checklist",
     title: "Checklist",
@@ -90,43 +96,38 @@ export default function HomeScreen() {
         </SharedUIThemeProvider>
       </View>
 
-      <View style={styles.quickSection}>
-        <Text style={styles.sectionTitle}>Helpful Tools</Text>
-        <View style={styles.quickGrid}>
-          {QUICK_LINKS.map((item) => (
-            <TouchableOpacity
-              key={item.route}
-              style={styles.quickCard}
-              onPress={() => navigation.navigate(item.route)}
-            >
-              <View style={styles.quickIconWrap}>
-                <Ionicons name={item.icon} size={20} color={palette.accent} />
-              </View>
-              <Text style={styles.quickTitle}>{item.title}</Text>
-              <Text style={styles.quickSubtitle}>{item.subtitle}</Text>
-            </TouchableOpacity>
-          ))}
+      <SharedUIThemeProvider scheme={isDark ? "dark" : "light"}>
+        <View style={styles.quickSection}>
+          <Text style={styles.sectionTitle}>Helpful Tools</Text>
+          <QuickLinkGrid
+            items={QUICK_LINKS.map((item): QuickLinkItem => ({
+              key: item.route,
+              title: item.title,
+              subtitle: item.subtitle,
+              icon: <Ionicons name={item.icon} size={20} color={palette.accent} />,
+            }))}
+            onPress={(key) => navigation.navigate(key as QuickLinkRoute)}
+          />
         </View>
-      </View>
 
-      <View style={styles.features}>
-        <Text style={styles.sectionTitle}>Why VentureGuide?</Text>
-        {VENTUREGUIDE_FEATURES.slice(0, 5).map((feature, index) => (
-          <View key={index} style={styles.featureItem}>
-            <Ionicons
-              name={feature.ventureguide ? "checkmark-circle" : "close-circle"}
-              size={24}
-              color={feature.ventureguide ? palette.success : palette.danger}
-            />
-            <View style={styles.featureText}>
-              <Text style={styles.featureName}>{feature.feature}</Text>
-              <Text style={styles.featureCompare}>
-                Competitors: {feature.competitors}
-              </Text>
-            </View>
-          </View>
-        ))}
-      </View>
+        <View style={styles.features}>
+          <Text style={styles.sectionTitle}>Why VentureGuide?</Text>
+          <FeatureList
+            items={VENTUREGUIDE_FEATURES.slice(0, 5).map((feature): FeatureItem => ({
+              label: feature.feature,
+              description: `Competitors: ${feature.competitors}`,
+              included: feature.ventureguide,
+              indicator: (
+                <Ionicons
+                  name={feature.ventureguide ? "checkmark-circle" : "close-circle"}
+                  size={24}
+                  color={feature.ventureguide ? palette.success : palette.danger}
+                />
+              ),
+            }))}
+          />
+        </View>
+      </SharedUIThemeProvider>
 
       <View style={styles.competitors}>
         <Text style={styles.sectionTitle}>Compare Services</Text>
@@ -199,44 +200,6 @@ const createStyles = (palette: Palette) =>
     quickSection: {
       padding: 20,
     },
-    quickGrid: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: 12,
-    },
-    quickCard: {
-      width: "47%",
-      backgroundColor: palette.surface,
-      borderRadius: 12,
-      padding: 14,
-      borderWidth: 1,
-      borderColor: palette.border,
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.08,
-      shadowRadius: 2,
-      elevation: 2,
-    },
-    quickIconWrap: {
-      width: 36,
-      height: 36,
-      borderRadius: 10,
-      backgroundColor: palette.accentSoft,
-      justifyContent: "center",
-      alignItems: "center",
-      marginBottom: 10,
-    },
-    quickTitle: {
-      fontSize: 15,
-      fontWeight: "700",
-      color: palette.text,
-      marginBottom: 4,
-    },
-    quickSubtitle: {
-      fontSize: 12,
-      lineHeight: 17,
-      color: palette.subtext,
-    },
     features: {
       padding: 20,
       paddingTop: 0,
@@ -246,33 +209,6 @@ const createStyles = (palette: Palette) =>
       fontWeight: "bold",
       color: palette.text,
       marginBottom: 16,
-    },
-    featureItem: {
-      flexDirection: "row",
-      alignItems: "center",
-      backgroundColor: palette.surface,
-      padding: 16,
-      borderRadius: 8,
-      marginBottom: 12,
-      shadowColor: "#000",
-      shadowOffset: { width: 0, height: 1 },
-      shadowOpacity: 0.1,
-      shadowRadius: 2,
-      elevation: 2,
-    },
-    featureText: {
-      marginLeft: 12,
-      flex: 1,
-    },
-    featureName: {
-      fontSize: 16,
-      fontWeight: "600",
-      color: palette.text,
-    },
-    featureCompare: {
-      fontSize: 14,
-      color: palette.subtext,
-      marginTop: 4,
     },
     competitors: {
       padding: 20,

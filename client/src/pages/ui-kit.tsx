@@ -4,10 +4,15 @@ import {
   Text,
   Button,
   Card,
+  Icon,
+  Input,
+  QuickLinkGrid,
+  FeatureList,
   SharedUIThemeProvider,
 } from "@ventureguide/shared-ui";
 import { Layout } from "@/components/layout";
 import { useTheme } from "@/lib/theme";
+import { CheckCircle, FileText, Shield, Briefcase } from "lucide-react";
 
 /**
  * Living showcase of the @ventureguide/shared-ui primitives rendered on
@@ -104,6 +109,77 @@ export default function UiKitPage() {
                 <Text variant="caption" muted>
                   Caption muted
                 </Text>
+              </Stack>
+            </Card>
+
+            <Card>
+              <Stack space="md">
+                <Text variant="title" heading>
+                  Card Variants
+                </Text>
+                <Card variant="featured">
+                  <Text variant="body">Featured card — accent shadow</Text>
+                </Card>
+                <Card variant="ghost">
+                  <Text variant="body">Ghost card — transparent background</Text>
+                </Card>
+              </Stack>
+            </Card>
+
+            <Card>
+              <Stack space="md">
+                <Text variant="title" heading>
+                  Icon
+                </Text>
+                <Stack axis="row" space="md" align="center">
+                  <Icon icon={<CheckCircle />} size="sm" label="Small icon" />
+                  <Icon icon={<CheckCircle />} size="md" label="Medium icon" />
+                  <Icon icon={<CheckCircle />} size="lg" label="Large icon" />
+                  <Icon icon={<CheckCircle />} size="xl" label="Extra-large icon" />
+                </Stack>
+              </Stack>
+            </Card>
+
+            <Card>
+              <Stack space="md">
+                <Text variant="title" heading>
+                  Input
+                </Text>
+                <Input label="Email" placeholder="you@example.com" helper="We won't share your email." />
+                <Input label="Password" error="Password is required" placeholder="Enter password" />
+              </Stack>
+            </Card>
+
+            <Card>
+              <Stack space="md">
+                <Text variant="title" heading>
+                  QuickLinkGrid
+                </Text>
+                <QuickLinkGrid
+                  items={[
+                    { key: "checklist", title: "Checklist", subtitle: "See your next tasks", icon: <CheckCircle size={20} /> },
+                    { key: "compliance", title: "Compliance", subtitle: "Review filing basics", icon: <Shield size={20} /> },
+                    { key: "documents", title: "Documents", subtitle: "Generate business docs", icon: <FileText size={20} /> },
+                    { key: "partners", title: "Partners", subtitle: "Explore trusted tools", icon: <Briefcase size={20} /> },
+                  ]}
+                  onPress={(key) => alert(`Pressed: ${key}`)}
+                />
+              </Stack>
+            </Card>
+
+            <Card>
+              <Stack space="md">
+                <Text variant="title" heading>
+                  FeatureList
+                </Text>
+                <FeatureList
+                  items={[
+                    { label: "Free LLC formation", included: true },
+                    { label: "Registered agent", included: true, description: "Included for the first year" },
+                    { label: "Hidden upsells", included: false },
+                    { label: "Annual compliance alerts", included: true },
+                  ]}
+                />
               </Stack>
             </Card>
           </Stack>
