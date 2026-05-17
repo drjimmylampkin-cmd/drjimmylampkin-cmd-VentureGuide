@@ -18,6 +18,7 @@ export interface BoxProps extends ViewProps {
   bordered?: boolean;
   /** Flex direction shorthand. */
   direction?: "row" | "column";
+  children?: React.ReactNode;
 }
 
 export function Box({

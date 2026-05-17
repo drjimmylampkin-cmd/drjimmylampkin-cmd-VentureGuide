@@ -1,4 +1,3 @@
-import bcrypt from 'bcryptjs';
 import { db } from './db';
 import { users } from '@shared/schema';
 import { eq, sql } from 'drizzle-orm';
@@ -7,15 +6,9 @@ import {
   getDefaultUsersPassword,
   USERS_TO_CREATE,
 } from './defaultUsers';
-import { captureMessage } from './lib/observability';
+import { captureException, captureMessage } from './lib/observability';
 import { hashPassword } from './lib/passwords';
 
-import { captureException, captureMessage } from './lib/observability';
-
-export async function ensureDefaultUsers() {
-  const password = getDefaultUsersPassword();
-
-  if (!password) {
 /**
  * Cheap early-out: if any user row already exists, skip the seed entirely.
  * In production with autoscaling this avoids re-bcrypting on every pod
@@ -39,13 +32,7 @@ export async function ensureDefaultUsers() {
 
   const password = getDefaultUsersPassword();
   if (!password) {
-    console.warn(
-      `Skipping default user seeding: ${DEFAULT_USERS_PASSWORD_ENV} is not configured.`,
-    );
-    return;
-  }
-
-  const hashedPassword = await hashPassword(password);
+    captureMessage(
       'info',
       'seed-users',
       `Skipping default user seeding: ${DEFAULT_USERS_PASSWORD_ENV} is not configured.`,
@@ -53,7 +40,7 @@ export async function ensureDefaultUsers() {
     return;
   }
 
-  const hashedPassword = await bcrypt.hash(password, 12);
+  const hashedPassword = await hashPassword(password);
 
   for (const userData of USERS_TO_CREATE) {
     try {

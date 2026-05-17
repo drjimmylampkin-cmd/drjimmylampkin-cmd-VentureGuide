@@ -8,6 +8,19 @@ export {
   type ButtonSize,
 } from "./Button";
 export { Card, type CardProps, type CardVariant } from "./Card";
+export { Icon, type IconProps } from "./Icon";
+export { Input, type InputProps } from "./Input";
+export { PageHeader, type PageHeaderProps } from "./PageHeader";
+export {
+  QuickLinkGrid,
+  type QuickLinkGridProps,
+  type QuickLinkItem,
+} from "./QuickLinkGrid";
+export {
+  FeatureList,
+  type FeatureListProps,
+  type FeatureItem,
+} from "./FeatureList";
 export {
   SharedUIThemeProvider,
   useSharedUITheme,

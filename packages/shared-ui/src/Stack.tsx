@@ -11,6 +11,7 @@ export interface StackProps extends Omit<BoxProps, "direction" | "gap"> {
   align?: "start" | "center" | "end" | "stretch";
   /** Main-axis distribution. */
   justify?: "start" | "center" | "end" | "between" | "around";
+  children?: React.ReactNode;
 }
 
 const ALIGN: Record<NonNullable<StackProps["align"]>, BoxProps["style"]> = {
