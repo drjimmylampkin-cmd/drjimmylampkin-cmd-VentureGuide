@@ -48,9 +48,7 @@ export function QuickLinkGrid({
   };
 
   const cardBase: ViewStyle = {
-    // Slightly under an even split so N cards + (N-1) gap-sized gutters
-    // fit on one row. flexGrow: 1 distributes the leftover space evenly.
-    flexBasis: columns === 3 ? "31%" : "47%",
+    flexBasis: `${Math.floor(100 / columns) - 3}%`,
     flexGrow: 1,
     backgroundColor: theme.surface.background,
     borderRadius: radius.lg,

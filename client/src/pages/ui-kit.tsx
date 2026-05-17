@@ -10,6 +10,7 @@ import {
   FeatureList,
   PageHeader,
   SharedUIThemeProvider,
+  colors,
 } from "@ventureguide/shared-ui";
 import { Layout } from "@/components/layout";
 import { useTheme } from "@/lib/theme";
@@ -193,7 +194,7 @@ export default function UiKitPage() {
                   title="Sample Page"
                   subtitle="Cross-platform header with badge, title, subtitle, and actions."
                   badge={
-                    <Text variant="caption" color="#0284c7" weight="700">
+                    <Text variant="caption" color={colors.brand[600]} weight="700">
                       BETA
                     </Text>
                   }

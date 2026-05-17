@@ -28,6 +28,8 @@ export interface FeatureListProps {
 export function FeatureList({ items }: FeatureListProps) {
   const theme = useSharedUITheme();
 
+  if (items.length === 0) return null;
+
   const row: ViewStyle = {
     flexDirection: "row",
     alignItems: "center",
@@ -47,17 +49,21 @@ export function FeatureList({ items }: FeatureListProps) {
     marginRight: spacing.sm,
   });
 
-  const textWrap = (hasIndicator: boolean): ViewStyle => ({
+  const textWrapWithIndicator: ViewStyle = {
     flex: 1,
-    marginLeft: hasIndicator ? spacing.sm : 0,
-  });
+    marginLeft: spacing.sm,
+  };
+
+  const textWrapDefault: ViewStyle = {
+    flex: 1,
+  };
 
   return (
     <View accessibilityRole="list">
       {items.map((item) => (
         <View key={item.key} style={row} role="listitem">
           {item.indicator ?? <View style={dot(item.included)} />}
-          <View style={textWrap(Boolean(item.indicator))}>
+          <View style={item.indicator ? textWrapWithIndicator : textWrapDefault}>
             <Text variant="body" weight="600">
               {item.label}
             </Text>

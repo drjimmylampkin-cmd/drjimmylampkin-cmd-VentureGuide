@@ -62,7 +62,7 @@ export function Input({
   return (
     <View style={wrapper}>
       {label && (
-        <Text variant="caption" weight="600">
+        <Text variant="caption" weight="600" htmlFor={inputId}>
           {label}
         </Text>
       )}

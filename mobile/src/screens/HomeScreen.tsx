@@ -131,8 +131,8 @@ export default function HomeScreen() {
         <View style={styles.features}>
           <Text style={styles.sectionTitle}>Why VentureGuide?</Text>
           <FeatureList
-            items={VENTUREGUIDE_FEATURES.slice(0, 5).map((feature, i): FeatureItem => ({
-              key: `feature-${i}`,
+            items={VENTUREGUIDE_FEATURES.slice(0, 5).map((feature): FeatureItem => ({
+              key: feature.feature,
               label: feature.feature,
               description: `Competitors: ${feature.competitors}`,
               included: feature.ventureguide,

@@ -25,6 +25,8 @@ export interface TextProps {
   testID?: string;
   /** Forwarded as the `id` attribute. Used by Input for aria-describedby linking. */
   nativeID?: string;
+  /** When set, renders as `<label htmlFor>` instead of the variant-derived tag. Web-only. */
+  htmlFor?: string;
 }
 
 const VARIANT_TAG: Record<TypographyVariant, keyof React.JSX.IntrinsicElements> = {
@@ -50,11 +52,12 @@ export function Text({
   testID,
   accessibilityRole,
   nativeID,
+  htmlFor,
   ...rest
 }: TextProps) {
   const theme = useSharedUITheme();
   const base = typography[variant];
-  const Tag = VARIANT_TAG[variant];
+  const Tag = htmlFor ? "label" : VARIANT_TAG[variant];
 
   const composed: React.CSSProperties = {
     fontSize: base.fontSize,
@@ -84,6 +87,7 @@ export function Text({
       data-testid={testID}
       id={nativeID}
       role={accessibilityRole}
+      {...(htmlFor ? { htmlFor } : {})}
       {...rest}
     >
       {children}
