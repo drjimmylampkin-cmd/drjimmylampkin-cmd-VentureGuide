@@ -21,9 +21,19 @@ function getRequestOrigin(req: Request): string {
     : (originHeader ?? `${req.protocol}://${req.get("host")}`);
 }
 
-async function resolveProPriceId(stripe: Stripe): Promise<string | undefined> {
-  if (runtimeEnv.STRIPE_PRO_PRICE_ID) {
+type ProInterval = "month" | "year";
+
+async function resolveProPriceId(
+  stripe: Stripe,
+  interval: ProInterval,
+): Promise<string | undefined> {
+  // Explicit env-configured price IDs take precedence; that's the only
+  // way to pin to a specific Stripe Price (e.g., a grandfathered rate).
+  if (interval === "month" && runtimeEnv.STRIPE_PRO_PRICE_ID) {
     return runtimeEnv.STRIPE_PRO_PRICE_ID;
+  }
+  if (interval === "year" && runtimeEnv.STRIPE_PRO_ANNUAL_PRICE_ID) {
+    return runtimeEnv.STRIPE_PRO_ANNUAL_PRICE_ID;
   }
 
   const products = await stripe.products.search({
@@ -40,7 +50,30 @@ async function resolveProPriceId(stripe: Stripe): Promise<string | undefined> {
     type: "recurring",
   });
 
-  return prices.data.find((price) => price.recurring?.interval === "month")?.id;
+  return prices.data.find((price) => price.recurring?.interval === interval)?.id;
+}
+
+/**
+ * Resolve a one-time price by env var, then by Stripe product name.
+ * `fallbackProductName` is used for the name-based lookup if the env
+ * var isn't set — e.g. "VentureGuide File-For-Me Service".
+ */
+async function resolveOneTimePriceId(
+  stripe: Stripe,
+  envPriceId: string | undefined,
+  fallbackProductName: string,
+): Promise<string | undefined> {
+  if (envPriceId) return envPriceId;
+  const products = await stripe.products.search({
+    query: `name:'${fallbackProductName}' AND active:'true'`,
+  });
+  if (products.data.length === 0) return undefined;
+  const prices = await stripe.prices.list({
+    product: products.data[0].id,
+    active: true,
+    type: "one_time",
+  });
+  return prices.data[0]?.id;
 }
 
 /**
@@ -83,7 +116,52 @@ async function applyWebhookSideEffects(event: Stripe.Event): Promise<void> {
         : null;
     const customerId =
       typeof session.customer === "string" ? session.customer : null;
+    const kind = session.metadata?.kind;
+    const mode = session.mode;
+    const amountTotal = session.amount_total ?? null;
 
+    // ── One-time charges: File-For-Me + Document Review ────────────────────
+    // These are flagged via metadata.kind. We mark the corresponding
+    // intake row as paid; subscription side-effects (role/status) do
+    // NOT apply here.
+    if (mode === "payment" && kind === "file_for_me") {
+      const requestId = Number(session.metadata?.formationServiceRequestId);
+      if (Number.isFinite(requestId)) {
+        const { db } = await import("../db");
+        const { formationServiceRequests } = await import("@shared/schema");
+        const { eq } = await import("drizzle-orm");
+        await db
+          .update(formationServiceRequests)
+          .set({
+            stripeSessionId: session.id,
+            pricePaidCents: amountTotal,
+            status: "assigned",
+            assignedAt: new Date(),
+          })
+          .where(eq(formationServiceRequests.id, requestId));
+      }
+      return;
+    }
+
+    if (mode === "payment" && kind === "document_review") {
+      const requestId = Number(session.metadata?.documentReviewRequestId);
+      if (Number.isFinite(requestId)) {
+        const { db } = await import("../db");
+        const { documentReviewRequests } = await import("@shared/schema");
+        const { eq } = await import("drizzle-orm");
+        await db
+          .update(documentReviewRequests)
+          .set({
+            stripeSessionId: session.id,
+            pricePaidCents: amountTotal,
+            expedited: true,
+          })
+          .where(eq(documentReviewRequests.id, requestId));
+      }
+      return;
+    }
+
+    // ── Subscription checkout (Pro monthly / annual) ───────────────────────
     if (userId) {
       await storage.updateUser(userId, {
         role: "pro",
@@ -186,6 +264,17 @@ export function registerStripeRoutes(app: Express): void {
         return res.status(401).json({ error: "You must be logged in" });
       }
 
+      // `plan` toggles monthly vs annual. Defaults to monthly so existing
+      // clients (mobile, anyone hitting the endpoint without a body) keep
+      // working unchanged.
+      const requestedPlan = (req.body?.plan ?? "monthly") as
+        | "monthly"
+        | "annual";
+      if (requestedPlan !== "monthly" && requestedPlan !== "annual") {
+        return res.status(400).json({ error: "Invalid plan parameter" });
+      }
+      const interval: ProInterval = requestedPlan === "annual" ? "year" : "month";
+
       try {
         const user = await getUserById(userId);
         if (!user) {
@@ -193,12 +282,12 @@ export function registerStripeRoutes(app: Express): void {
         }
 
         const stripe = await getUncachableStripeClient();
-        const priceId = await resolveProPriceId(stripe);
+        const priceId = await resolveProPriceId(stripe, interval);
 
         if (!priceId) {
           return res.status(500).json({
             error:
-              "Pro plan is not configured yet. Please run the seed script.",
+              `Pro ${requestedPlan} plan is not configured yet. Please run the seed script.`,
           });
         }
 
@@ -213,7 +302,7 @@ export function registerStripeRoutes(app: Express): void {
           line_items: [{ price: priceId, quantity: 1 }],
           success_url: `${origin}/dashboard?upgrade=success`,
           cancel_url: `${origin}/pricing?upgrade=cancelled`,
-          metadata: { userId },
+          metadata: { userId, plan: requestedPlan },
           allow_promotion_codes: true,
         });
 
@@ -230,6 +319,144 @@ export function registerStripeRoutes(app: Express): void {
           error: getStripeErrorMessage(
             error,
             "Failed to create checkout session",
+          ),
+        });
+      }
+    },
+  );
+
+  // ── File-For-Me (one-time $99 concierge fee) ─────────────────────────────
+  app.post(
+    "/api/stripe/file-for-me-checkout",
+    async (req: Request, res: Response) => {
+      const userId = getSessionUserId(req);
+      if (!userId) {
+        return res.status(401).json({ error: "You must be logged in" });
+      }
+
+      try {
+        const user = await getUserById(userId);
+        if (!user) return res.status(401).json({ error: "Invalid user" });
+
+        const formationServiceRequestId = req.body?.formationServiceRequestId;
+        if (typeof formationServiceRequestId !== "number") {
+          return res
+            .status(400)
+            .json({ error: "formationServiceRequestId (number) is required" });
+        }
+
+        const stripe = await getUncachableStripeClient();
+        const priceId = await resolveOneTimePriceId(
+          stripe,
+          runtimeEnv.STRIPE_FILE_FOR_ME_PRICE_ID,
+          "VentureGuide File-For-Me Service",
+        );
+        if (!priceId) {
+          return res.status(500).json({
+            error:
+              "File-For-Me price is not configured yet. Set STRIPE_FILE_FOR_ME_PRICE_ID.",
+          });
+        }
+
+        const origin = getRequestOrigin(req);
+        const customerParams = user.stripeCustomerId
+          ? { customer: user.stripeCustomerId }
+          : { customer_email: user.email };
+
+        const session = await stripe.checkout.sessions.create({
+          ...customerParams,
+          mode: "payment",
+          line_items: [{ price: priceId, quantity: 1 }],
+          success_url: `${origin}/file-for-me?status=success&id=${formationServiceRequestId}`,
+          cancel_url: `${origin}/file-for-me?status=cancelled`,
+          metadata: {
+            userId,
+            kind: "file_for_me",
+            formationServiceRequestId: String(formationServiceRequestId),
+          },
+        });
+
+        if (!session.url) {
+          return res
+            .status(500)
+            .json({ error: "Stripe checkout did not return a URL" });
+        }
+
+        return res.json({ url: session.url });
+      } catch (error) {
+        captureException(error, "stripe.file-for-me");
+        return res.status(500).json({
+          error: getStripeErrorMessage(
+            error,
+            "Failed to create File-For-Me checkout session",
+          ),
+        });
+      }
+    },
+  );
+
+  // ── Document Review (one-time expedited attorney review) ─────────────────
+  app.post(
+    "/api/stripe/document-review-checkout",
+    async (req: Request, res: Response) => {
+      const userId = getSessionUserId(req);
+      if (!userId) {
+        return res.status(401).json({ error: "You must be logged in" });
+      }
+      try {
+        const user = await getUserById(userId);
+        if (!user) return res.status(401).json({ error: "Invalid user" });
+
+        const documentReviewRequestId = req.body?.documentReviewRequestId;
+        if (typeof documentReviewRequestId !== "number") {
+          return res
+            .status(400)
+            .json({ error: "documentReviewRequestId (number) is required" });
+        }
+
+        const stripe = await getUncachableStripeClient();
+        const priceId = await resolveOneTimePriceId(
+          stripe,
+          runtimeEnv.STRIPE_DOCUMENT_REVIEW_PRICE_ID,
+          "VentureGuide Document Review",
+        );
+        if (!priceId) {
+          return res.status(500).json({
+            error:
+              "Document Review price is not configured yet. Set STRIPE_DOCUMENT_REVIEW_PRICE_ID.",
+          });
+        }
+
+        const origin = getRequestOrigin(req);
+        const customerParams = user.stripeCustomerId
+          ? { customer: user.stripeCustomerId }
+          : { customer_email: user.email };
+
+        const session = await stripe.checkout.sessions.create({
+          ...customerParams,
+          mode: "payment",
+          line_items: [{ price: priceId, quantity: 1 }],
+          success_url: `${origin}/documents?review=success&id=${documentReviewRequestId}`,
+          cancel_url: `${origin}/documents?review=cancelled`,
+          metadata: {
+            userId,
+            kind: "document_review",
+            documentReviewRequestId: String(documentReviewRequestId),
+          },
+        });
+
+        if (!session.url) {
+          return res
+            .status(500)
+            .json({ error: "Stripe checkout did not return a URL" });
+        }
+        return res.json({ url: session.url });
+      } catch (error) {
+        captureException(error, "stripe.document-review");
+        return res.status(500).json({
+          error: getStripeErrorMessage(
+            error,
+            "Failed to create document review checkout",
           ),
         });
       }

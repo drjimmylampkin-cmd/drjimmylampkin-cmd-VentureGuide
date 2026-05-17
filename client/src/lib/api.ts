@@ -333,10 +333,77 @@ export const wizardApi = {
 export const stripeApi = {
   getConfig: () =>
     request<{ publishableKey: string }>("GET", "/api/stripe/config"),
-  createCheckoutSession: () =>
-    request<{ url: string }>("POST", "/api/stripe/create-checkout-session"),
+  /**
+   * Open Stripe checkout for the Pro subscription.
+   * @param plan "monthly" ($9/mo) or "annual" ($79/yr).
+   */
+  createCheckoutSession: (plan: "monthly" | "annual" = "monthly") =>
+    request<{ url: string }>("POST", "/api/stripe/create-checkout-session", {
+      plan,
+    }),
   createPortalSession: () =>
     request<{ url: string }>("POST", "/api/stripe/create-portal-session"),
+  /** One-time $99 File-For-Me concierge fee. */
+  createFileForMeCheckout: (formationServiceRequestId: number) =>
+    request<{ url: string }>("POST", "/api/stripe/file-for-me-checkout", {
+      formationServiceRequestId,
+    }),
+  /** One-time expedited document review fee. */
+  createDocumentReviewCheckout: (documentReviewRequestId: number) =>
+    request<{ url: string }>("POST", "/api/stripe/document-review-checkout", {
+      documentReviewRequestId,
+    }),
+};
+
+// ─── Formation service ("File for Me") ────────────────────────────────────────
+
+interface FormationServiceIntake {
+  businessName: string;
+  state: { name: string; abbr: string };
+  entityType: "LLC" | "C-Corp" | "S-Corp";
+  addressType?: string;
+  naicsCode?: string;
+  contactPhone?: string;
+  notes?: string;
+}
+
+export const formationServiceApi = {
+  submit: (intake: FormationServiceIntake) =>
+    request<{ data: { id: number; status: string } }>(
+      "POST",
+      "/api/formation-service",
+      intake,
+    ),
+  list: () =>
+    request<{ data: Array<{ id: number; status: string; createdAt: string }> }>(
+      "GET",
+      "/api/formation-service",
+    ),
+};
+
+// ─── Document review (attorney queue) ─────────────────────────────────────────
+
+export const documentReviewApi = {
+  request: (input: {
+    templateSlug: string;
+    documentTitle: string;
+    documentContent: string;
+    expedited?: boolean;
+  }) =>
+    request<{ data: { id: number; status: string } }>(
+      "POST",
+      "/api/document-reviews",
+      input,
+    ),
+  list: () =>
+    request<{
+      data: Array<{
+        id: number;
+        templateSlug: string;
+        status: string;
+        requestedAt: string;
+      }>;
+    }>("GET", "/api/document-reviews"),
 };
 
 // ─── Health ───────────────────────────────────────────────────────────────────

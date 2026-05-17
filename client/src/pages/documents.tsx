@@ -17,6 +17,7 @@ import { useAuth } from "@/lib/auth";
 import { stripeApi } from "@/lib/api";
 import { ProUpgradeBanner } from "@/components/ui-custom/pro-upgrade-banner";
 import { Breadcrumbs } from "@/components/ui-custom/breadcrumbs";
+import { DocumentLiabilityNotice } from "@/components/ui-custom/document-liability-notice";
 
 interface InputField {
   name: string;
@@ -464,6 +465,12 @@ export default function Documents() {
               <ArrowLeft className="h-4 w-4 mr-2" />
               Generate another document
             </Button>
+
+            <DocumentLiabilityNotice
+              templateSlug={selectedTemplate?.slug ?? "unknown"}
+              documentTitle={generatedDoc.title}
+              documentContent={generatedDoc.content}
+            />
 
             <Card className="border-slate-200 dark:border-slate-700 dark:bg-slate-800/50 mb-6">
               <CardContent className="p-6">

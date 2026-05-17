@@ -18,6 +18,8 @@ import { registerEmailLeadRoutes } from "./routes/email-leads";
 import { registerWizardRoutes } from "./routes/wizard";
 import { registerStripeRoutes } from "./routes/stripe";
 import { registerChecklistRoutes } from "./routes/checklist";
+import { registerFormationServiceRoutes } from "./routes/formation-service";
+import { registerDocumentReviewRoutes } from "./routes/document-review";
 import { getMetricsSnapshot } from "./observability";
 import { getJob, listJobs, resumePendingJobs } from "./jobQueue";
 import { captureClientError } from "./lib/observability";
@@ -163,6 +165,8 @@ export async function registerRoutes(
   registerWizardRoutes(app);
   registerStripeRoutes(app);
   registerChecklistRoutes(app);
+  registerFormationServiceRoutes(app);
+  registerDocumentReviewRoutes(app);
   registerMobileRoutes(app);
   registerAdminRoutes(app);
   registerImageRoutes(app);

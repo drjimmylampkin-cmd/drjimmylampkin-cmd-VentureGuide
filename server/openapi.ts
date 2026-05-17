@@ -750,6 +750,58 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         },
       },
     },
+    "/stripe/file-for-me-checkout": {
+      post: {
+        tags: ["Stripe"],
+        summary: "Create a one-time Stripe checkout for the $99 File-For-Me service",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["formationServiceRequestId"],
+                properties: {
+                  formationServiceRequestId: { type: "integer" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Checkout URL" },
+          "400": { description: "Missing formationServiceRequestId" },
+          "401": { description: "Unauthenticated" },
+          "500": { description: "Price not configured" },
+        },
+      },
+    },
+    "/stripe/document-review-checkout": {
+      post: {
+        tags: ["Stripe"],
+        summary: "Create a one-time Stripe checkout for an expedited document review",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["documentReviewRequestId"],
+                properties: {
+                  documentReviewRequestId: { type: "integer" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Checkout URL" },
+          "400": { description: "Missing documentReviewRequestId" },
+          "401": { description: "Unauthenticated" },
+          "500": { description: "Price not configured" },
+        },
+      },
+    },
     "/stripe/create-portal-session": {
       post: {
         tags: ["Stripe"],

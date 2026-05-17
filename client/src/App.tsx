@@ -30,6 +30,7 @@ const ForgotPassword = lazy(() => import("@/pages/forgot-password"));
 const ResetPassword = lazy(() => import("@/pages/reset-password"));
 const Admin = lazy(() => import("@/pages/admin"));
 const UiKit = lazy(() => import("@/pages/ui-kit"));
+const FileForMe = lazy(() => import("@/pages/file-for-me"));
 const ChatWidget = lazy(() =>
   import("@/components/ui-custom/chat-widget").then((module) => ({
     default: module.ChatWidget,
@@ -206,6 +207,7 @@ function Router() {
         <ProtectedRoute component={Admin} />
       </Route>
       <Route path="/ui-kit" component={UiKit} />
+      <Route path="/file-for-me" component={FileForMe} />
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
       <Route path="/forgot-password" component={ForgotPassword} />

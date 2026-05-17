@@ -304,6 +304,80 @@ export const complianceReminders = pgTable("compliance_reminders", {
 
 export type ComplianceReminder = typeof complianceReminders.$inferSelect;
 
+/**
+ * "File for Me" service requests — paid concierge add-on ($99) where
+ * the user hands the actual filing off to VentureGuide / a partnered
+ * registered-agent service.
+ *
+ * Status lifecycle:
+ *   intake → assigned → filing → filed → completed
+ *   (or → cancelled)
+ *
+ * The full intake snapshot lives in `intakeData` (jsonb) so we don't
+ * have to migrate the schema every time we add an intake question.
+ */
+export const formationServiceRequests = pgTable("formation_service_requests", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("intake"),
+  // Snapshot of the wizard's data at the moment the user converted —
+  // business name, state, address type, NAICS code, etc.
+  intakeData: jsonb("intake_data").notNull().$type<Record<string, unknown>>(),
+  // Stripe one-time payment intent / checkout session that paid for
+  // the service. Set to null when the row is created from the intake
+  // form before payment.
+  stripeSessionId: text("stripe_session_id"),
+  pricePaidCents: integer("price_paid_cents"),
+  // Free-text notes from the agent / admin handling the request.
+  internalNotes: text("internal_notes"),
+  assignedAt: timestamp("assigned_at"),
+  filedAt: timestamp("filed_at"),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  updatedAt: timestamp("updated_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+}, (table) => [
+  index("formation_service_requests_user_id_idx").on(table.userId),
+  index("formation_service_requests_status_idx").on(table.status),
+]);
+
+export type FormationServiceRequest = typeof formationServiceRequests.$inferSelect;
+
+/**
+ * Attorney review queue. Users can request that a human (in-house or
+ * partner network) review an AI-generated document before they rely
+ * on it.
+ *
+ * Status lifecycle:
+ *   pending → in_review → approved | changes_requested
+ *   (or → cancelled)
+ */
+export const documentReviewRequests = pgTable("document_review_requests", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  templateSlug: text("template_slug").notNull(),
+  documentTitle: text("document_title").notNull(),
+  // The full generated content the reviewer will read.
+  documentContent: text("document_content").notNull(),
+  status: text("status").notNull().default("pending"),
+  reviewerId: varchar("reviewer_id"),
+  reviewerNotes: text("reviewer_notes"),
+  // Whether the user paid for an expedited review (one-time fee).
+  expedited: boolean("expedited").notNull().default(false),
+  stripeSessionId: text("stripe_session_id"),
+  pricePaidCents: integer("price_paid_cents"),
+  requestedAt: timestamp("requested_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+  completedAt: timestamp("completed_at"),
+}, (table) => [
+  index("document_review_requests_user_id_idx").on(table.userId),
+  index("document_review_requests_status_idx").on(table.status),
+]);
+
+export type DocumentReviewRequest = typeof documentReviewRequests.$inferSelect;
+
 export const handoffRequests = pgTable("handoff_requests", {
   id: serial("id").primaryKey(),
   conversationId: integer("conversation_id").notNull().references(() => conversations.id, { onDelete: "cascade" }),

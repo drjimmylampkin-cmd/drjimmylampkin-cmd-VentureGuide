@@ -1,0 +1,76 @@
+name: Mobile Release
+
+# Manual-only. Triggers a production EAS build + submission for the
+# mobile app. Run this once you've completed the one-time setup in
+# mobile/RELEASE.md (Apple/Google accounts, EAS secrets, screenshots).
+#
+# Required GitHub secrets:
+#   - EXPO_TOKEN: an EAS robot token with build + submit scope
+#
+# Optional inputs let you target one platform at a time when something
+# regresses on one store but not the other.
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "Which platform to build/submit"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - ios
+          - android
+      submit:
+        description: "Submit to the store after build?"
+        required: true
+        default: "true"
+        type: choice
+        options:
+          - "true"
+          - "false"
+
+jobs:
+  build-and-submit:
+    name: Build & submit (${{ github.event.inputs.platform }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ./mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: npm run lint
+
+      - name: EAS build (production)
+        run: |
+          eas build --non-interactive --no-wait \
+            --platform "${{ github.event.inputs.platform }}" \
+            --profile production
+
+      - name: EAS submit (production)
+        if: ${{ github.event.inputs.submit == 'true' }}
+        run: |
+          eas submit --non-interactive \
+            --platform "${{ github.event.inputs.platform }}" \
+            --profile production \
+            --latest

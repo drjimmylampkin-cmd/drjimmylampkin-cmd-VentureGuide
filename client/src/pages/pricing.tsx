@@ -82,22 +82,31 @@ const TESTIMONIALS = [
   },
 ];
 
+type BillingInterval = "monthly" | "annual";
+
+const MONTHLY_PRICE = 9;
+const ANNUAL_PRICE = 79;
+const ANNUAL_SAVINGS_PCT = Math.round(
+  ((MONTHLY_PRICE * 12 - ANNUAL_PRICE) / (MONTHLY_PRICE * 12)) * 100,
+);
+
 export default function Pricing() {
   const { user } = useAuth();
   const isPro = user
     ? ["admin", "developer", "pro"].includes(user.role)
     : false;
-  const [upgrading, setUpgrading] = useState(false);
+  const [upgrading, setUpgrading] = useState<BillingInterval | null>(null);
+  const [billing, setBilling] = useState<BillingInterval>("annual");
 
-  const handleUpgrade = async () => {
+  const handleUpgrade = async (plan: BillingInterval) => {
     if (!user) {
       window.location.href = "/register";
       return;
     }
 
-    setUpgrading(true);
+    setUpgrading(plan);
     try {
-      const { url } = await stripeApi.createCheckoutSession();
+      const { url } = await stripeApi.createCheckoutSession(plan);
       if (url) {
         window.location.href = url;
         return;
@@ -106,7 +115,7 @@ export default function Pricing() {
       console.error("pricing: failed to start Stripe checkout", error);
     }
 
-    setUpgrading(false);
+    setUpgrading(null);
   };
 
   return (
@@ -136,6 +145,43 @@ export default function Pricing() {
               templates. Pro unlocks the formation wizard, funding directory,
               and everything you need to launch.
             </p>
+
+            <div
+              role="radiogroup"
+              aria-label="Billing interval"
+              className="inline-flex mt-8 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-1"
+              data-testid="billing-toggle"
+            >
+              <button
+                role="radio"
+                aria-checked={billing === "monthly"}
+                onClick={() => setBilling("monthly")}
+                className={`px-5 py-2 rounded-full text-sm font-medium transition-colors ${
+                  billing === "monthly"
+                    ? "bg-slate-900 text-white dark:bg-brand-600"
+                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+                }`}
+                data-testid="billing-monthly"
+              >
+                Monthly
+              </button>
+              <button
+                role="radio"
+                aria-checked={billing === "annual"}
+                onClick={() => setBilling("annual")}
+                className={`px-5 py-2 rounded-full text-sm font-medium transition-colors inline-flex items-center gap-2 ${
+                  billing === "annual"
+                    ? "bg-slate-900 text-white dark:bg-brand-600"
+                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900"
+                }`}
+                data-testid="billing-annual"
+              >
+                Annual
+                <span className="bg-emerald-100 text-emerald-700 text-[10px] font-bold px-2 py-0.5 rounded-full">
+                  Save {ANNUAL_SAVINGS_PCT}%
+                </span>
+              </button>
+            </div>
           </motion.div>
 
           <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
@@ -211,14 +257,19 @@ export default function Pricing() {
                       For serious entrepreneurs
                     </p>
                   </div>
-                  <div className="mb-8">
+                  <div className="mb-2">
                     <span className="text-5xl font-bold text-slate-900 dark:text-white">
-                      $9
+                      ${billing === "annual" ? ANNUAL_PRICE : MONTHLY_PRICE}
                     </span>
                     <span className="text-slate-500 dark:text-slate-400 ml-2">
-                      /month
+                      {billing === "annual" ? "/year" : "/month"}
                     </span>
                   </div>
+                  <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
+                    {billing === "annual"
+                      ? `That's only $${(ANNUAL_PRICE / 12).toFixed(2)}/mo — billed yearly.`
+                      : `Or $${ANNUAL_PRICE}/yr to save ${ANNUAL_SAVINGS_PCT}%.`}
+                  </p>
                   {isPro ? (
                     <Button
                       className="w-full mb-8 h-12 text-base bg-emerald-600 hover:bg-emerald-700"
@@ -230,18 +281,19 @@ export default function Pricing() {
                   ) : (
                     <Button
                       className="w-full mb-8 h-12 text-base bg-brand-600 hover:bg-brand-700 text-white shadow-lg shadow-brand-500/25"
-                      onClick={handleUpgrade}
-                      disabled={upgrading}
+                      onClick={() => handleUpgrade(billing)}
+                      disabled={upgrading !== null}
                       data-testid="button-upgrade-pro"
                     >
-                      {upgrading ? (
+                      {upgrading === billing ? (
                         <>
                           <Loader2 className="h-5 w-5 mr-2 animate-spin" />
                           Processing...
                         </>
                       ) : (
                         <>
-                          Upgrade to Pro <ArrowRight className="h-5 w-5 ml-2" />
+                          Upgrade to Pro ({billing === "annual" ? "Annual" : "Monthly"})
+                          <ArrowRight className="h-5 w-5 ml-2" />
                         </>
                       )}
                     </Button>
@@ -260,6 +312,58 @@ export default function Pricing() {
               </Card>
             </motion.div>
           </div>
+        </div>
+      </section>
+
+      <section className="py-12 bg-white dark:bg-slate-900">
+        <div className="container mx-auto px-4 max-w-4xl">
+          <Card className="border-amber-200 dark:border-amber-700 bg-linear-to-br from-amber-50 to-white dark:from-amber-900/20 dark:to-slate-900">
+            <CardContent className="p-8 md:p-10 flex flex-col md:flex-row md:items-center gap-6">
+              <div className="flex-1">
+                <Badge className="bg-amber-500 text-white mb-3 inline-flex">
+                  Add-on
+                </Badge>
+                <h3 className="text-2xl font-heading font-bold text-slate-900 dark:text-white mb-2">
+                  Want us to file for you?
+                </h3>
+                <p className="text-slate-600 dark:text-slate-400 mb-2">
+                  Hand-off your formation to a partnered registered-agent service.
+                  Flat $99 one-time fee on top of state filing fees — no monthly
+                  charges, no surprise upsells.
+                </p>
+                <ul className="text-sm text-slate-700 dark:text-slate-300 space-y-1 mt-3">
+                  <li className="flex items-start gap-2">
+                    <Check className="h-4 w-4 text-emerald-500 mt-0.5 shrink-0" />
+                    Filed in any of the 50 states + DC
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="h-4 w-4 text-emerald-500 mt-0.5 shrink-0" />
+                    EIN application included
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <Check className="h-4 w-4 text-emerald-500 mt-0.5 shrink-0" />
+                    Registered agent first year included
+                  </li>
+                </ul>
+              </div>
+              <div className="text-center md:text-right">
+                <div className="mb-3">
+                  <span className="text-4xl font-bold text-slate-900 dark:text-white">$99</span>
+                  <span className="text-slate-500 dark:text-slate-400 ml-1">one-time</span>
+                </div>
+                <Link href="/file-for-me">
+                  <Button
+                    size="lg"
+                    className="bg-amber-500 hover:bg-amber-600 text-white shadow-lg shadow-amber-500/25"
+                    data-testid="button-file-for-me"
+                  >
+                    Get Started
+                    <ArrowRight className="h-5 w-5 ml-2" />
+                  </Button>
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
         </div>
       </section>
 
@@ -416,15 +520,15 @@ export default function Pricing() {
             <Button
               size="lg"
               className="bg-white text-brand-700 hover:bg-white/90 h-12 px-8 shadow-lg"
-              onClick={handleUpgrade}
-              disabled={upgrading || isPro}
+              onClick={() => handleUpgrade(billing)}
+              disabled={upgrading !== null || isPro}
               data-testid="button-upgrade-cta"
             >
               {isPro
                 ? "You're on Pro"
                 : upgrading
                   ? "Processing..."
-                  : "Upgrade to Pro"}
+                  : `Upgrade to Pro (${billing === "annual" ? "Annual" : "Monthly"})`}
               {!isPro && !upgrading && <Crown className="h-5 w-5 ml-2" />}
             </Button>
           </div>

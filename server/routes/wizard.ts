@@ -3,6 +3,7 @@ import type { Express, Request, Response } from "express";
 import { db } from "../db";
 import { formationLaunchPackages, partners, savedDocuments, stateCompliance, wizardProgress } from "@shared/schema";
 import { wizardDataSchema } from "@shared/wizard-schemas";
+import { seedRetentionReminders } from "../services/retention";
 import { eq, and, desc, sql } from "drizzle-orm";
 import { getSessionUserId } from "./auth";
 import { getUserById } from "../auth";
@@ -71,6 +72,10 @@ export function registerWizardRoutes(app: Express): void {
         .where(eq(wizardProgress.userId, userId))
         .limit(1);
 
+      const wasCompleted = existing?.completed === true;
+      const isNowCompleted = (completed ?? existing?.completed) === true;
+      const justCompleted = !wasCompleted && isNowCompleted;
+
       if (existing) {
         const [updated] = await db.update(wizardProgress)
           .set({
@@ -81,6 +86,20 @@ export function registerWizardRoutes(app: Express): void {
           })
           .where(eq(wizardProgress.userId, userId))
           .returning();
+
+        if (justCompleted) {
+          // Fire-and-forget seeding: don't block the wizard's response,
+          // but log any failures via captureException inside the helper.
+          const state = (wizardData as { selectedState?: { abbr?: string } })
+            ?.selectedState;
+          if (state?.abbr) {
+            void seedRetentionReminders({
+              userId,
+              stateAbbr: state.abbr,
+              completionDate: new Date(),
+            });
+          }
+        }
         res.json({ data: updated });
       } else {
         const [created] = await db.insert(wizardProgress)
@@ -91,6 +110,17 @@ export function registerWizardRoutes(app: Express): void {
             completed: completed ?? false,
           })
           .returning();
+        if (justCompleted) {
+          const state = (wizardData as { selectedState?: { abbr?: string } })
+            ?.selectedState;
+          if (state?.abbr) {
+            void seedRetentionReminders({
+              userId,
+              stateAbbr: state.abbr,
+              completionDate: new Date(),
+            });
+          }
+        }
         res.json({ data: created });
       }
     } catch (error) {
