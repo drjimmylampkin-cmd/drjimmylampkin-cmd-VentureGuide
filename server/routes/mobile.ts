@@ -85,16 +85,14 @@ export function registerMobileRoutes(app: Express): void {
       }
       const userId = req.session.userId;
 
-      const [conversations, wizardProgress, checklistProgress] = await Promise.all([
-        storage.getConversationsByUserId(userId),
-        storage.getWizardProgress(userId),
+      const [conversationsResult, checklistProgressResult] = await Promise.all([
+        storage.listConversations(userId),
         storage.getChecklistProgress(userId),
       ]);
 
       res.json({
-        conversationCount: conversations.length,
-        wizardProgress: wizardProgress ?? null,
-        checklistProgress: checklistProgress ?? [],
+        conversationCount: conversationsResult.total,
+        checklistProgress: checklistProgressResult ?? null,
       });
     } catch (error) {
       captureException(error, "mobile.dashboard");
@@ -108,7 +106,7 @@ export function registerMobileRoutes(app: Express): void {
       if (!req.session.userId) {
         return res.status(401).json({ error: "Not authenticated" });
       }
-      const progress = await storage.getWizardProgress(req.session.userId);
+      const progress = await storage.getChecklistProgress(req.session.userId);
       res.json({ progress: progress ?? null });
     } catch (error) {
       captureException(error, "mobile.formation.progress");
@@ -122,8 +120,8 @@ export function registerMobileRoutes(app: Express): void {
       if (!req.session.userId) {
         return res.status(401).json({ error: "Not authenticated" });
       }
-      const documents = await storage.getSavedDocumentsByUserId(req.session.userId);
-      res.json({ documents });
+      const documentsResult = await storage.listSavedDocuments(req.session.userId);
+      res.json({ documents: documentsResult.data });
     } catch (error) {
       captureException(error, "mobile.documents");
       res.status(500).json({ error: "Failed to load documents" });
@@ -155,8 +153,8 @@ export function registerMobileRoutes(app: Express): void {
       if (!req.session.userId) {
         return res.status(401).json({ error: "Not authenticated" });
       }
-      const reminders = await storage.getComplianceRemindersByUserId(req.session.userId);
-      res.json({ reminders });
+      const remindersResult = await storage.listComplianceReminders(req.session.userId);
+      res.json({ reminders: remindersResult.data });
     } catch (error) {
       captureException(error, "mobile.compliance.reminders");
       res.status(500).json({ error: "Failed to load compliance reminders" });
