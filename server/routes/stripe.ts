@@ -207,6 +207,10 @@ export function registerStripeRoutes(app: Express): void {
           ? { customer: user.stripeCustomerId }
           : { customer_email: user.email };
 
+        const trialDays = runtimeEnv.STRIPE_TRIAL_PERIOD_DAYS
+          ? parseInt(runtimeEnv.STRIPE_TRIAL_PERIOD_DAYS, 10)
+          : undefined;
+
         const session = await stripe.checkout.sessions.create({
           ...customerParams,
           mode: "subscription",
@@ -215,6 +219,9 @@ export function registerStripeRoutes(app: Express): void {
           cancel_url: `${origin}/pricing?upgrade=cancelled`,
           metadata: { userId },
           allow_promotion_codes: true,
+          ...(trialDays && trialDays > 0
+            ? { subscription_data: { trial_period_days: trialDays } }
+            : {}),
         });
 
         if (!session.url) {

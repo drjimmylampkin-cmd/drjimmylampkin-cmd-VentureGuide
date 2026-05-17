@@ -115,9 +115,11 @@ export async function getStripeSecretKey() {
   return secretKey;
 }
 
-let stripeSync: any = null;
+type StripeSyncInstance = Awaited<ReturnType<typeof import("stripe-replit-sync")>>["StripeSync"] extends new (...args: infer _A) => infer R ? R : never;
 
-export async function getStripeSync() {
+let stripeSync: StripeSyncInstance | null = null;
+
+export async function getStripeSync(): Promise<StripeSyncInstance> {
   if (!stripeSync) {
     const { StripeSync } = await import("stripe-replit-sync");
     const secretKey = await getStripeSecretKey();

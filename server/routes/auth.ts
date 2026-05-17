@@ -44,6 +44,38 @@ export function getSessionUserId(req: Request): string | null {
   return (req.session as any)?.userId || null;
 }
 
+const LOGIN_ATTEMPT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const MAX_LOGIN_ATTEMPTS = 5;
+const loginAttempts = new Map<string, { count: number; firstAttempt: number }>();
+
+function recordFailedLogin(key: string): { locked: boolean; remaining: number } {
+  const now = Date.now();
+  const entry = loginAttempts.get(key);
+  if (!entry || now - entry.firstAttempt > LOGIN_ATTEMPT_WINDOW_MS) {
+    loginAttempts.set(key, { count: 1, firstAttempt: now });
+    return { locked: false, remaining: MAX_LOGIN_ATTEMPTS - 1 };
+  }
+  entry.count += 1;
+  if (entry.count >= MAX_LOGIN_ATTEMPTS) {
+    return { locked: true, remaining: 0 };
+  }
+  return { locked: false, remaining: MAX_LOGIN_ATTEMPTS - entry.count };
+}
+
+function isAccountLocked(key: string): boolean {
+  const entry = loginAttempts.get(key);
+  if (!entry) return false;
+  if (Date.now() - entry.firstAttempt > LOGIN_ATTEMPT_WINDOW_MS) {
+    loginAttempts.delete(key);
+    return false;
+  }
+  return entry.count >= MAX_LOGIN_ATTEMPTS;
+}
+
+function clearLoginAttempts(key: string): void {
+  loginAttempts.delete(key);
+}
+
 export function registerAuthRoutes(app: Express): void {
   app.post("/api/auth/register", async (req: Request, res: Response) => {
     const requestId = (req as Request & { requestId?: string }).requestId;
@@ -174,11 +206,26 @@ export function registerAuthRoutes(app: Express): void {
           .json({ error: "Username or email and password are required" });
       }
 
+      const lockoutKey = String(username).trim().toLowerCase();
+      if (isAccountLocked(lockoutKey)) {
+        return res.status(429).json({
+          error: "Account temporarily locked due to too many failed login attempts. Please try again later.",
+        });
+      }
+
       const user = await authenticateUser(username, password);
 
       if (!user) {
-        return res.status(401).json({ error: "Invalid credentials" });
+        const { locked, remaining } = recordFailedLogin(lockoutKey);
+        if (locked) {
+          return res.status(429).json({
+            error: "Account temporarily locked due to too many failed login attempts. Please try again later.",
+          });
+        }
+        return res.status(401).json({ error: "Invalid credentials", attemptsRemaining: remaining });
       }
+
+      clearLoginAttempts(lockoutKey);
 
       return req.session.regenerate((regenerateErr) => {
         if (regenerateErr) {
