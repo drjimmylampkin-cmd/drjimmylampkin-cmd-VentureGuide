@@ -270,6 +270,25 @@ const validateBody = (req: Request, res: Response, next: NextFunction) => {
 };
 
 app.use(validateBody);
+
+const validateContentType = (req: Request, res: Response, next: NextFunction) => {
+  if (
+    req.method !== "GET" &&
+    req.method !== "HEAD" &&
+    req.method !== "OPTIONS" &&
+    req.method !== "DELETE" &&
+    req.path.startsWith("/api") &&
+    !req.path.startsWith("/api/stripe/webhook")
+  ) {
+    const contentType = req.headers["content-type"];
+    if (contentType && !contentType.includes("application/json") && !contentType.includes("application/x-www-form-urlencoded")) {
+      return res.status(415).json({ error: "Unsupported Media Type. Expected application/json." });
+    }
+  }
+  next();
+};
+
+app.use(validateContentType);
 app.use(createCsrfOriginGuard(allowedOrigins));
 app.use(observabilityMiddleware);
 

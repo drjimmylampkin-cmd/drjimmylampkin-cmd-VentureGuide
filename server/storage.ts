@@ -1,9 +1,47 @@
-import { type User, type InsertUser } from "@shared/schema";
+import {
+  type User,
+  type InsertUser,
+  type Conversation,
+  type Message,
+  type FundingOption,
+  type Resource,
+  type StateCompliance,
+  type DocumentTemplate,
+  type Partner,
+  type SavedDocument,
+  type ComplianceReminder,
+  type ChecklistProgress,
+} from "@shared/schema";
 import { db } from "./db";
-import { users } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import {
+  users,
+  conversations,
+  messages,
+  fundingOptions,
+  resources,
+  stateCompliance,
+  documentTemplates,
+  partners,
+  savedDocuments,
+  complianceReminders,
+  checklistProgress,
+} from "@shared/schema";
+import { eq, and, sql, desc } from "drizzle-orm";
+
+export interface PaginationOptions {
+  limit?: number;
+  offset?: number;
+}
+
+export interface PaginatedResult<T> {
+  data: T[];
+  total: number;
+  limit: number;
+  offset: number;
+}
 
 export interface IStorage {
+  // Users
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   getUserByStripeCustomerId(customerId: string): Promise<User | undefined>;
@@ -14,6 +52,57 @@ export interface IStorage {
       Pick<User, "role" | "stripeCustomerId" | "subscriptionStatus">
     >,
   ): Promise<User | undefined>;
+
+  // Conversations
+  listConversations(
+    userId: string,
+    opts?: PaginationOptions,
+  ): Promise<PaginatedResult<Conversation>>;
+  getConversation(id: number, userId: string): Promise<Conversation | undefined>;
+
+  // Messages
+  listMessages(
+    conversationId: number,
+    opts?: PaginationOptions,
+  ): Promise<PaginatedResult<Message>>;
+
+  // Funding Options
+  listFundingOptions(opts?: PaginationOptions): Promise<PaginatedResult<FundingOption>>;
+
+  // Resources
+  listResources(opts?: PaginationOptions): Promise<PaginatedResult<Resource>>;
+
+  // State Compliance
+  listStateCompliance(opts?: PaginationOptions): Promise<PaginatedResult<StateCompliance>>;
+  getStateComplianceByAbbr(abbr: string): Promise<StateCompliance | undefined>;
+
+  // Document Templates
+  listDocumentTemplates(): Promise<DocumentTemplate[]>;
+
+  // Partners
+  listPartners(): Promise<Partner[]>;
+
+  // Saved Documents
+  listSavedDocuments(
+    userId: string,
+    opts?: PaginationOptions,
+  ): Promise<PaginatedResult<SavedDocument>>;
+  getSavedDocument(id: number, userId: string): Promise<SavedDocument | undefined>;
+
+  // Compliance Reminders
+  listComplianceReminders(
+    userId: string,
+    opts?: PaginationOptions,
+  ): Promise<PaginatedResult<ComplianceReminder>>;
+
+  // Checklist Progress
+  getChecklistProgress(userId: string): Promise<ChecklistProgress | undefined>;
+}
+
+function normalizePagination(opts?: PaginationOptions) {
+  const limit = Math.min(Math.max(opts?.limit ?? 50, 1), 200);
+  const offset = Math.max(opts?.offset ?? 0, 0);
+  return { limit, offset };
 }
 
 export class DbStorage implements IStorage {
@@ -63,6 +152,162 @@ export class DbStorage implements IStorage {
       .where(eq(users.id, id))
       .returning();
     return updated;
+  }
+
+  async listConversations(
+    userId: string,
+    opts?: PaginationOptions,
+  ): Promise<PaginatedResult<Conversation>> {
+    const { limit, offset } = normalizePagination(opts);
+    const [data, [{ count }]] = await Promise.all([
+      db.select().from(conversations)
+        .where(eq(conversations.userId, userId))
+        .orderBy(desc(conversations.createdAt))
+        .limit(limit).offset(offset),
+      db.select({ count: sql<number>`count(*)::int` }).from(conversations)
+        .where(eq(conversations.userId, userId)),
+    ]);
+    return { data, total: count, limit, offset };
+  }
+
+  async getConversation(id: number, userId: string): Promise<Conversation | undefined> {
+    const [conversation] = await db
+      .select()
+      .from(conversations)
+      .where(and(eq(conversations.id, id), eq(conversations.userId, userId)))
+      .limit(1);
+    return conversation;
+  }
+
+  async listMessages(
+    conversationId: number,
+    opts?: PaginationOptions,
+  ): Promise<PaginatedResult<Message>> {
+    const { limit, offset } = normalizePagination(opts);
+    const [data, [{ count }]] = await Promise.all([
+      db.select().from(messages)
+        .where(eq(messages.conversationId, conversationId))
+        .orderBy(messages.createdAt)
+        .limit(limit).offset(offset),
+      db.select({ count: sql<number>`count(*)::int` }).from(messages)
+        .where(eq(messages.conversationId, conversationId)),
+    ]);
+    return { data, total: count, limit, offset };
+  }
+
+  async listFundingOptions(
+    opts?: PaginationOptions,
+  ): Promise<PaginatedResult<FundingOption>> {
+    const { limit, offset } = normalizePagination(opts);
+    const [data, [{ count }]] = await Promise.all([
+      db.select().from(fundingOptions)
+        .where(eq(fundingOptions.active, "true"))
+        .orderBy(fundingOptions.category, fundingOptions.name)
+        .limit(limit).offset(offset),
+      db.select({ count: sql<number>`count(*)::int` }).from(fundingOptions)
+        .where(eq(fundingOptions.active, "true")),
+    ]);
+    return { data, total: count, limit, offset };
+  }
+
+  async listResources(
+    opts?: PaginationOptions,
+  ): Promise<PaginatedResult<Resource>> {
+    const { limit, offset } = normalizePagination(opts);
+    const [data, [{ count }]] = await Promise.all([
+      db.select().from(resources)
+        .where(eq(resources.active, "true"))
+        .orderBy(resources.type, resources.title)
+        .limit(limit).offset(offset),
+      db.select({ count: sql<number>`count(*)::int` }).from(resources)
+        .where(eq(resources.active, "true")),
+    ]);
+    return { data, total: count, limit, offset };
+  }
+
+  async listStateCompliance(
+    opts?: PaginationOptions,
+  ): Promise<PaginatedResult<StateCompliance>> {
+    const { limit, offset } = normalizePagination(opts);
+    const [data, [{ count }]] = await Promise.all([
+      db.select().from(stateCompliance)
+        .where(eq(stateCompliance.active, "true"))
+        .orderBy(stateCompliance.stateName)
+        .limit(limit).offset(offset),
+      db.select({ count: sql<number>`count(*)::int` }).from(stateCompliance)
+        .where(eq(stateCompliance.active, "true")),
+    ]);
+    return { data, total: count, limit, offset };
+  }
+
+  async getStateComplianceByAbbr(abbr: string): Promise<StateCompliance | undefined> {
+    const [state] = await db
+      .select()
+      .from(stateCompliance)
+      .where(and(eq(stateCompliance.stateAbbr, abbr), eq(stateCompliance.active, "true")))
+      .limit(1);
+    return state;
+  }
+
+  async listDocumentTemplates(): Promise<DocumentTemplate[]> {
+    return db.select().from(documentTemplates)
+      .where(eq(documentTemplates.active, "true"));
+  }
+
+  async listPartners(): Promise<Partner[]> {
+    return db.select().from(partners)
+      .where(eq(partners.active, "true"))
+      .orderBy(partners.category, partners.name);
+  }
+
+  async listSavedDocuments(
+    userId: string,
+    opts?: PaginationOptions,
+  ): Promise<PaginatedResult<SavedDocument>> {
+    const { limit, offset } = normalizePagination(opts);
+    const [data, [{ count }]] = await Promise.all([
+      db.select().from(savedDocuments)
+        .where(eq(savedDocuments.userId, userId))
+        .orderBy(desc(savedDocuments.createdAt))
+        .limit(limit).offset(offset),
+      db.select({ count: sql<number>`count(*)::int` }).from(savedDocuments)
+        .where(eq(savedDocuments.userId, userId)),
+    ]);
+    return { data, total: count, limit, offset };
+  }
+
+  async getSavedDocument(id: number, userId: string): Promise<SavedDocument | undefined> {
+    const [doc] = await db
+      .select()
+      .from(savedDocuments)
+      .where(and(eq(savedDocuments.id, id), eq(savedDocuments.userId, userId)))
+      .limit(1);
+    return doc;
+  }
+
+  async listComplianceReminders(
+    userId: string,
+    opts?: PaginationOptions,
+  ): Promise<PaginatedResult<ComplianceReminder>> {
+    const { limit, offset } = normalizePagination(opts);
+    const [data, [{ count }]] = await Promise.all([
+      db.select().from(complianceReminders)
+        .where(eq(complianceReminders.userId, userId))
+        .orderBy(complianceReminders.dueDate)
+        .limit(limit).offset(offset),
+      db.select({ count: sql<number>`count(*)::int` }).from(complianceReminders)
+        .where(eq(complianceReminders.userId, userId)),
+    ]);
+    return { data, total: count, limit, offset };
+  }
+
+  async getChecklistProgress(userId: string): Promise<ChecklistProgress | undefined> {
+    const [progress] = await db
+      .select()
+      .from(checklistProgress)
+      .where(eq(checklistProgress.userId, userId))
+      .limit(1);
+    return progress;
   }
 }
 

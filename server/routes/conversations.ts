@@ -108,7 +108,9 @@ export function registerConversationRoutes(app: Express): void {
       return res.status(401).json({ error: "Authentication required" });
     }
     try {
-      const all = await conversationService.listAll(userId);
+      const limit = Math.min(parseInt(String(req.query.limit ?? "50"), 10) || 50, 200);
+      const offset = Math.max(parseInt(String(req.query.offset ?? "0"), 10) || 0, 0);
+      const all = await conversationService.listAll(userId, { limit, offset });
       res.json(all);
     } catch (error) {
       captureException(error, "route.Error fetching conversations");
