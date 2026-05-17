@@ -1,0 +1,22 @@
+{
+  "name": "VentureGuide",
+  "short_name": "VentureGuide",
+  "description": "Launch your business with confidence. Step-by-step formation, compliance, and funding resources.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
