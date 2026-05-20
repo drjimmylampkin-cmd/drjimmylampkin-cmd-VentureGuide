@@ -10,6 +10,7 @@ import { getSessionUserId } from "./auth";
 import { eventBus } from "../lib/event-bus";
 import { moderateContent, sanitizeAIResponse } from "../lib/ai-moderation";
 import { trackUsage } from "../lib/ai-cost-tracker";
+import { getOpenAIApiKey, getOpenAIBaseUrl } from "../env";
 
 // Re-export openai for tools.ts compatibility
 export { openai };
@@ -37,15 +38,14 @@ function getOpenAIClient(): OpenAI | null {
     return openaiClient;
   }
 
-  const apiKey =
-    process.env.AI_INTEGRATIONS_OPENAI_API_KEY || process.env.OPENAI_API_KEY;
+  const apiKey = getOpenAIApiKey();
   if (!apiKey) {
     return null;
   }
 
   openaiClient = new OpenAI({
     apiKey,
-    baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+    baseURL: getOpenAIBaseUrl(),
   });
 
   return openaiClient;
