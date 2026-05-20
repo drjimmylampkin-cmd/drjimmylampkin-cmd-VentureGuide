@@ -9,9 +9,8 @@ export default defineConfig({
     setupFiles: ["./tests/setup.ts"],
     clearMocks: true,
     restoreMocks: true,
-    environmentMatchGlobs: [
-      ["tests/**/*.test.tsx", "jsdom"],
-    ],
+    // Vitest 4 removed environmentMatchGlobs — per-file env is set via
+    // a `// @vitest-environment jsdom` docblock in the test file itself.
     coverage: {
       provider: "v8",
       reporter: ["text", "lcov", "json-summary"],

@@ -385,6 +385,57 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         },
       },
     },
+    "/mobile/dashboard": {
+      get: {
+        tags: ["Mobile"],
+        summary: "Mobile dashboard summary",
+        responses: {
+          "200": { description: "Conversation count and checklist progress" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
+    "/mobile/formation/progress": {
+      get: {
+        tags: ["Mobile"],
+        summary: "Mobile formation wizard progress",
+        responses: {
+          "200": { description: "Current formation progress" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
+    "/mobile/documents": {
+      get: {
+        tags: ["Mobile"],
+        summary: "List saved documents for the current user",
+        responses: {
+          "200": { description: "Saved documents" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
+    "/mobile/push-token": {
+      post: {
+        tags: ["Mobile"],
+        summary: "Register a push notification token for the current device",
+        responses: {
+          "200": { description: "Token registered" },
+          "400": { description: "Push token missing" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
+    "/mobile/compliance/reminders": {
+      get: {
+        tags: ["Mobile"],
+        summary: "List compliance reminders for the current user",
+        responses: {
+          "200": { description: "Reminders" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
     "/funding": {
       get: {
         tags: ["Funding"],
