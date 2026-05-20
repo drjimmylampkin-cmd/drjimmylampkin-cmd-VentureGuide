@@ -8,6 +8,8 @@ import { and, eq } from "drizzle-orm";
 import { conversationService, openai } from "../services/conversation.service";
 import { getSessionUserId } from "./auth";
 import { eventBus } from "../lib/event-bus";
+import { moderateContent, sanitizeAIResponse } from "../lib/ai-moderation";
+import { trackUsage } from "../lib/ai-cost-tracker";
 
 // Re-export openai for tools.ts compatibility
 export { openai };
@@ -108,7 +110,9 @@ export function registerConversationRoutes(app: Express): void {
       return res.status(401).json({ error: "Authentication required" });
     }
     try {
-      const all = await conversationService.listAll(userId);
+      const limit = Math.min(parseInt(String(req.query.limit ?? "50"), 10) || 50, 200);
+      const offset = Math.max(parseInt(String(req.query.offset ?? "0"), 10) || 0, 0);
+      const all = await conversationService.listAll(userId, { limit, offset });
       res.json(all);
     } catch (error) {
       captureException(error, "route.Error fetching conversations");
@@ -204,27 +208,61 @@ export function registerConversationRoutes(app: Express): void {
           });
         }
 
-        const stream = await openai.chat.completions.create({
-          model: "gpt-4.1",
-          messages: chatMessages,
-          stream: true,
-          max_tokens: 1024,
-        });
+        const AI_STREAM_TIMEOUT_MS = 60_000;
+        const streamAbort = new AbortController();
+        const streamTimer = setTimeout(() => streamAbort.abort(), AI_STREAM_TIMEOUT_MS);
+
+        let stream;
+        try {
+          stream = await openai.chat.completions.create(
+            {
+              model: "gpt-4.1",
+              messages: chatMessages,
+              stream: true,
+              max_tokens: 1024,
+            },
+            { signal: streamAbort.signal },
+          );
+        } catch (abortErr) {
+          clearTimeout(streamTimer);
+          if ((abortErr as Error).name === "AbortError") {
+            return res.status(504).json({ error: "AI request timed out" });
+          }
+          throw abortErr;
+        }
 
         let fullResponse = "";
 
-        for await (const chunk of stream) {
-          const delta = chunk.choices[0]?.delta?.content ?? "";
-          if (delta) {
-            fullResponse += delta;
-            res.write(`data: ${JSON.stringify({ content: delta })}\n\n`);
+        try {
+          for await (const chunk of stream) {
+            const delta = chunk.choices[0]?.delta?.content ?? "";
+            if (delta) {
+              fullResponse += delta;
+              res.write(`data: ${JSON.stringify({ content: delta })}\n\n`);
+            }
           }
+        } finally {
+          clearTimeout(streamTimer);
+        }
+
+        const moderation = moderateContent(fullResponse);
+        const sanitized = sanitizeAIResponse(fullResponse);
+
+        if (!moderation.safe) {
+          captureMessage("warn", "ai.moderation.blocked", `Blocked AI response in conversation ${conversationId}`);
+          const safeMessage = "I'm sorry, I can't provide that information. Let me help you with your business formation questions instead.";
+          await conversationService.saveAssistantMessage(conversationId, safeMessage);
+          res.write(`data: ${JSON.stringify({ done: true, userMessage, moderated: true })}\n\n`);
+          res.end();
+          return;
         }
 
         await conversationService.saveAssistantMessage(
           conversationId,
-          fullResponse,
+          sanitized,
         );
+
+        trackUsage("gpt-4.1", 0, Math.ceil(sanitized.length / 4));
 
         res.write(`data: ${JSON.stringify({ done: true, userMessage })}\n\n`);
         res.end();

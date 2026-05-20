@@ -161,6 +161,176 @@ resource "aws_db_instance" "postgres" {
   tags = local.common_tags
 }
 
+# ── ElastiCache Redis ─────────────────────────────────────────────────────────
+resource "aws_elasticache_subnet_group" "main" {
+  name       = "${var.project_name}-redis-subnet"
+  subnet_ids = module.vpc.private_subnets
+  tags       = local.common_tags
+}
+
+resource "aws_security_group" "redis" {
+  name        = "${var.project_name}-redis-sg"
+  description = "Redis access — restricted to EKS nodes"
+  vpc_id      = module.vpc.vpc_id
+  tags        = local.common_tags
+}
+
+resource "aws_security_group_rule" "redis_ingress_from_eks" {
+  type                     = "ingress"
+  from_port                = 6379
+  to_port                  = 6379
+  protocol                 = "tcp"
+  security_group_id        = aws_security_group.redis.id
+  source_security_group_id = module.eks.node_security_group_id
+  description              = "Redis from EKS worker nodes"
+}
+
+resource "aws_elasticache_replication_group" "redis" {
+  replication_group_id = "${var.project_name}-redis"
+  description          = "VentureGuide Redis cluster"
+  node_type            = "cache.t3.small"
+  num_cache_clusters   = 2
+  engine               = "redis"
+  engine_version       = "7.0"
+  port                 = 6379
+
+  subnet_group_name  = aws_elasticache_subnet_group.main.name
+  security_group_ids = [aws_security_group.redis.id]
+
+  at_rest_encryption_enabled = true
+  transit_encryption_enabled = true
+  automatic_failover_enabled = true
+
+  snapshot_retention_limit = 3
+  snapshot_window          = "02:00-03:00"
+  maintenance_window       = "sun:03:00-sun:04:00"
+
+  tags = local.common_tags
+}
+
+# ── CloudFront CDN ────────────────────────────────────────────────────────────
+resource "aws_s3_bucket" "static_assets" {
+  bucket = "${var.project_name}-static-assets"
+  tags   = local.common_tags
+}
+
+resource "aws_s3_bucket_public_access_block" "static_assets" {
+  bucket                  = aws_s3_bucket.static_assets.id
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+resource "aws_cloudfront_origin_access_identity" "static" {
+  comment = "${var.project_name} static assets OAI"
+}
+
+resource "aws_cloudfront_distribution" "static" {
+  enabled             = true
+  default_root_object = "index.html"
+  price_class         = "PriceClass_100"
+
+  origin {
+    domain_name = aws_s3_bucket.static_assets.bucket_regional_domain_name
+    origin_id   = "S3-${var.project_name}-static"
+
+    s3_origin_config {
+      origin_access_identity = aws_cloudfront_origin_access_identity.static.cloudfront_access_identity_path
+    }
+  }
+
+  default_cache_behavior {
+    allowed_methods        = ["GET", "HEAD", "OPTIONS"]
+    cached_methods         = ["GET", "HEAD"]
+    target_origin_id       = "S3-${var.project_name}-static"
+    viewer_protocol_policy = "redirect-to-https"
+    compress               = true
+
+    forwarded_values {
+      query_string = false
+      cookies {
+        forward = "none"
+      }
+    }
+
+    min_ttl     = 0
+    default_ttl = 86400
+    max_ttl     = 31536000
+  }
+
+  restrictions {
+    geo_restriction {
+      restriction_type = "none"
+    }
+  }
+
+  viewer_certificate {
+    cloudfront_default_certificate = true
+  }
+
+  tags = local.common_tags
+}
+
+# ── Monitoring: Prometheus workspace (Amazon Managed Prometheus) ──────────────
+resource "aws_prometheus_workspace" "main" {
+  alias = "${var.project_name}-prometheus"
+  tags  = local.common_tags
+}
+
+# ── Monitoring: Grafana workspace (Amazon Managed Grafana) ────────────────────
+resource "aws_iam_role" "grafana" {
+  name = "${var.project_name}-grafana-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "grafana.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+
+  tags = local.common_tags
+}
+
+resource "aws_iam_role_policy_attachment" "grafana_prometheus" {
+  role       = aws_iam_role.grafana.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonPrometheusQueryAccess"
+}
+
+resource "aws_grafana_workspace" "main" {
+  name                     = "${var.project_name}-grafana"
+  account_access_type      = "CURRENT_ACCOUNT"
+  authentication_providers = ["AWS_SSO"]
+  permission_type          = "SERVICE_MANAGED"
+  role_arn                 = aws_iam_role.grafana.arn
+
+  data_sources = ["PROMETHEUS"]
+
+  tags = local.common_tags
+}
+
+# ── AWS Secrets Manager ───────────────────────────────────────────────────────
+resource "aws_secretsmanager_secret" "app_secrets" {
+  name        = "${var.project_name}/${var.environment}/app-secrets"
+  description = "VentureGuide application secrets"
+
+  tags = local.common_tags
+}
+
+resource "aws_secretsmanager_secret_version" "app_secrets" {
+  secret_id = aws_secretsmanager_secret.app_secrets.id
+  secret_string = jsonencode({
+    DATABASE_URL           = "postgresql://${var.db_username}:${var.db_password}@${aws_db_instance.postgres.endpoint}/ventureguide"
+    REDIS_URL              = "rediss://${aws_elasticache_replication_group.redis.primary_endpoint_address}:6379"
+    SESSION_SECRET         = var.session_secret
+    STRIPE_SECRET_KEY      = var.stripe_secret_key
+    STRIPE_WEBHOOK_SECRET  = var.stripe_webhook_secret
+    OPENAI_API_KEY         = var.openai_api_key
+  })
+}
+
 # ── Locals ────────────────────────────────────────────────────────────────────
 locals {
   common_tags = {

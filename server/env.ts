@@ -42,6 +42,7 @@ const envSchema = z.object({
   PASSWORD_RESET_BASE_URL: optionalUrl,
   EMAIL_DELIVERY_WEBHOOK_URL: optionalUrl,
   REDIS_URL: optionalUrl,
+  STRIPE_TRIAL_PERIOD_DAYS: optionalString,
   OBSERVABILITY_WEBHOOK_URL: optionalUrl,
   DEFAULT_USERS_PASSWORD: optionalString,
   LOG_FORMAT: z.enum(["text", "json"]).optional(),
@@ -108,6 +109,22 @@ export function getAllowedOrigins(): string[] {
 
 export function getEnvironmentWarnings(): string[] {
   const warnings: string[] = [];
+
+  if (!runtimeEnv.SESSION_SECRET && runtimeEnv.NODE_ENV !== "production") {
+    warnings.push(
+      "SESSION_SECRET is not set — using a weak default. Set a strong secret before deploying.",
+    );
+  }
+
+  if (
+    runtimeEnv.STRIPE_SECRET_KEY &&
+    !runtimeEnv.STRIPE_WEBHOOK_SECRET &&
+    runtimeEnv.NODE_ENV !== "production"
+  ) {
+    warnings.push(
+      "STRIPE_WEBHOOK_SECRET is not set — webhook signatures are not verified. Set it before deploying.",
+    );
+  }
 
   if (!runtimeEnv.OBSERVABILITY_WEBHOOK_URL) {
     warnings.push(

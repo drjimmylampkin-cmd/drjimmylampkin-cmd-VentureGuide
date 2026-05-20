@@ -11,10 +11,27 @@ service:
 
 ingress:
   enabled: false
-  className: ""
-  annotations: {}
-  hosts: []
-  tls: []
+  className: "nginx"
+  certManager: true
+  certManagerIssuer: "letsencrypt-prod"
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+  hosts:
+    - host: ventureguide.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: ventureguide-tls
+      hosts:
+        - ventureguide.example.com
+
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 1
+    maxUnavailable: 0
 
 resources:
   requests:

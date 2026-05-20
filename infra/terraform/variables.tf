@@ -27,3 +27,31 @@ variable "db_password" {
   type        = string
   sensitive   = true
 }
+
+variable "session_secret" {
+  description = "Express session secret"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "stripe_secret_key" {
+  description = "Stripe secret API key"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "stripe_webhook_secret" {
+  description = "Stripe webhook signing secret"
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "openai_api_key" {
+  description = "OpenAI API key for AI features"
+  type        = string
+  sensitive   = true
+  default     = ""
+}

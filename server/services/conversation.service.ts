@@ -6,7 +6,7 @@
 import OpenAI from "openai";
 import { db } from "../db";
 import { conversations, messages } from "@shared/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, sql } from "drizzle-orm";
 
 let _openai: OpenAI | null = null;
 export function getOpenAI(): OpenAI {
@@ -63,11 +63,19 @@ export interface SendMessageInput {
 }
 
 export const conversationService = {
-  async listAll(userId?: string) {
-    if (userId) {
-      return db.select().from(conversations).where(eq(conversations.userId, userId)).orderBy(desc(conversations.createdAt));
-    }
-    return db.select().from(conversations).orderBy(desc(conversations.createdAt));
+  async listAll(userId?: string, opts?: { limit?: number; offset?: number }) {
+    const limit = Math.min(Math.max(opts?.limit ?? 50, 1), 200);
+    const offset = Math.max(opts?.offset ?? 0, 0);
+    const whereClause = userId ? eq(conversations.userId, userId) : undefined;
+    const [data, [{ count }]] = await Promise.all([
+      db.select().from(conversations)
+        .where(whereClause)
+        .orderBy(desc(conversations.createdAt))
+        .limit(limit).offset(offset),
+      db.select({ count: sql<number>`count(*)::int` }).from(conversations)
+        .where(whereClause),
+    ]);
+    return { data, total: count, limit, offset };
   },
 
   async create(input: CreateConversationInput, userId?: string) {

@@ -8,6 +8,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { NetworkStatus } from "@/components/ui-custom/network-status";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { ThemeProvider } from "@/lib/theme";
+import { ErrorBoundary } from "@/components/error-boundary";
 import faviconLogo from "/favicon.png";
 
 const NotFound = lazy(() => import("@/pages/not-found"));
@@ -242,27 +243,31 @@ function App() {
   };
 
   return (
-    <ThemeProvider>
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <TooltipProvider>
-            <NetworkStatus />
-            <AnimatePresence onExitComplete={handleSplashExitComplete}>
-              {showSplash && <SplashScreen onComplete={handleSplashComplete} />}
-            </AnimatePresence>
-            {contentReady && (
-              <>
-                <Toaster />
-                <Suspense fallback={<RouteSkeleton />}>
-                  <Router />
-                  <ChatWidget />
-                </Suspense>
-              </>
-            )}
-          </TooltipProvider>
-        </AuthProvider>
-      </QueryClientProvider>
-    </ThemeProvider>
+    <ErrorBoundary>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <AuthProvider>
+            <TooltipProvider>
+              <NetworkStatus />
+              <AnimatePresence onExitComplete={handleSplashExitComplete}>
+                {showSplash && <SplashScreen onComplete={handleSplashComplete} />}
+              </AnimatePresence>
+              {contentReady && (
+                <>
+                  <Toaster />
+                  <ErrorBoundary>
+                    <Suspense fallback={<RouteSkeleton />}>
+                      <Router />
+                      <ChatWidget />
+                    </Suspense>
+                  </ErrorBoundary>
+                </>
+              )}
+            </TooltipProvider>
+          </AuthProvider>
+        </QueryClientProvider>
+      </ThemeProvider>
+    </ErrorBoundary>
   );
 }
 
