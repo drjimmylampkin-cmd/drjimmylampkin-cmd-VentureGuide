@@ -927,6 +927,112 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         responses: { "200": { description: "Usage rows" } },
       },
     },
+    "/admin/route-contracts": {
+      get: {
+        tags: ["Admin"],
+        summary: "List the authoritative HTTP route contract manifest",
+        description:
+          "Returns the inventory of routes the platform commits to expose. Useful for confirming feature completeness in production.",
+        responses: {
+          "200": { description: "Route contract manifest" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/formation/plan": {
+      post: {
+        tags: ["Formation"],
+        summary: "Build and persist a formation launch plan",
+        description:
+          "Produces a deterministic, engine-backed formation checklist for the supplied business and stores it as a launch package.",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["businessName", "stateAbbr", "entityType", "industry"],
+                properties: {
+                  businessName: { type: "string", minLength: 2 },
+                  stateAbbr: { type: "string", minLength: 2, maxLength: 2 },
+                  entityType: {
+                    type: "string",
+                    enum: ["LLC", "Corporation", "Nonprofit", "Sole Proprietorship"],
+                  },
+                  industry: { type: "string", minLength: 2 },
+                  owners: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      required: ["name", "ownershipPercent"],
+                      properties: {
+                        name: { type: "string" },
+                        ownershipPercent: { type: "number" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "201": { description: "Plan generated and persisted" },
+          "400": { description: "Validation error" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
+    "/formation/packages": {
+      get: {
+        tags: ["Formation"],
+        summary: "List the authenticated user's saved formation packages",
+        responses: {
+          "200": { description: "Saved packages" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
+    "/formation/packages/{id}": {
+      get: {
+        tags: ["Formation"],
+        summary: "Fetch one of the authenticated user's formation packages",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          "200": { description: "Package" },
+          "401": { description: "Unauthenticated" },
+          "404": { description: "Not found" },
+        },
+      },
+      delete: {
+        tags: ["Formation"],
+        summary: "Delete one of the authenticated user's formation packages",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          "200": { description: "Deleted" },
+          "401": { description: "Unauthenticated" },
+          "404": { description: "Not found" },
+        },
+      },
+    },
+    "/compliance/requirements": {
+      get: {
+        tags: ["Compliance"],
+        summary: "Build compliance requirements for a state and entity type",
+        description:
+          "Returns deterministic, engine-backed compliance items. Output includes mandatory verification warnings — not legal or tax advice.",
+        parameters: [
+          { name: "stateAbbr", in: "query", required: true, schema: { type: "string", minLength: 2, maxLength: 2 } },
+          { name: "entityType", in: "query", required: false, schema: { type: "string" } },
+        ],
+        responses: {
+          "200": { description: "Requirements" },
+          "400": { description: "Validation error" },
+          "404": { description: "State compliance profile not found" },
+        },
+      },
+    },
     "/user/checklist": {
       get: {
         tags: ["Checklist"],

@@ -1,0 +1,38 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../server/db", () => {
+  const empty = {
+    from: () => ({
+      where: () => ({
+        orderBy: () => ({
+          async limit() {
+            return [];
+          },
+        }),
+      }),
+    }),
+  };
+  return { db: { select: () => empty } };
+});
+
+import {
+  registerJobHandler,
+  runDueJobsOnce,
+} from "../server/workers/job-runner";
+
+describe("worker job runner", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("returns 0 when the queued batch is empty", async () => {
+    const processed = await runDueJobsOnce();
+    expect(processed).toBe(0);
+  });
+
+  it("registers handlers without throwing", () => {
+    expect(() =>
+      registerJobHandler("test.example", async () => ({ ok: true })),
+    ).not.toThrow();
+  });
+});

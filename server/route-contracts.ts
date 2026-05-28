@@ -1,0 +1,70 @@
+/**
+ * Authoritative inventory of the production HTTP surface.
+ *
+ * Every entry represents a route the platform commits to expose. The
+ * `route-contracts.test.ts` test asserts that no contract is left in
+ * `implemented: false` and that no method+path duplicates slip in.
+ *
+ * Add new endpoints here when they ship. Do not list endpoints that
+ * are only planned; that is what `implemented` is for.
+ */
+
+export type RouteAuthPolicy =
+  | "public"
+  | "user"
+  | "pro"
+  | "admin"
+  | "developer";
+
+export type RouteFeature =
+  | "health"
+  | "auth"
+  | "conversation"
+  | "funding"
+  | "resource"
+  | "compliance"
+  | "documents"
+  | "tools"
+  | "partners"
+  | "wizard"
+  | "stripe"
+  | "checklist"
+  | "mobile"
+  | "admin"
+  | "formation"
+  | "observability"
+  | "jobs"
+  | "docs";
+
+export interface RouteContract {
+  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  path: string;
+  auth: RouteAuthPolicy;
+  feature: RouteFeature;
+  implemented: boolean;
+  tested: boolean;
+}
+
+export const routeContracts: ReadonlyArray<RouteContract> = [
+  // Health / observability
+  { method: "GET", path: "/api/health", auth: "public", feature: "health", implemented: true, tested: true },
+  { method: "GET", path: "/api/ready", auth: "public", feature: "health", implemented: true, tested: true },
+  { method: "GET", path: "/api/metrics", auth: "admin", feature: "observability", implemented: true, tested: false },
+  { method: "POST", path: "/api/observability/client-error", auth: "public", feature: "observability", implemented: true, tested: false },
+
+  // Jobs
+  { method: "GET", path: "/api/jobs", auth: "admin", feature: "jobs", implemented: true, tested: false },
+  { method: "GET", path: "/api/jobs/:jobId", auth: "admin", feature: "jobs", implemented: true, tested: false },
+
+  // Formation (engine-backed)
+  { method: "POST", path: "/api/formation/plan", auth: "user", feature: "formation", implemented: true, tested: true },
+  { method: "GET", path: "/api/formation/packages", auth: "user", feature: "formation", implemented: true, tested: false },
+  { method: "GET", path: "/api/formation/packages/:id", auth: "user", feature: "formation", implemented: true, tested: false },
+  { method: "DELETE", path: "/api/formation/packages/:id", auth: "user", feature: "formation", implemented: true, tested: false },
+
+  // Compliance (state requirements engine)
+  { method: "GET", path: "/api/compliance/requirements", auth: "public", feature: "compliance", implemented: true, tested: true },
+
+  // API docs
+  { method: "GET", path: "/docs", auth: "public", feature: "docs", implemented: true, tested: false },
+];

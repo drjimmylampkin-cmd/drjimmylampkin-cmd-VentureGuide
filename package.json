@@ -24,7 +24,11 @@
     "db:studio": "drizzle-kit studio",
     "quality:integrity": "tsx scripts/check-production-integrity.ts --patterns --empty-catch",
     "quality:routes": "tsx scripts/check-production-integrity.ts --routes",
-    "quality:all": "tsx scripts/check-production-integrity.ts"
+    "quality:all": "tsx scripts/check-production-integrity.ts",
+    "quality:contracts": "vitest run tests/route-contracts.test.ts",
+    "quality:production": "npm run check && npm test && npm run quality:all && npm run build",
+    "worker": "NODE_ENV=production tsx server/workers/index.ts",
+    "worker:dev": "NODE_ENV=development tsx server/workers/index.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

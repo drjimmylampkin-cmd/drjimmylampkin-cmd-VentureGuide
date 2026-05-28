@@ -25,6 +25,9 @@ import { requireAdminOrDeveloper } from "./middleware/auth";
 import { registerMobileRoutes } from "./routes/mobile";
 import { registerAdminRoutes } from "./routes/admin";
 import { registerImageRoutes } from "./replit_integrations/image";
+import { registerFormationRoutes } from "./routes/formation";
+import { registerComplianceRequirementRoutes } from "./routes/compliance-requirements";
+import { routeContracts } from "./route-contracts";
 import { hasDatabaseConfig, hasOpenAIConfig } from "./startupTasks";
 
 const apiLimiter = rateLimit({
@@ -166,6 +169,21 @@ export async function registerRoutes(
   registerMobileRoutes(app);
   registerAdminRoutes(app);
   registerImageRoutes(app);
+  registerFormationRoutes(app);
+  registerComplianceRequirementRoutes(app);
+
+  // ── Route contract manifest (admin/developer) ─────────────────────────────
+  app.get(
+    "/api/admin/route-contracts",
+    requireAdminOrDeveloper,
+    (_req: Request, res: Response) => {
+      res.json({
+        data: routeContracts,
+        count: routeContracts.length,
+        timestamp: new Date().toISOString(),
+      });
+    },
+  );
 
   // ── API Docs (Swagger UI) ──────────────────────────────────────────────────
   app.use(
