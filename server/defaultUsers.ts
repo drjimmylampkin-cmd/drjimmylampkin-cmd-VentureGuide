@@ -18,6 +18,8 @@ export const USERS_TO_CREATE = [
 
 export const DEFAULT_USERS_PASSWORD_ENV = 'DEFAULT_USERS_PASSWORD';
 
+// Read process.env directly so tests/dynamic config changes are reflected
+// without reboot. The env schema in ./env still validates this key at boot.
 export function getDefaultUsersPassword(): string | undefined {
   const password = process.env[DEFAULT_USERS_PASSWORD_ENV]?.trim();
   return password || undefined;

@@ -202,8 +202,21 @@ export const authApi = {
 
 // ─── Conversations ────────────────────────────────────────────────────────────
 
+export interface PaginatedConversations {
+  data: Conversation[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export const conversationsApi = {
-  list: () => request<Conversation[]>("GET", "/api/conversations"),
+  list: (params?: { limit?: number; offset?: number }) => {
+    const query = new URLSearchParams();
+    if (params?.limit !== undefined) query.set("limit", String(params.limit));
+    if (params?.offset !== undefined) query.set("offset", String(params.offset));
+    const suffix = query.toString() ? `?${query}` : "";
+    return request<PaginatedConversations>("GET", `/api/conversations${suffix}`);
+  },
   create: (title?: string, context?: Record<string, unknown>) =>
     request<Conversation>("POST", "/api/conversations", { title, context }),
   getMessages: (conversationId: number) =>

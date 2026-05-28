@@ -103,11 +103,17 @@ describe("conversations routes", () => {
     });
 
     it("returns conversations scoped to the authenticated user", async () => {
-      listAllMock.mockResolvedValue([{ id: 1, title: "First" }]);
+      const paginated = {
+        data: [{ id: 1, title: "First" }],
+        total: 1,
+        limit: 50,
+        offset: 0,
+      };
+      listAllMock.mockResolvedValue(paginated);
       const response = await request(createApp("user_a")).get("/api/conversations");
       expect(response.status).toBe(200);
-      expect(listAllMock).toHaveBeenCalledWith("user_a");
-      expect(response.body).toEqual([{ id: 1, title: "First" }]);
+      expect(listAllMock).toHaveBeenCalledWith("user_a", { limit: 50, offset: 0 });
+      expect(response.body).toEqual(paginated);
     });
   });
 

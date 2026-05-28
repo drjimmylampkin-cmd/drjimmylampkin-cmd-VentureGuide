@@ -43,6 +43,11 @@
       "file": "mobile/src/platform/fileAccess.ts",
       "pattern": "math-random",
       "reason": "Random suffix for temp filenames."
+    },
+    {
+      "file": "mobile/src/platform/offlineSync.ts",
+      "pattern": "math-random",
+      "reason": "Random suffix on offline-queue action ID; not security-sensitive."
     }
   ],
   "fileExemptions": [

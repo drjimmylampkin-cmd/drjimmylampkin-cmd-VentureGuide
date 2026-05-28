@@ -15,11 +15,11 @@ function isExpiredClaimTokenError(payload: unknown): boolean {
 async function fetchConnectorCredentials(
   environment: string,
 ): Promise<{ publishableKey: string; secretKey: string } | null> {
-  const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
-  const xReplitToken = process.env.REPL_IDENTITY
-    ? `repl ${process.env.REPL_IDENTITY}`
-    : process.env.WEB_REPL_RENEWAL
-      ? `depl ${process.env.WEB_REPL_RENEWAL}`
+  const hostname = runtimeEnv.REPLIT_CONNECTORS_HOSTNAME;
+  const xReplitToken = runtimeEnv.REPL_IDENTITY
+    ? `repl ${runtimeEnv.REPL_IDENTITY}`
+    : runtimeEnv.WEB_REPL_RENEWAL
+      ? `depl ${runtimeEnv.WEB_REPL_RENEWAL}`
       : null;
 
   if (!hostname || !xReplitToken) {
@@ -115,7 +115,8 @@ export async function getStripeSecretKey() {
   return secretKey;
 }
 
-type StripeSyncInstance = Awaited<ReturnType<typeof import("stripe-replit-sync")>>["StripeSync"] extends new (...args: infer _A) => infer R ? R : never;
+type StripeSyncModule = typeof import("stripe-replit-sync");
+type StripeSyncInstance = InstanceType<StripeSyncModule["StripeSync"]>;
 
 let stripeSync: StripeSyncInstance | null = null;
 
