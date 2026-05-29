@@ -40,7 +40,11 @@ const SESSION_SECRET =
       })()
     : crypto.randomBytes(32).toString("hex"));
 
-app.set("trust proxy", 1);
+// Trust the first proxy hop in production (Replit, Render, Cloudflare,
+// etc.) so req.ip and the secure cookie path resolve correctly. In dev
+// the app talks to the browser directly, so trusting a proxy header
+// there would let a local attacker spoof their IP.
+app.set("trust proxy", runtimeEnv.NODE_ENV === "production" ? 1 : false);
 
 for (const warning of getEnvironmentWarnings()) {
   captureMessage("warn", "env", warning);
@@ -412,8 +416,30 @@ app.use((req, res, next) => {
   }
 
   app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
+    if (res.headersSent) return;
+
     const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
+    // For 5xx we hide the underlying error message to avoid leaking
+    // internals; for 4xx we surface the supplied message so clients
+    // can render a useful prompt.
+    const message =
+      status >= 500
+        ? "Internal Server Error"
+        : err.message || "Request failed";
+    const code =
+      status === 401
+        ? "UNAUTHORIZED"
+        : status === 403
+          ? "FORBIDDEN"
+          : status === 404
+            ? "NOT_FOUND"
+            : status === 409
+              ? "CONFLICT"
+              : status === 429
+                ? "RATE_LIMITED"
+                : status >= 500
+                  ? "INTERNAL_ERROR"
+                  : "BAD_REQUEST";
 
     captureException(err, "express.error-middleware", {
       status,
@@ -422,7 +448,17 @@ app.use((req, res, next) => {
       requestId: (req as Request & { requestId?: string }).requestId,
     });
 
-    res.status(status).json({ message });
+    res.status(status).json({
+      ok: false,
+      error: {
+        code,
+        message,
+      },
+      meta: {
+        requestId: (req as Request & { requestId?: string }).requestId,
+        timestamp: new Date().toISOString(),
+      },
+    });
   });
 
   // importantly only setup vite in development and after
