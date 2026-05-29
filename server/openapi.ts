@@ -953,6 +953,150 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         },
       },
     },
+    "/admin/ai/status": {
+      get: {
+        tags: ["Admin"],
+        summary: "Admin AI status (LLM + agents)",
+        responses: {
+          "200": { description: "Status" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/admin/ai/runs": {
+      get: {
+        tags: ["Admin"],
+        summary: "List recent AI run audit rows",
+        parameters: [
+          { name: "limit", in: "query", required: false, schema: { type: "integer", minimum: 1, maximum: 500 } },
+        ],
+        responses: {
+          "200": { description: "AI run audit rows" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/ai/status": {
+      get: {
+        tags: ["AI"],
+        summary: "Public LLM configuration status",
+        responses: {
+          "200": { description: "AI status" },
+          "429": { description: "Rate limited" },
+        },
+      },
+    },
+    "/ai/agents": {
+      get: {
+        tags: ["AI"],
+        summary: "List registered AI agents",
+        responses: {
+          "200": { description: "Agents" },
+          "429": { description: "Rate limited" },
+        },
+      },
+    },
+    "/ai/agents/naming/run": {
+      post: {
+        tags: ["AI"],
+        summary: "Run the business naming agent",
+        responses: {
+          "200": { description: "Agent result" },
+          "400": { description: "Validation error" },
+          "429": { description: "Rate limited" },
+        },
+      },
+    },
+    "/ai/agents/tutor/run": {
+      post: {
+        tags: ["AI"],
+        summary: "Run the AI tutor agent directly",
+        responses: {
+          "200": { description: "Agent result" },
+          "400": { description: "Validation error" },
+          "429": { description: "Rate limited" },
+        },
+      },
+    },
+    "/ai/agents/funding_refresh/run": {
+      post: {
+        tags: ["AI"],
+        summary: "Run the funding refresh agent (admin/developer)",
+        responses: {
+          "200": { description: "Agent result" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+          "429": { description: "Rate limited" },
+        },
+      },
+    },
+    "/ai/agents/resources_refresh/run": {
+      post: {
+        tags: ["AI"],
+        summary: "Run the resources refresh agent (admin/developer)",
+        responses: {
+          "200": { description: "Agent result" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+          "429": { description: "Rate limited" },
+        },
+      },
+    },
+    "/ai/agents/pipeline": {
+      post: {
+        tags: ["AI"],
+        summary: "Run a pipeline of agents (admin/developer)",
+        responses: {
+          "200": { description: "Pipeline results" },
+          "400": { description: "Validation error" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+          "429": { description: "Rate limited" },
+        },
+      },
+    },
+    "/ai/tutor/sessions": {
+      post: {
+        tags: ["AI"],
+        summary: "Create a new AI tutor session",
+        responses: {
+          "201": { description: "Session created" },
+          "400": { description: "Validation error" },
+          "401": { description: "Unauthenticated" },
+          "429": { description: "Rate limited" },
+        },
+      },
+    },
+    "/ai/tutor/sessions/{id}": {
+      get: {
+        tags: ["AI"],
+        summary: "Fetch a tutor session and its messages",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+        responses: {
+          "200": { description: "Session" },
+          "401": { description: "Unauthenticated" },
+          "404": { description: "Session not found" },
+          "429": { description: "Rate limited" },
+        },
+      },
+    },
+    "/ai/tutor/sessions/{id}/messages": {
+      post: {
+        tags: ["AI"],
+        summary: "Send a user message to a tutor session",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+        responses: {
+          "200": { description: "Tutor reply" },
+          "400": { description: "Validation error" },
+          "401": { description: "Unauthenticated" },
+          "404": { description: "Session not found" },
+          "429": { description: "Rate limited" },
+          "503": { description: "AI degraded or disabled" },
+        },
+      },
+    },
     "/formation/plan": {
       post: {
         tags: ["Formation"],

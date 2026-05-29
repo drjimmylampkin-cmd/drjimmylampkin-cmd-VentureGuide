@@ -9,6 +9,10 @@ const ROUTE_FILES = [
   "server/routes.ts",
   ...[
     "admin",
+    "admin-ai",
+    "ai",
+    "ai-agents",
+    "ai-tutor",
     "auth",
     "checklist",
     "compliance",

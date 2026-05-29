@@ -27,6 +27,11 @@ import { registerAdminRoutes } from "./routes/admin";
 import { registerImageRoutes } from "./replit_integrations/image";
 import { registerFormationRoutes } from "./routes/formation";
 import { registerComplianceRequirementRoutes } from "./routes/compliance-requirements";
+import { registerAiRoutes } from "./routes/ai";
+import { registerAiTutorRoutes } from "./routes/ai-tutor";
+import { registerAiAgentRoutes } from "./routes/ai-agents";
+import { registerAdminAiRoutes } from "./routes/admin-ai";
+import { aiHeavyRouteLimiter, aiRouteLimiter } from "./middleware/ai-rate-limit";
 import { routeContracts } from "./route-contracts";
 import { getCapabilityStatuses, summarizeCapabilities } from "./capabilities";
 import { hasDatabaseConfig, hasOpenAIConfig } from "./startupTasks";
@@ -172,6 +177,16 @@ export async function registerRoutes(
   registerImageRoutes(app);
   registerFormationRoutes(app);
   registerComplianceRequirementRoutes(app);
+
+  // ── AI surface ────────────────────────────────────────────────────────────
+  // Lighter limiter on read/status routes; heavier limiter on agent runs
+  // and pipeline executions that fan out to multiple LLM calls.
+  app.use("/api/ai", aiRouteLimiter);
+  app.use("/api/ai/agents", aiHeavyRouteLimiter);
+  registerAiRoutes(app);
+  registerAiTutorRoutes(app);
+  registerAiAgentRoutes(app);
+  registerAdminAiRoutes(app);
 
   // ── Route contract manifest (admin/developer) ─────────────────────────────
   app.get(

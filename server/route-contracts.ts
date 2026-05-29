@@ -17,6 +17,9 @@ export type RouteAuthPolicy =
   | "developer";
 
 export type RouteFeature =
+  | "ai"
+  | "tutor"
+  | "agents"
   | "capabilities"
   | "health"
   | "auth"
@@ -80,6 +83,20 @@ export const routeContracts: ReadonlyArray<RouteContract> = [
   // Capability registry
   { method: "GET", path: "/api/admin/capabilities", auth: "admin", feature: "capabilities", implemented: true, tested: true },
   { method: "GET", path: "/api/admin/route-contracts", auth: "admin", feature: "admin", implemented: true, tested: true },
+
+  // AI surface
+  { method: "GET", path: "/api/ai/status", auth: "public", feature: "ai", implemented: true, tested: true },
+  { method: "GET", path: "/api/ai/agents", auth: "public", feature: "agents", implemented: true, tested: true },
+  { method: "POST", path: "/api/ai/agents/naming/run", auth: "public", feature: "agents", implemented: true, tested: false },
+  { method: "POST", path: "/api/ai/agents/tutor/run", auth: "public", feature: "agents", implemented: true, tested: false },
+  { method: "POST", path: "/api/ai/agents/funding_refresh/run", auth: "admin", feature: "agents", implemented: true, tested: false },
+  { method: "POST", path: "/api/ai/agents/resources_refresh/run", auth: "admin", feature: "agents", implemented: true, tested: false },
+  { method: "POST", path: "/api/ai/agents/pipeline", auth: "admin", feature: "agents", implemented: true, tested: false },
+  { method: "POST", path: "/api/ai/tutor/sessions", auth: "user", feature: "tutor", implemented: true, tested: true },
+  { method: "GET", path: "/api/ai/tutor/sessions/:id", auth: "user", feature: "tutor", implemented: true, tested: false },
+  { method: "POST", path: "/api/ai/tutor/sessions/:id/messages", auth: "user", feature: "tutor", implemented: true, tested: false },
+  { method: "GET", path: "/api/admin/ai/status", auth: "admin", feature: "ai", implemented: true, tested: false },
+  { method: "GET", path: "/api/admin/ai/runs", auth: "admin", feature: "ai", implemented: true, tested: false },
 
   // API docs
   { method: "GET", path: "/docs", auth: "public", feature: "docs", implemented: true, tested: false },

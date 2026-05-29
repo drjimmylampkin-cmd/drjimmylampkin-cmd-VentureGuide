@@ -421,6 +421,97 @@ export const stripeEvents = pgTable("stripe_events", {
 
 export type StripeEvent = typeof stripeEvents.$inferSelect;
 
+export const aiRuns = pgTable(
+  "ai_runs",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    userId: varchar("user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    purpose: text("purpose").notNull(),
+    provider: text("provider"),
+    model: text("model"),
+    aiMode: text("ai_mode").notNull(),
+    status: text("status").notNull().default("completed"),
+    inputHash: text("input_hash"),
+    outputHash: text("output_hash"),
+    promptTokens: integer("prompt_tokens"),
+    completionTokens: integer("completion_tokens"),
+    totalTokens: integer("total_tokens"),
+    latencyMs: integer("latency_ms"),
+    warnings: jsonb("warnings").notNull().$type<string[]>().default([]),
+    metadata: jsonb("metadata")
+      .notNull()
+      .$type<Record<string, unknown>>()
+      .default({}),
+    error: text("error"),
+    createdAt: timestamp("created_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    index("ai_runs_user_id_idx").on(table.userId),
+    index("ai_runs_purpose_idx").on(table.purpose),
+    index("ai_runs_created_at_idx").on(table.createdAt),
+  ],
+);
+
+export type AiRun = typeof aiRuns.$inferSelect;
+
+export const aiTutorSessions = pgTable(
+  "ai_tutor_sessions",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    userId: varchar("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    topic: text("topic").notNull(),
+    skillLevel: text("skill_level").notNull().default("beginner"),
+    goal: text("goal"),
+    status: text("status").notNull().default("active"),
+    progress: jsonb("progress")
+      .notNull()
+      .$type<Record<string, unknown>>()
+      .default({}),
+    createdAt: timestamp("created_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    updatedAt: timestamp("updated_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    index("ai_tutor_sessions_user_id_idx").on(table.userId),
+    index("ai_tutor_sessions_topic_idx").on(table.topic),
+  ],
+);
+
+export type AiTutorSession = typeof aiTutorSessions.$inferSelect;
+
+export const aiTutorMessages = pgTable(
+  "ai_tutor_messages",
+  {
+    id: serial("id").primaryKey(),
+    sessionId: varchar("session_id")
+      .notNull()
+      .references(() => aiTutorSessions.id, { onDelete: "cascade" }),
+    role: text("role").notNull(),
+    content: text("content").notNull(),
+    metadata: jsonb("metadata")
+      .notNull()
+      .$type<Record<string, unknown>>()
+      .default({}),
+    createdAt: timestamp("created_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    index("ai_tutor_messages_session_id_idx").on(table.sessionId),
+  ],
+);
+
+export type AiTutorMessage = typeof aiTutorMessages.$inferSelect;
+
 export const insertConversationSchema = createInsertSchema(conversations).omit({
   id: true,
   createdAt: true,

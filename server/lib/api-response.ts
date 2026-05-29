@@ -16,6 +16,7 @@ export interface ApiMeta {
   timestamp: string;
   degraded?: boolean;
   provenance?: Record<string, unknown>;
+  warnings?: string[];
 }
 
 export interface ApiSuccess<T> {

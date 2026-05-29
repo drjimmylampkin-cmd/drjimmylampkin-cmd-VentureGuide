@@ -71,7 +71,30 @@ export const capabilities: ReadonlyArray<CapabilityDefinition> = [
     label: "AI Business Naming",
     category: "ai",
     requiredEnv: ["OPENAI_API_KEY"],
-    routes: ["/api/tools/name-generator"],
+    routes: ["/api/tools/name-generator", "/api/ai/agents/naming/run"],
+  },
+  {
+    id: "ai-tutor",
+    label: "AI Tutor",
+    category: "ai",
+    requiredEnv: ["OPENAI_API_KEY"],
+    routes: [
+      "/api/ai/tutor/sessions",
+      "/api/ai/tutor/sessions/:id",
+      "/api/ai/tutor/sessions/:id/messages",
+    ],
+  },
+  {
+    id: "ai-agents",
+    label: "AI Agents",
+    category: "ai",
+    requiredEnv: ["OPENAI_API_KEY"],
+    routes: [
+      "/api/ai/agents",
+      "/api/ai/agents/naming/run",
+      "/api/ai/agents/tutor/run",
+      "/api/ai/agents/pipeline",
+    ],
   },
   {
     id: "funding",

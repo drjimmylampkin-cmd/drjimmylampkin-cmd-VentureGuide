@@ -12,6 +12,7 @@ export const aiProvenanceSchema = z.object({
   model: z.string().optional(),
   purpose: z.string(),
   generatedAt: z.string(),
+  latencyMs: z.number().optional(),
   confidence: z.enum(["low", "medium", "high"]),
   warnings: z.array(z.string()).default([]),
   citations: z.array(aiCitationSchema).default([]),
@@ -56,6 +57,7 @@ export function liveAiProvenance(input: {
   purpose: string;
   provider: string;
   model: string;
+  latencyMs?: number;
   confidence?: "low" | "medium" | "high";
   warnings?: string[];
   citations?: AiCitation[];
@@ -66,6 +68,7 @@ export function liveAiProvenance(input: {
     provider: input.provider,
     model: input.model,
     generatedAt: new Date().toISOString(),
+    latencyMs: input.latencyMs,
     confidence: input.confidence ?? "medium",
     warnings: input.warnings ?? [],
     citations: input.citations ?? [],
