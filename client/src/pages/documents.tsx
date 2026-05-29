@@ -12,6 +12,7 @@ import {
   Settings, DollarSign, Lock, Zap
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { trackAction } from "@/lib/actions";
 import { useAuth } from "@/lib/auth";
 import { stripeApi } from "@/lib/api";
 import { ProUpgradeBanner } from "@/components/ui-custom/pro-upgrade-banner";
@@ -111,6 +112,14 @@ export default function Documents() {
       return;
     }
 
+    void trackAction({
+      actionType: "document_generate",
+      targetType: "template",
+      targetId: selectedTemplate.slug,
+      source: "documents",
+      placement: "document_generator",
+    });
+
     setGenerating(true);
     setError(null);
 
@@ -142,6 +151,17 @@ export default function Documents() {
 
   const handleDownload = () => {
     if (!generatedDoc) return;
+    void trackAction({
+      actionType: "document_download",
+      targetType: "document",
+      targetId:
+        "id" in generatedDoc && generatedDoc.id
+          ? String(generatedDoc.id)
+          : undefined,
+      source: "documents",
+      placement: "document_detail",
+      metadata: { format: "txt" },
+    });
     if ("id" in generatedDoc && generatedDoc.id) {
       window.location.href = `/api/user/documents/${generatedDoc.id}/download?format=txt`;
       return;

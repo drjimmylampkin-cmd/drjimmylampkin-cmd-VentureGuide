@@ -1,18 +1,20 @@
 /**
  * Action rollup worker.
  *
- * Periodically aggregates action_events into action-type and target-type
- * buckets so the admin analytics endpoints don't have to scan the whole
- * table on every request. For now this writes structured log lines so
- * ops can ship them to whatever metrics backend is configured; the same
- * loop is where a future `action_rollups` table would be populated.
+ * Periodically computes hourly + daily rollups from action_events and
+ * outbound_link_events and upserts them into the action_rollups table.
+ * Admin dashboards read pre-aggregated rows instead of scanning the
+ * raw event tables on every request.
  */
-import { sql } from "drizzle-orm";
-import { db } from "../db";
-import { actionEvents } from "@shared/schema";
+import {
+  computeActionRollups,
+  getBucketRange,
+  type RollupGranularity,
+} from "../engines/actions/action-rollup-engine";
 import { captureException, captureMessage } from "../lib/observability";
 
 const intervalMs = Number(process.env.ACTION_ROLLUP_INTERVAL_MS ?? 300_000);
+const granularities: RollupGranularity[] = ["hour", "day"];
 
 let stopped = false;
 
@@ -20,43 +22,31 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function runActionRollupOnce(): Promise<{
-  generatedAt: string;
-  rows: Array<{
-    actionType: string;
-    targetType: string;
-    count: number;
-  }>;
-}> {
-  const rows = await db
-    .select({
-      actionType: actionEvents.actionType,
-      targetType: actionEvents.targetType,
-      count: sql<number>`count(*)::int`,
-    })
-    .from(actionEvents)
-    .groupBy(actionEvents.actionType, actionEvents.targetType);
-
-  return {
-    generatedAt: new Date().toISOString(),
-    rows,
-  };
+export async function runActionRollupOnce(now?: Date): Promise<void> {
+  for (const granularity of granularities) {
+    const { bucketStart, bucketEnd } = getBucketRange({ granularity, now });
+    const result = await computeActionRollups({
+      granularity,
+      bucketStart,
+      bucketEnd,
+    });
+    captureMessage(
+      "info",
+      "action-rollup.persisted",
+      `Persisted ${granularity} rollup: ${result.actionRows} action rows, ${result.outboundRows} outbound rows`,
+    );
+  }
 }
 
 async function loop(): Promise<void> {
   captureMessage(
     "info",
     "action-rollup.start",
-    `Action rollup loop started (interval=${intervalMs}ms)`,
+    `Action rollup loop started (interval=${intervalMs}ms, granularities=${granularities.join(",")})`,
   );
   while (!stopped) {
     try {
-      const rollup = await runActionRollupOnce();
-      captureMessage(
-        "info",
-        "action-rollup.tick",
-        `Rolled up ${rollup.rows.length} (action_type, target_type) buckets`,
-      );
+      await runActionRollupOnce();
     } catch (error) {
       captureException(error, "action-rollup.loop");
     }

@@ -1064,6 +1064,41 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         },
       },
     },
+    "/admin/actions/rollups": {
+      get: {
+        tags: ["Admin"],
+        summary: "Read pre-computed action rollup rows",
+        description:
+          "Returns rows from action_rollups, filtered by granularity and optional dimension filters. Backed by the action-rollup worker which upserts rollups hourly/daily.",
+        parameters: [
+          { name: "granularity", in: "query", required: false, schema: { type: "string", enum: ["hour", "day", "week", "month"] } },
+          { name: "from", in: "query", required: false, schema: { type: "string", format: "date-time" } },
+          { name: "to", in: "query", required: false, schema: { type: "string", format: "date-time" } },
+          { name: "actionType", in: "query", required: false, schema: { type: "string" } },
+          { name: "targetType", in: "query", required: false, schema: { type: "string" } },
+          { name: "targetId", in: "query", required: false, schema: { type: "string" } },
+          { name: "campaign", in: "query", required: false, schema: { type: "string" } },
+          { name: "placement", in: "query", required: false, schema: { type: "string" } },
+        ],
+        responses: {
+          "200": { description: "Rollup rows" },
+          "400": { description: "Validation error" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/admin/actions/rollups/recompute": {
+      post: {
+        tags: ["Admin"],
+        summary: "Force a recompute of the current hour and day buckets",
+        responses: {
+          "200": { description: "Recompute counts" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
     "/admin/actions/summary": {
       get: {
         tags: ["Admin"],

@@ -10,6 +10,7 @@ import {
   Sparkles, Loader2, ShieldCheck, AlertTriangle, Copy, Check, Building2, Lightbulb, ArrowRight, Crown, Lock
 } from "lucide-react";
 import { US_STATES } from "@/lib/data";
+import { trackAction } from "@/lib/actions";
 import { Link } from "wouter";
 import { useAuth } from "@/lib/auth";
 import { ProUpgradeBanner } from "@/components/ui-custom/pro-upgrade-banner";
@@ -57,6 +58,14 @@ export default function NameGenerator() {
 
   const handleGenerate = async () => {
     if (!industry) return;
+    void trackAction({
+      actionType: "tool_submit",
+      targetType: "tool",
+      targetId: "name-generator",
+      source: "name_generator",
+      placement: "generator_form",
+      metadata: { industry, entityType, hasState: Boolean(state) },
+    });
     setLoading(true);
     setError(null);
     setNames([]);

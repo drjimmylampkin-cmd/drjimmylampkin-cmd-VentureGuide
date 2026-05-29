@@ -34,6 +34,7 @@ import { registerAdminAiRoutes } from "./routes/admin-ai";
 import { registerAgentCompatRoutes } from "./routes/agents";
 import { registerActionRoutes } from "./routes/actions";
 import { registerAdminActionRoutes } from "./routes/admin-actions";
+import { registerAdminActionRollupRoutes } from "./routes/admin-action-rollups";
 import { aiHeavyRouteLimiter, aiRouteLimiter } from "./middleware/ai-rate-limit";
 import { routeContracts } from "./route-contracts";
 import { getCapabilityStatuses, summarizeCapabilities } from "./capabilities";
@@ -197,6 +198,7 @@ export async function registerRoutes(
   // ── Unified click/action tracking surface ─────────────────────────────────
   registerActionRoutes(app);
   registerAdminActionRoutes(app);
+  registerAdminActionRollupRoutes(app);
 
   // ── Route contract manifest (admin/developer) ─────────────────────────────
   app.get(

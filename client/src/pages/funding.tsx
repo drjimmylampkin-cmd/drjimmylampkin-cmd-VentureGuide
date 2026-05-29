@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Check, CreditCard, DollarSign, PieChart, Landmark, ExternalLink, Loader2, TrendingUp, Gift, Zap, Users, Globe, Sparkles } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { trackAction } from "@/lib/actions";
 
 const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
   landmark: Landmark,
@@ -232,6 +233,17 @@ export default function Funding() {
                               href={href}
                               target="_blank"
                               rel="noopener noreferrer"
+                              onClick={() => {
+                                void trackAction({
+                                  actionType: "funding_click",
+                                  targetType: "funding_option",
+                                  targetId: String(item.id),
+                                  source: "funding",
+                                  placement: "funding_card",
+                                  campaign: item.category,
+                                  metadata: { href },
+                                });
+                              }}
                             >
                               <Button className="w-full gap-2">
                                 {item.ctaText}

@@ -1,7 +1,7 @@
-import type {
-  AnchorHTMLAttributes,
-  MouseEvent as ReactMouseEvent,
-  ReactNode,
+import React, {
+  type AnchorHTMLAttributes,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
 } from "react";
 import {
   buildOutboundUrl,
@@ -9,6 +9,9 @@ import {
   type ActionType,
   type TargetType,
 } from "@/lib/actions";
+
+// See tracked-button.tsx for why the React namespace import is kept.
+void React;
 
 export interface TrackedLinkProps
   extends AnchorHTMLAttributes<HTMLAnchorElement> {

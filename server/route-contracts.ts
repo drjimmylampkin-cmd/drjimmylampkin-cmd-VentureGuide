@@ -122,6 +122,10 @@ export const routeContracts: ReadonlyArray<RouteContract> = [
   { method: "GET", path: "/api/admin/ai/status", auth: "admin", feature: "ai", implemented: true, tested: false },
   { method: "GET", path: "/api/admin/ai/runs", auth: "admin", feature: "ai", implemented: true, tested: false },
 
+  // Action rollups (persisted analytics surface)
+  { method: "GET", path: "/api/admin/actions/rollups", auth: "admin", feature: "admin", implemented: true, tested: true },
+  { method: "POST", path: "/api/admin/actions/rollups/recompute", auth: "admin", feature: "admin", implemented: true, tested: true },
+
   // API docs
   { method: "GET", path: "/docs", auth: "public", feature: "docs", implemented: true, tested: false },
 ];

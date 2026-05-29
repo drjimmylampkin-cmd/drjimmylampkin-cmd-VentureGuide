@@ -18,6 +18,7 @@ export const actionTypeSchema = z.enum([
   "funding_click",
   "resource_click",
   "tool_submit",
+  "chat_handoff_click",
   "mobile_deeplink_open",
 ]);
 
@@ -35,6 +36,7 @@ export const targetTypeSchema = z.enum([
   "stripe",
   "tool",
   "route",
+  "conversation",
   "mobile_deeplink",
   "unknown",
 ]);
@@ -66,3 +68,19 @@ export const outboundRedirectQuerySchema = z.object({
 });
 
 export type OutboundRedirectQuery = z.infer<typeof outboundRedirectQuerySchema>;
+
+export const rollupGranularitySchema = z.enum(["hour", "day", "week", "month"]);
+export type RollupGranularity = z.infer<typeof rollupGranularitySchema>;
+
+export const rollupQuerySchema = z.object({
+  granularity: rollupGranularitySchema.default("day"),
+  from: z.string().optional(),
+  to: z.string().optional(),
+  actionType: actionTypeSchema.optional(),
+  targetType: targetTypeSchema.optional(),
+  targetId: z.string().max(200).optional(),
+  campaign: z.string().max(200).optional(),
+  placement: z.string().max(200).optional(),
+});
+
+export type RollupQuery = z.infer<typeof rollupQuerySchema>;

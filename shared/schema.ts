@@ -588,6 +588,53 @@ export const outboundLinkEvents = pgTable(
 
 export type OutboundLinkEvent = typeof outboundLinkEvents.$inferSelect;
 
+export const actionRollups = pgTable(
+  "action_rollups",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    bucketStart: timestamp("bucket_start").notNull(),
+    bucketEnd: timestamp("bucket_end").notNull(),
+    granularity: text("granularity").notNull(), // hour | day | week | month
+    actionType: text("action_type"),
+    targetType: text("target_type"),
+    targetId: text("target_id"),
+    source: text("source"),
+    placement: text("placement"),
+    campaign: text("campaign"),
+    destinationHost: text("destination_host"),
+    eventCount: integer("event_count").notNull().default(0),
+    uniqueUsers: integer("unique_users").notNull().default(0),
+    anonymousUsers: integer("anonymous_users").notNull().default(0),
+    blockedCount: integer("blocked_count").notNull().default(0),
+    metadata: jsonb("metadata")
+      .notNull()
+      .$type<Record<string, unknown>>()
+      .default({}),
+    computedAt: timestamp("computed_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("action_rollups_unique_idx").on(
+      table.bucketStart,
+      table.bucketEnd,
+      table.granularity,
+      table.actionType,
+      table.targetType,
+      table.targetId,
+      table.source,
+      table.placement,
+      table.campaign,
+      table.destinationHost,
+    ),
+    index("action_rollups_bucket_idx").on(table.bucketStart, table.bucketEnd),
+    index("action_rollups_action_type_idx").on(table.actionType),
+    index("action_rollups_target_idx").on(table.targetType, table.targetId),
+  ],
+);
+
+export type ActionRollup = typeof actionRollups.$inferSelect;
+
 export const insertConversationSchema = createInsertSchema(conversations).omit({
   id: true,
   createdAt: true,

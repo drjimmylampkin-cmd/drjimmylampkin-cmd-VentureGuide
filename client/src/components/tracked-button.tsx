@@ -1,9 +1,13 @@
-import type {
-  ButtonHTMLAttributes,
-  MouseEvent as ReactMouseEvent,
-  ReactNode,
+import React, {
+  type ButtonHTMLAttributes,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
 } from "react";
 import { trackAction, type ActionType, type TargetType } from "@/lib/actions";
+
+// Keep the namespace import resolved so the classic JSX transform used
+// in the test environment can find React at runtime.
+void React;
 
 export interface TrackedButtonProps
   extends ButtonHTMLAttributes<HTMLButtonElement> {
