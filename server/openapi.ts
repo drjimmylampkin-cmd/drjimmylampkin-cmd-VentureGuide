@@ -940,6 +940,19 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         },
       },
     },
+    "/admin/capabilities": {
+      get: {
+        tags: ["Admin"],
+        summary: "Capability health report",
+        description:
+          "Returns each registered platform capability with its required env vars, missing env vars, and a status (ready/degraded/disabled).",
+        responses: {
+          "200": { description: "Capability statuses" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
     "/formation/plan": {
       post: {
         tags: ["Formation"],

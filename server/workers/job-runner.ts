@@ -2,16 +2,27 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { db } from "../db";
 import { jobs } from "@shared/schema";
 import { captureException, captureMessage } from "../lib/observability";
+import { refreshFundingOptionsFromVerifiedCandidates } from "../engines/funding/funding-refresh-engine";
+import { refreshResourcesFromVerifiedCandidates } from "../engines/resources/resource-refresh-engine";
 
 type JobRow = typeof jobs.$inferSelect;
 
 export type JobHandler = (job: JobRow) => Promise<Record<string, unknown>>;
 
 const handlers: Record<string, JobHandler> = {
-  "content.refresh": async () => ({
-    refreshed: true,
-    at: new Date().toISOString(),
-  }),
+  "funding.refresh": async () => {
+    const result = await refreshFundingOptionsFromVerifiedCandidates();
+    return result as unknown as Record<string, unknown>;
+  },
+  "resources.refresh": async () => {
+    const result = await refreshResourcesFromVerifiedCandidates();
+    return result as unknown as Record<string, unknown>;
+  },
+  "content.refresh": async () => {
+    const funding = await refreshFundingOptionsFromVerifiedCandidates();
+    const resources = await refreshResourcesFromVerifiedCandidates();
+    return { funding, resources } as unknown as Record<string, unknown>;
+  },
   "compliance.reminders": async () => ({
     checked: true,
     at: new Date().toISOString(),

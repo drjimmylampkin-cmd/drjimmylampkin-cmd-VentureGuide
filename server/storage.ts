@@ -11,6 +11,9 @@ import {
   type SavedDocument,
   type ComplianceReminder,
   type ChecklistProgress,
+  type FormationLaunchPackage,
+  type FundingProfile,
+  type SavedFundingOption,
 } from "@shared/schema";
 import { db } from "./db";
 import {
@@ -25,6 +28,9 @@ import {
   savedDocuments,
   complianceReminders,
   checklistProgress,
+  formationLaunchPackages,
+  fundingProfiles,
+  savedFundingOptions,
 } from "@shared/schema";
 import { eq, and, sql, desc } from "drizzle-orm";
 
@@ -97,6 +103,38 @@ export interface IStorage {
 
   // Checklist Progress
   getChecklistProgress(userId: string): Promise<ChecklistProgress | undefined>;
+
+  // Formation Launch Packages
+  createFormationPackage(
+    input: typeof formationLaunchPackages.$inferInsert,
+  ): Promise<FormationLaunchPackage>;
+  listFormationPackages(
+    userId: string,
+    opts?: PaginationOptions,
+  ): Promise<PaginatedResult<FormationLaunchPackage>>;
+  getFormationPackage(
+    id: number,
+    userId: string,
+  ): Promise<FormationLaunchPackage | undefined>;
+  deleteFormationPackage(id: number, userId: string): Promise<boolean>;
+
+  // Saved Documents (writes)
+  deleteSavedDocument(id: number, userId: string): Promise<boolean>;
+
+  // Funding Profiles & Saved Funding Options
+  upsertFundingProfile(
+    userId: string,
+    input: Partial<typeof fundingProfiles.$inferInsert>,
+  ): Promise<FundingProfile>;
+  saveFundingOption(
+    userId: string,
+    fundingOptionId: number,
+    notes?: string,
+  ): Promise<SavedFundingOption>;
+  deleteSavedFundingOption(
+    userId: string,
+    fundingOptionId: number,
+  ): Promise<boolean>;
 }
 
 function normalizePagination(opts?: PaginationOptions) {
@@ -308,6 +346,166 @@ export class DbStorage implements IStorage {
       .where(eq(checklistProgress.userId, userId))
       .limit(1);
     return progress;
+  }
+
+  async createFormationPackage(
+    input: typeof formationLaunchPackages.$inferInsert,
+  ): Promise<FormationLaunchPackage> {
+    const [created] = await db
+      .insert(formationLaunchPackages)
+      .values(input)
+      .returning();
+    return created;
+  }
+
+  async listFormationPackages(
+    userId: string,
+    opts?: PaginationOptions,
+  ): Promise<PaginatedResult<FormationLaunchPackage>> {
+    const { limit, offset } = normalizePagination(opts);
+    const [data, [{ count }]] = await Promise.all([
+      db
+        .select()
+        .from(formationLaunchPackages)
+        .where(eq(formationLaunchPackages.userId, userId))
+        .orderBy(desc(formationLaunchPackages.createdAt))
+        .limit(limit)
+        .offset(offset),
+      db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(formationLaunchPackages)
+        .where(eq(formationLaunchPackages.userId, userId)),
+    ]);
+    return { data, total: count, limit, offset };
+  }
+
+  async getFormationPackage(
+    id: number,
+    userId: string,
+  ): Promise<FormationLaunchPackage | undefined> {
+    const [record] = await db
+      .select()
+      .from(formationLaunchPackages)
+      .where(
+        and(
+          eq(formationLaunchPackages.id, id),
+          eq(formationLaunchPackages.userId, userId),
+        ),
+      )
+      .limit(1);
+    return record;
+  }
+
+  async deleteFormationPackage(
+    id: number,
+    userId: string,
+  ): Promise<boolean> {
+    const [deleted] = await db
+      .delete(formationLaunchPackages)
+      .where(
+        and(
+          eq(formationLaunchPackages.id, id),
+          eq(formationLaunchPackages.userId, userId),
+        ),
+      )
+      .returning({ id: formationLaunchPackages.id });
+    return Boolean(deleted);
+  }
+
+  async deleteSavedDocument(id: number, userId: string): Promise<boolean> {
+    const [deleted] = await db
+      .delete(savedDocuments)
+      .where(
+        and(eq(savedDocuments.id, id), eq(savedDocuments.userId, userId)),
+      )
+      .returning({ id: savedDocuments.id });
+    return Boolean(deleted);
+  }
+
+  async upsertFundingProfile(
+    userId: string,
+    input: Partial<typeof fundingProfiles.$inferInsert>,
+  ): Promise<FundingProfile> {
+    const [existing] = await db
+      .select()
+      .from(fundingProfiles)
+      .where(eq(fundingProfiles.userId, userId))
+      .limit(1);
+
+    if (existing) {
+      const [updated] = await db
+        .update(fundingProfiles)
+        .set({ ...input, updatedAt: new Date() })
+        .where(eq(fundingProfiles.userId, userId))
+        .returning();
+      return updated;
+    }
+
+    const [created] = await db
+      .insert(fundingProfiles)
+      .values({
+        userId,
+        preferredCategories: [],
+        profileData: {},
+        ...input,
+      })
+      .returning();
+    return created;
+  }
+
+  async saveFundingOption(
+    userId: string,
+    fundingOptionId: number,
+    notes?: string,
+  ): Promise<SavedFundingOption> {
+    const [existing] = await db
+      .select()
+      .from(savedFundingOptions)
+      .where(
+        and(
+          eq(savedFundingOptions.userId, userId),
+          eq(savedFundingOptions.fundingOptionId, fundingOptionId),
+        ),
+      )
+      .limit(1);
+
+    if (existing) {
+      if (notes && notes !== existing.notes) {
+        const [updated] = await db
+          .update(savedFundingOptions)
+          .set({ notes })
+          .where(eq(savedFundingOptions.id, existing.id))
+          .returning();
+        return updated;
+      }
+      return existing;
+    }
+
+    const [created] = await db
+      .insert(savedFundingOptions)
+      .values({
+        userId,
+        fundingOptionId,
+        notes: notes ?? null,
+      })
+      .returning();
+    return created;
+  }
+
+  async deleteSavedFundingOption(
+    userId: string,
+    fundingOptionId: number,
+  ): Promise<boolean> {
+    const [deleted] = await db
+      .delete(savedFundingOptions)
+      .where(
+        and(
+          eq(savedFundingOptions.userId, userId),
+          eq(savedFundingOptions.fundingOptionId, fundingOptionId),
+        ),
+      )
+      .returning({ id: savedFundingOptions.id });
+    return Boolean(deleted);
   }
 }
 

@@ -17,6 +17,7 @@ export type RouteAuthPolicy =
   | "developer";
 
 export type RouteFeature =
+  | "capabilities"
   | "health"
   | "auth"
   | "conversation"
@@ -75,6 +76,10 @@ export const routeContracts: ReadonlyArray<RouteContract> = [
   { method: "GET", path: "/api/conversations/:id/messages", auth: "user", feature: "conversation", implemented: true, tested: true },
   { method: "POST", path: "/api/conversations/:id/messages", auth: "user", feature: "conversation", implemented: true, tested: true },
   { method: "POST", path: "/api/conversations/:id/handoff", auth: "user", feature: "conversation", implemented: true, tested: true },
+
+  // Capability registry
+  { method: "GET", path: "/api/admin/capabilities", auth: "admin", feature: "capabilities", implemented: true, tested: true },
+  { method: "GET", path: "/api/admin/route-contracts", auth: "admin", feature: "admin", implemented: true, tested: true },
 
   // API docs
   { method: "GET", path: "/docs", auth: "public", feature: "docs", implemented: true, tested: false },

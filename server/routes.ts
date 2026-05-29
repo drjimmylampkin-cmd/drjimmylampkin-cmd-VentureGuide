@@ -28,6 +28,7 @@ import { registerImageRoutes } from "./replit_integrations/image";
 import { registerFormationRoutes } from "./routes/formation";
 import { registerComplianceRequirementRoutes } from "./routes/compliance-requirements";
 import { routeContracts } from "./route-contracts";
+import { getCapabilityStatuses, summarizeCapabilities } from "./capabilities";
 import { hasDatabaseConfig, hasOpenAIConfig } from "./startupTasks";
 
 const apiLimiter = rateLimit({
@@ -180,6 +181,22 @@ export async function registerRoutes(
       res.json({
         data: routeContracts,
         count: routeContracts.length,
+        timestamp: new Date().toISOString(),
+      });
+    },
+  );
+
+  // ── Capability health (admin/developer) ───────────────────────────────────
+  app.get(
+    "/api/admin/capabilities",
+    requireAdminOrDeveloper,
+    (_req: Request, res: Response) => {
+      const reports = getCapabilityStatuses();
+      res.json({
+        data: {
+          capabilities: reports,
+          summary: summarizeCapabilities(reports),
+        },
         timestamp: new Date().toISOString(),
       });
     },
