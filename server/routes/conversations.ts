@@ -195,18 +195,47 @@ export function registerConversationRoutes(app: Express): void {
           chatMessages.push({ role: "system", content: contextInfo });
         }
 
+        // IMPORTANT: validate the AI provider BEFORE switching to SSE.
+        // Once SSE headers are sent, we cannot safely send a JSON error body
+        // back to the client. The earlier version of this handler set the
+        // event-stream headers first and then tried to return a 503 JSON
+        // response, which produced a malformed HTTP response. Keep all
+        // failure-mode responses above this line.
+        const openai = getOpenAIClient();
+        if (!openai) {
+          await conversationService.saveAssistantMessage(
+            conversationId,
+            "AI chat is currently unavailable because the AI provider is not configured.",
+          );
+          return res.status(503).json({
+            ok: false,
+            error: {
+              code: "SERVICE_DEGRADED",
+              message: "AI service unavailable",
+              details:
+                "OPENAI_API_KEY (or AI_INTEGRATIONS_OPENAI_API_KEY) is not configured.",
+            },
+            meta: {
+              requestId: (req as Request & { requestId?: string }).requestId,
+              timestamp: new Date().toISOString(),
+              degraded: true,
+              provenance: {
+                aiMode: "disabled",
+                purpose: "chat",
+                generatedAt: new Date().toISOString(),
+                confidence: "low",
+                warnings: [
+                  "OPENAI_API_KEY (or AI_INTEGRATIONS_OPENAI_API_KEY) is not configured.",
+                ],
+                citations: [],
+              },
+            },
+          });
+        }
+
         res.setHeader("Content-Type", "text/event-stream");
         res.setHeader("Cache-Control", "no-cache");
         res.setHeader("Connection", "keep-alive");
-
-        const openai = getOpenAIClient();
-        if (!openai) {
-          return res.status(503).json({
-            error: "AI service unavailable",
-            details:
-              "OPENAI_API_KEY (or AI_INTEGRATIONS_OPENAI_API_KEY) is not configured.",
-          });
-        }
 
         const AI_STREAM_TIMEOUT_MS = 60_000;
         const streamAbort = new AbortController();
@@ -264,7 +293,24 @@ export function registerConversationRoutes(app: Express): void {
 
         trackUsage("gpt-4.1", 0, Math.ceil(sanitized.length / 4));
 
-        res.write(`data: ${JSON.stringify({ done: true, userMessage })}\n\n`);
+        res.write(
+          `data: ${JSON.stringify({
+            done: true,
+            userMessage,
+            provenance: {
+              aiMode: "live",
+              provider: "openai",
+              model: process.env.OPENAI_MODEL || "gpt-4.1",
+              purpose: "chat",
+              generatedAt: new Date().toISOString(),
+              confidence: "medium",
+              warnings: [
+                "AI output is informational and should be reviewed before use.",
+              ],
+              citations: [],
+            },
+          })}\n\n`,
+        );
         res.end();
       } catch (error) {
         captureException(error, "route.Error sending message");

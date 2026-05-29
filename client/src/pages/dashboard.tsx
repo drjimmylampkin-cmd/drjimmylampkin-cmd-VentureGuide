@@ -13,6 +13,7 @@ import { Link, useLocation } from "wouter";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { stripeApi } from "@/lib/api";
+import { trackAction } from "@/lib/actions";
 
 interface WizardProgressData {
   id: number;
@@ -87,6 +88,13 @@ export default function Dashboard() {
   }, []);
 
   const handleUpgrade = async () => {
+    void trackAction({
+      actionType: "stripe_checkout_click",
+      targetType: "stripe",
+      targetId: "checkout",
+      source: "dashboard",
+      placement: "dashboard_upgrade_cta",
+    });
     setUpgrading(true);
     try {
       const { url } = await stripeApi.createCheckoutSession();
@@ -98,6 +106,13 @@ export default function Dashboard() {
 
   const [managingSubscription, setManagingSubscription] = useState(false);
   const handleManageSubscription = async () => {
+    void trackAction({
+      actionType: "stripe_portal_click",
+      targetType: "stripe",
+      targetId: "billing_portal",
+      source: "dashboard",
+      placement: "dashboard_billing_cta",
+    });
     setManagingSubscription(true);
     try {
       const { url } = await stripeApi.createPortalSession();
@@ -159,6 +174,14 @@ export default function Dashboard() {
   });
 
   const handleDownload = (doc: SavedDocumentData) => {
+    void trackAction({
+      actionType: "document_download",
+      targetType: "document",
+      targetId: String(doc.id),
+      source: "dashboard",
+      placement: "dashboard_documents_list",
+      metadata: { format: "txt" },
+    });
     window.location.href = `/api/user/documents/${doc.id}/download?format=txt`;
   };
 

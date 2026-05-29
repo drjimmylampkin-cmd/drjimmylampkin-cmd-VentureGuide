@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Check, ExternalLink, Loader2, Handshake, Shield, Landmark, CreditCard, FileText, PiggyBank, Star, Building2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { trackAction } from "@/lib/actions";
 
 const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   "Registered Agent": Shield,
@@ -184,9 +185,20 @@ export default function Partners() {
                       )}
 
                       <a
-                        href={`/api/partners/${partner.id}/redirect?ref=partners`}
+                        href={`/api/partners/${partner.id}/redirect?ref=partners&placement=partner_card&campaign=${encodeURIComponent(partner.category)}`}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => {
+                          void trackAction({
+                            actionType: "partner_click",
+                            targetType: "partner",
+                            targetId: String(partner.id),
+                            source: "partners",
+                            placement: "partner_card",
+                            campaign: partner.category,
+                            metadata: { partnerName: partner.name },
+                          });
+                        }}
                       >
                         <Button className="w-full gap-2">
                           Visit {partner.name}

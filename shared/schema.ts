@@ -421,6 +421,220 @@ export const stripeEvents = pgTable("stripe_events", {
 
 export type StripeEvent = typeof stripeEvents.$inferSelect;
 
+export const aiRuns = pgTable(
+  "ai_runs",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    userId: varchar("user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    purpose: text("purpose").notNull(),
+    provider: text("provider"),
+    model: text("model"),
+    aiMode: text("ai_mode").notNull(),
+    status: text("status").notNull().default("completed"),
+    inputHash: text("input_hash"),
+    outputHash: text("output_hash"),
+    promptTokens: integer("prompt_tokens"),
+    completionTokens: integer("completion_tokens"),
+    totalTokens: integer("total_tokens"),
+    latencyMs: integer("latency_ms"),
+    warnings: jsonb("warnings").notNull().$type<string[]>().default([]),
+    metadata: jsonb("metadata")
+      .notNull()
+      .$type<Record<string, unknown>>()
+      .default({}),
+    error: text("error"),
+    createdAt: timestamp("created_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    index("ai_runs_user_id_idx").on(table.userId),
+    index("ai_runs_purpose_idx").on(table.purpose),
+    index("ai_runs_created_at_idx").on(table.createdAt),
+  ],
+);
+
+export type AiRun = typeof aiRuns.$inferSelect;
+
+export const aiTutorSessions = pgTable(
+  "ai_tutor_sessions",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    userId: varchar("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    topic: text("topic").notNull(),
+    skillLevel: text("skill_level").notNull().default("beginner"),
+    goal: text("goal"),
+    status: text("status").notNull().default("active"),
+    progress: jsonb("progress")
+      .notNull()
+      .$type<Record<string, unknown>>()
+      .default({}),
+    createdAt: timestamp("created_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    updatedAt: timestamp("updated_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    index("ai_tutor_sessions_user_id_idx").on(table.userId),
+    index("ai_tutor_sessions_topic_idx").on(table.topic),
+  ],
+);
+
+export type AiTutorSession = typeof aiTutorSessions.$inferSelect;
+
+export const aiTutorMessages = pgTable(
+  "ai_tutor_messages",
+  {
+    id: serial("id").primaryKey(),
+    sessionId: varchar("session_id")
+      .notNull()
+      .references(() => aiTutorSessions.id, { onDelete: "cascade" }),
+    role: text("role").notNull(),
+    content: text("content").notNull(),
+    metadata: jsonb("metadata")
+      .notNull()
+      .$type<Record<string, unknown>>()
+      .default({}),
+    createdAt: timestamp("created_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    index("ai_tutor_messages_session_id_idx").on(table.sessionId),
+  ],
+);
+
+export type AiTutorMessage = typeof aiTutorMessages.$inferSelect;
+
+export const actionEvents = pgTable(
+  "action_events",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    userId: varchar("user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    anonymousKey: text("anonymous_key"),
+    sessionId: text("session_id"),
+    requestId: text("request_id"),
+    actionType: text("action_type").notNull(),
+    targetType: text("target_type").notNull(),
+    targetId: text("target_id"),
+    source: text("source"),
+    placement: text("placement"),
+    campaign: text("campaign"),
+    path: text("path"),
+    referrer: text("referrer"),
+    userAgent: text("user_agent"),
+    ipHash: text("ip_hash"),
+    metadata: jsonb("metadata")
+      .notNull()
+      .$type<Record<string, unknown>>()
+      .default({}),
+    createdAt: timestamp("created_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    index("action_events_user_id_idx").on(table.userId),
+    index("action_events_action_type_idx").on(table.actionType),
+    index("action_events_target_idx").on(table.targetType, table.targetId),
+    index("action_events_created_at_idx").on(table.createdAt),
+  ],
+);
+
+export type ActionEvent = typeof actionEvents.$inferSelect;
+
+export const outboundLinkEvents = pgTable(
+  "outbound_link_events",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    actionEventId: varchar("action_event_id").references(() => actionEvents.id, {
+      onDelete: "set null",
+    }),
+    userId: varchar("user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    anonymousKey: text("anonymous_key"),
+    targetType: text("target_type").notNull(),
+    targetId: text("target_id"),
+    destinationUrl: text("destination_url").notNull(),
+    destinationHost: text("destination_host").notNull(),
+    redirectStatus: integer("redirect_status").notNull().default(302),
+    blocked: boolean("blocked").notNull().default(false),
+    blockReason: text("block_reason"),
+    placement: text("placement"),
+    campaign: text("campaign"),
+    referrer: text("referrer"),
+    createdAt: timestamp("created_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    index("outbound_link_events_user_id_idx").on(table.userId),
+    index("outbound_link_events_target_idx").on(
+      table.targetType,
+      table.targetId,
+    ),
+    index("outbound_link_events_host_idx").on(table.destinationHost),
+    index("outbound_link_events_created_at_idx").on(table.createdAt),
+  ],
+);
+
+export type OutboundLinkEvent = typeof outboundLinkEvents.$inferSelect;
+
+export const actionRollups = pgTable(
+  "action_rollups",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    bucketStart: timestamp("bucket_start").notNull(),
+    bucketEnd: timestamp("bucket_end").notNull(),
+    granularity: text("granularity").notNull(), // hour | day | week | month
+    actionType: text("action_type"),
+    targetType: text("target_type"),
+    targetId: text("target_id"),
+    source: text("source"),
+    placement: text("placement"),
+    campaign: text("campaign"),
+    destinationHost: text("destination_host"),
+    eventCount: integer("event_count").notNull().default(0),
+    uniqueUsers: integer("unique_users").notNull().default(0),
+    anonymousUsers: integer("anonymous_users").notNull().default(0),
+    blockedCount: integer("blocked_count").notNull().default(0),
+    metadata: jsonb("metadata")
+      .notNull()
+      .$type<Record<string, unknown>>()
+      .default({}),
+    computedAt: timestamp("computed_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("action_rollups_unique_idx").on(
+      table.bucketStart,
+      table.bucketEnd,
+      table.granularity,
+      table.actionType,
+      table.targetType,
+      table.targetId,
+      table.source,
+      table.placement,
+      table.campaign,
+      table.destinationHost,
+    ),
+    index("action_rollups_bucket_idx").on(table.bucketStart, table.bucketEnd),
+    index("action_rollups_action_type_idx").on(table.actionType),
+    index("action_rollups_target_idx").on(table.targetType, table.targetId),
+  ],
+);
+
+export type ActionRollup = typeof actionRollups.$inferSelect;
+
 export const insertConversationSchema = createInsertSchema(conversations).omit({
   id: true,
   createdAt: true,

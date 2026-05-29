@@ -177,4 +177,73 @@ describe("document routes", () => {
       expect(response.body.data.title).toBe("Operating Agreement");
     });
   });
+
+  describe("GET /api/user/documents", () => {
+    function mockListChain(rows: any[]) {
+      vi.mocked(db.select).mockReturnValue({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            orderBy: vi.fn().mockResolvedValue(rows),
+          }),
+        }),
+      } as any);
+    }
+
+    it("requires authentication", async () => {
+      const response = await request(createApp()).get("/api/user/documents");
+      expect(response.status).toBe(401);
+    });
+
+    it("returns the authenticated user's saved documents", async () => {
+      mockListChain([{ id: 1, title: "Doc A" }, { id: 2, title: "Doc B" }]);
+      const response = await request(createApp("user_42")).get(
+        "/api/user/documents",
+      );
+      expect(response.status).toBe(200);
+      expect(response.body.data).toHaveLength(2);
+    });
+  });
+
+  describe("DELETE /api/user/documents/:id", () => {
+    function mockDeleteChain(returned: Array<{ id: number }>) {
+      vi.mocked((db as any).delete ??= vi.fn());
+      (db as any).delete = vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          returning: vi.fn().mockResolvedValue(returned),
+        }),
+      });
+    }
+
+    it("requires authentication", async () => {
+      const response = await request(createApp()).delete(
+        "/api/user/documents/1",
+      );
+      expect(response.status).toBe(401);
+    });
+
+    it("rejects non-integer IDs with 400", async () => {
+      const response = await request(createApp("user_42")).delete(
+        "/api/user/documents/abc",
+      );
+      expect(response.status).toBe(400);
+    });
+
+    it("returns 404 when the document does not belong to the user", async () => {
+      mockDeleteChain([]);
+      const response = await request(createApp("user_42")).delete(
+        "/api/user/documents/99",
+      );
+      expect(response.status).toBe(404);
+    });
+
+    it("returns success with the deleted id when ownership matches", async () => {
+      mockDeleteChain([{ id: 7 }]);
+      const response = await request(createApp("user_42")).delete(
+        "/api/user/documents/7",
+      );
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(response.body.id).toBe(7);
+    });
+  });
 });

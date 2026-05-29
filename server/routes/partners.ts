@@ -379,12 +379,73 @@ export function registerPartnerRoutes(app: Express): void {
 
       const referrer = (req.query.ref as string) || req.headers.referer || null;
 
+      // Legacy partner_clicks row, kept for back-compat with existing analytics.
       await db.insert(partnerClicks).values({
         partnerId: partner.id,
         referrerPage: referrer,
       });
 
-      res.redirect(302, partner.affiliateUrl);
+      // Unified action layer: validate destination, record action + outbound
+      // event, and only redirect if the URL passes safety checks. Imports are
+      // dynamic so partner route tests do not need to redeclare action-layer
+      // dependencies when only the partners table is under test.
+      const { validateUrlProtocol } = await import(
+        "../engines/actions/action-engine"
+      );
+      const {
+        recordActionEvent,
+        recordOutboundLinkEvent,
+      } = await import("../services/action-event.service");
+
+      // Partners are curated by admins so we use the protocol-only check —
+      // any new partner host doesn't need to be added to the global
+      // outbound allowlist. javascript:/data:/file: are still rejected.
+      const safety = validateUrlProtocol(partner.affiliateUrl);
+
+      const placement =
+        typeof req.query.placement === "string"
+          ? req.query.placement
+          : undefined;
+      const campaign =
+        typeof req.query.campaign === "string"
+          ? req.query.campaign
+          : undefined;
+
+      const action = await recordActionEvent(req, {
+        actionType: "partner_click",
+        targetType: "partner",
+        targetId: String(partner.id),
+        source: "partner_redirect",
+        placement,
+        campaign,
+        referrer: typeof referrer === "string" ? referrer : undefined,
+        metadata: {
+          partnerName: partner.name,
+          commissionType: partner.commissionType,
+          allowed: safety.allowed,
+        },
+      });
+
+      await recordOutboundLinkEvent({
+        req,
+        actionEventId: action?.id ?? null,
+        targetType: "partner",
+        targetId: String(partner.id),
+        destinationUrl: partner.affiliateUrl,
+        destinationHost: safety.host ?? "invalid",
+        blocked: !safety.allowed,
+        blockReason: safety.reason ?? null,
+        placement,
+        campaign,
+      });
+
+      if (!safety.allowed || !safety.url) {
+        return res
+          .status(400)
+          .json({ error: "Outbound link blocked", reason: safety.reason });
+      }
+
+      res.redirect(302, safety.url.toString());
     } catch (error) {
       captureException(error, "route.Error tracking partner click");
       res.status(500).json({ error: "Failed to redirect" });

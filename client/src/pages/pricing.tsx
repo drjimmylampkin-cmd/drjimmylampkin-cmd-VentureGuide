@@ -14,6 +14,7 @@ import { motion } from "framer-motion";
 import { Link } from "wouter";
 import { useAuth } from "@/lib/auth";
 import { stripeApi } from "@/lib/api";
+import { trackAction } from "@/lib/actions";
 import { useState } from "react";
 
 const FREE_FEATURES = [
@@ -90,6 +91,14 @@ export default function Pricing() {
   const [upgrading, setUpgrading] = useState(false);
 
   const handleUpgrade = async () => {
+    void trackAction({
+      actionType: "stripe_checkout_click",
+      targetType: "stripe",
+      targetId: "checkout",
+      source: "pricing",
+      placement: "pricing_cta",
+    });
+
     if (!user) {
       window.location.href = "/register";
       return;

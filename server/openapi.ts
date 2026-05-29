@@ -62,47 +62,91 @@ export const openApiSpec: OpenAPIV3_1.Document = {
       },
       FundingOption: {
         type: "object",
+        description:
+          "Matches the funding_options table in shared/schema.ts. Note: `active` is currently stored as a text column ('true'/'false') pending the boolean migration; a boolean mirror column `active_bool` is in place for the future cutover.",
         properties: {
           id: { type: "integer" },
           name: { type: "string" },
-          type: { type: "string" },
+          category: { type: "string" },
+          iconType: { type: "string" },
           description: { type: "string" },
-          amount: { type: "string" },
-          requirements: { type: "string" },
-          applicationUrl: { type: "string" },
-          deadline: { type: "string" },
+          features: { type: "array", items: { type: "string" } },
+          ctaText: { type: "string" },
+          url: { type: "string", format: "uri" },
+          sourceAuthority: { type: "string" },
+          active: { type: "string", enum: ["true", "false"] },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
         },
       },
       Resource: {
         type: "object",
+        description: "Matches the resources table in shared/schema.ts.",
         properties: {
           id: { type: "integer" },
           title: { type: "string" },
+          type: { type: "string" },
+          format: { type: "string" },
           description: { type: "string" },
-          category: { type: "string" },
-          url: { type: "string" },
-          isFree: { type: "boolean" },
+          url: { type: "string", format: "uri" },
+          sourceAuthority: { type: "string" },
+          active: { type: "string", enum: ["true", "false"] },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
         },
       },
       DocumentTemplate: {
         type: "object",
+        description: "Matches the document_templates table in shared/schema.ts.",
         properties: {
           id: { type: "integer" },
+          slug: { type: "string" },
           name: { type: "string" },
           description: { type: "string" },
           category: { type: "string" },
-          proOnly: { type: "boolean" },
+          proOnly: { type: "string", enum: ["true", "false"] },
+          inputFields: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["name", "label", "type", "required"],
+              properties: {
+                name: { type: "string" },
+                label: { type: "string" },
+                type: {
+                  type: "string",
+                  enum: ["text", "textarea", "select", "number"],
+                },
+                placeholder: { type: "string" },
+                required: { type: "boolean" },
+                options: { type: "array", items: { type: "string" } },
+              },
+            },
+          },
+          active: { type: "string", enum: ["true", "false"] },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
         },
       },
       Partner: {
         type: "object",
+        description: "Matches the partners table in shared/schema.ts.",
         properties: {
           id: { type: "integer" },
           name: { type: "string" },
+          category: { type: "string" },
           description: { type: "string" },
           logoUrl: { type: "string" },
-          websiteUrl: { type: "string" },
-          category: { type: "string" },
+          affiliateUrl: { type: "string", format: "uri" },
+          regularUrl: { type: "string", format: "uri" },
+          commissionType: { type: "string" },
+          recommended: { type: "string", enum: ["true", "false"] },
+          recommendedReason: { type: "string" },
+          wizardSteps: { type: "array", items: { type: "integer" } },
+          features: { type: "array", items: { type: "string" } },
+          active: { type: "string", enum: ["true", "false"] },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
         },
       },
       WizardProgress: {
@@ -579,14 +623,34 @@ export const openApiSpec: OpenAPIV3_1.Document = {
       post: {
         tags: ["Documents"],
         summary: "Generate a document from a template (Pro)",
+        description:
+          "Body shape matches the route's Zod validator in server/routes/documents.ts. Response includes the generated document plus AI provenance and a `saved` flag indicating whether it was persisted to the user's library.",
         requestBody: {
           required: true,
-          content: { "application/json": { schema: { type: "object", required: ["slug", "inputs"], properties: { slug: { type: "string" }, inputs: { type: "object" } } } } },
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["templateSlug", "inputs"],
+                properties: {
+                  templateSlug: { type: "string", minLength: 1 },
+                  inputs: {
+                    type: "object",
+                    additionalProperties: { type: "string" },
+                  },
+                },
+              },
+            },
+          },
         },
         responses: {
-          "201": { description: "Generated document" },
+          "200": { description: "Generated document with provenance" },
+          "201": { description: "Generated document with provenance (legacy success status)" },
+          "400": { description: "Validation error or missing required field" },
           "401": { description: "Unauthenticated" },
           "403": { description: "Pro subscription required" },
+          "404": { description: "Template not found" },
+          "503": { description: "AI provider degraded or disabled" },
         },
       },
     },
@@ -925,6 +989,387 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         tags: ["Admin"],
         summary: "List tool usage counters",
         responses: { "200": { description: "Usage rows" } },
+      },
+    },
+    "/admin/route-contracts": {
+      get: {
+        tags: ["Admin"],
+        summary: "List the authoritative HTTP route contract manifest",
+        description:
+          "Returns the inventory of routes the platform commits to expose. Useful for confirming feature completeness in production.",
+        responses: {
+          "200": { description: "Route contract manifest" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/admin/capabilities": {
+      get: {
+        tags: ["Admin"],
+        summary: "Capability health report",
+        description:
+          "Returns each registered platform capability with its required env vars, missing env vars, and a status (ready/degraded/disabled).",
+        responses: {
+          "200": { description: "Capability statuses" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/actions/track": {
+      post: {
+        tags: ["Actions"],
+        summary: "Record a user action event",
+        description:
+          "Unified click/CTA/form/wizard/document tracking. Anonymous-keyed and never blocks user UX on the client side.",
+        responses: {
+          "201": { description: "Action recorded" },
+          "202": { description: "Tracking failed (non-blocking)" },
+          "400": { description: "Validation error" },
+        },
+      },
+    },
+    "/actions/outbound": {
+      get: {
+        tags: ["Actions"],
+        summary: "Safety-checked outbound redirect",
+        description:
+          "Resolves partner/funding_option/resource targets to their stored URL, validates the destination, records action + outbound events, then 302-redirects when allowed.",
+        parameters: [
+          { name: "targetType", in: "query", required: true, schema: { type: "string" } },
+          { name: "targetId", in: "query", required: false, schema: { type: "string" } },
+          { name: "url", in: "query", required: true, schema: { type: "string", format: "uri" } },
+          { name: "placement", in: "query", required: false, schema: { type: "string" } },
+          { name: "campaign", in: "query", required: false, schema: { type: "string" } },
+          { name: "source", in: "query", required: false, schema: { type: "string" } },
+        ],
+        responses: {
+          "302": { description: "Redirect to validated destination" },
+          "400": { description: "Outbound link blocked" },
+        },
+      },
+    },
+    "/admin/actions/recent": {
+      get: {
+        tags: ["Admin"],
+        summary: "Recent action events (admin/developer)",
+        parameters: [
+          { name: "limit", in: "query", required: false, schema: { type: "integer", minimum: 1, maximum: 500 } },
+        ],
+        responses: {
+          "200": { description: "Recent events" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/admin/actions/rollups": {
+      get: {
+        tags: ["Admin"],
+        summary: "Read pre-computed action rollup rows",
+        description:
+          "Returns rows from action_rollups, filtered by granularity and optional dimension filters. Backed by the action-rollup worker which upserts rollups hourly/daily.",
+        parameters: [
+          { name: "granularity", in: "query", required: false, schema: { type: "string", enum: ["hour", "day", "week", "month"] } },
+          { name: "from", in: "query", required: false, schema: { type: "string", format: "date-time" } },
+          { name: "to", in: "query", required: false, schema: { type: "string", format: "date-time" } },
+          { name: "actionType", in: "query", required: false, schema: { type: "string" } },
+          { name: "targetType", in: "query", required: false, schema: { type: "string" } },
+          { name: "targetId", in: "query", required: false, schema: { type: "string" } },
+          { name: "campaign", in: "query", required: false, schema: { type: "string" } },
+          { name: "placement", in: "query", required: false, schema: { type: "string" } },
+        ],
+        responses: {
+          "200": { description: "Rollup rows" },
+          "400": { description: "Validation error" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/admin/actions/rollups/recompute": {
+      post: {
+        tags: ["Admin"],
+        summary: "Force a recompute of the current hour and day buckets",
+        responses: {
+          "200": { description: "Recompute counts" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/admin/actions/summary": {
+      get: {
+        tags: ["Admin"],
+        summary: "Action counts grouped by action_type and target_type",
+        responses: {
+          "200": { description: "Grouped counts" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/admin/actions/outbound": {
+      get: {
+        tags: ["Admin"],
+        summary: "Recent outbound link events (admin/developer)",
+        parameters: [
+          { name: "limit", in: "query", required: false, schema: { type: "integer", minimum: 1, maximum: 500 } },
+        ],
+        responses: {
+          "200": { description: "Outbound events" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/admin/actions/outbound/summary": {
+      get: {
+        tags: ["Admin"],
+        summary: "Outbound counts grouped by destination host with block totals",
+        responses: {
+          "200": { description: "Host-level rollup" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/admin/ai/status": {
+      get: {
+        tags: ["Admin"],
+        summary: "Admin AI status (LLM + agents)",
+        responses: {
+          "200": { description: "Status" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/admin/ai/runs": {
+      get: {
+        tags: ["Admin"],
+        summary: "List recent AI run audit rows",
+        parameters: [
+          { name: "limit", in: "query", required: false, schema: { type: "integer", minimum: 1, maximum: 500 } },
+        ],
+        responses: {
+          "200": { description: "AI run audit rows" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/ai/status": {
+      get: {
+        tags: ["AI"],
+        summary: "Public LLM configuration status",
+        responses: {
+          "200": { description: "AI status" },
+          "429": { description: "Rate limited" },
+        },
+      },
+    },
+    "/ai/agents": {
+      get: {
+        tags: ["AI"],
+        summary: "List registered AI agents",
+        responses: {
+          "200": { description: "Agents" },
+          "429": { description: "Rate limited" },
+        },
+      },
+    },
+    "/ai/agents/naming/run": {
+      post: {
+        tags: ["AI"],
+        summary: "Run the business naming agent",
+        responses: {
+          "200": { description: "Agent result" },
+          "400": { description: "Validation error" },
+          "429": { description: "Rate limited" },
+        },
+      },
+    },
+    "/ai/agents/tutor/run": {
+      post: {
+        tags: ["AI"],
+        summary: "Run the AI tutor agent directly",
+        responses: {
+          "200": { description: "Agent result" },
+          "400": { description: "Validation error" },
+          "429": { description: "Rate limited" },
+        },
+      },
+    },
+    "/ai/agents/funding_refresh/run": {
+      post: {
+        tags: ["AI"],
+        summary: "Run the funding refresh agent (admin/developer)",
+        responses: {
+          "200": { description: "Agent result" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+          "429": { description: "Rate limited" },
+        },
+      },
+    },
+    "/ai/agents/resources_refresh/run": {
+      post: {
+        tags: ["AI"],
+        summary: "Run the resources refresh agent (admin/developer)",
+        responses: {
+          "200": { description: "Agent result" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+          "429": { description: "Rate limited" },
+        },
+      },
+    },
+    "/ai/agents/pipeline": {
+      post: {
+        tags: ["AI"],
+        summary: "Run a pipeline of agents (admin/developer)",
+        responses: {
+          "200": { description: "Pipeline results" },
+          "400": { description: "Validation error" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+          "429": { description: "Rate limited" },
+        },
+      },
+    },
+    "/ai/tutor/sessions": {
+      post: {
+        tags: ["AI"],
+        summary: "Create a new AI tutor session",
+        responses: {
+          "201": { description: "Session created" },
+          "400": { description: "Validation error" },
+          "401": { description: "Unauthenticated" },
+          "429": { description: "Rate limited" },
+        },
+      },
+    },
+    "/ai/tutor/sessions/{id}": {
+      get: {
+        tags: ["AI"],
+        summary: "Fetch a tutor session and its messages",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+        responses: {
+          "200": { description: "Session" },
+          "401": { description: "Unauthenticated" },
+          "404": { description: "Session not found" },
+          "429": { description: "Rate limited" },
+        },
+      },
+    },
+    "/ai/tutor/sessions/{id}/messages": {
+      post: {
+        tags: ["AI"],
+        summary: "Send a user message to a tutor session",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string" } }],
+        responses: {
+          "200": { description: "Tutor reply" },
+          "400": { description: "Validation error" },
+          "401": { description: "Unauthenticated" },
+          "404": { description: "Session not found" },
+          "429": { description: "Rate limited" },
+          "503": { description: "AI degraded or disabled" },
+        },
+      },
+    },
+    "/formation/plan": {
+      post: {
+        tags: ["Formation"],
+        summary: "Build and persist a formation launch plan",
+        description:
+          "Produces a deterministic, engine-backed formation checklist for the supplied business and stores it as a launch package.",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["businessName", "stateAbbr", "entityType", "industry"],
+                properties: {
+                  businessName: { type: "string", minLength: 2 },
+                  stateAbbr: { type: "string", minLength: 2, maxLength: 2 },
+                  entityType: {
+                    type: "string",
+                    enum: ["LLC", "Corporation", "Nonprofit", "Sole Proprietorship"],
+                  },
+                  industry: { type: "string", minLength: 2 },
+                  owners: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      required: ["name", "ownershipPercent"],
+                      properties: {
+                        name: { type: "string" },
+                        ownershipPercent: { type: "number" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "201": { description: "Plan generated and persisted" },
+          "400": { description: "Validation error" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
+    "/formation/packages": {
+      get: {
+        tags: ["Formation"],
+        summary: "List the authenticated user's saved formation packages",
+        responses: {
+          "200": { description: "Saved packages" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
+    "/formation/packages/{id}": {
+      get: {
+        tags: ["Formation"],
+        summary: "Fetch one of the authenticated user's formation packages",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          "200": { description: "Package" },
+          "401": { description: "Unauthenticated" },
+          "404": { description: "Not found" },
+        },
+      },
+      delete: {
+        tags: ["Formation"],
+        summary: "Delete one of the authenticated user's formation packages",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          "200": { description: "Deleted" },
+          "401": { description: "Unauthenticated" },
+          "404": { description: "Not found" },
+        },
+      },
+    },
+    "/compliance/requirements": {
+      get: {
+        tags: ["Compliance"],
+        summary: "Build compliance requirements for a state and entity type",
+        description:
+          "Returns deterministic, engine-backed compliance items. Output includes mandatory verification warnings — not legal or tax advice.",
+        parameters: [
+          { name: "stateAbbr", in: "query", required: true, schema: { type: "string", minLength: 2, maxLength: 2 } },
+          { name: "entityType", in: "query", required: false, schema: { type: "string" } },
+        ],
+        responses: {
+          "200": { description: "Requirements" },
+          "400": { description: "Validation error" },
+          "404": { description: "State compliance profile not found" },
+        },
       },
     },
     "/user/checklist": {

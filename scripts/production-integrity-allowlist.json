@@ -48,6 +48,11 @@
       "file": "mobile/src/platform/offlineSync.ts",
       "pattern": "math-random",
       "reason": "Random suffix on offline-queue action ID; not security-sensitive."
+    },
+    {
+      "file": "mobile/src/shared/actions.ts",
+      "pattern": "math-random",
+      "reason": "Anonymous-key bucket id for mobile tracking; not a security identifier."
     }
   ],
   "fileExemptions": [

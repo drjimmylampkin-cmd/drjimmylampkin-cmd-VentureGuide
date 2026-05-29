@@ -25,6 +25,19 @@ import { requireAdminOrDeveloper } from "./middleware/auth";
 import { registerMobileRoutes } from "./routes/mobile";
 import { registerAdminRoutes } from "./routes/admin";
 import { registerImageRoutes } from "./replit_integrations/image";
+import { registerFormationRoutes } from "./routes/formation";
+import { registerComplianceRequirementRoutes } from "./routes/compliance-requirements";
+import { registerAiRoutes } from "./routes/ai";
+import { registerAiTutorRoutes } from "./routes/ai-tutor";
+import { registerAiAgentRoutes } from "./routes/ai-agents";
+import { registerAdminAiRoutes } from "./routes/admin-ai";
+import { registerAgentCompatRoutes } from "./routes/agents";
+import { registerActionRoutes } from "./routes/actions";
+import { registerAdminActionRoutes } from "./routes/admin-actions";
+import { registerAdminActionRollupRoutes } from "./routes/admin-action-rollups";
+import { aiHeavyRouteLimiter, aiRouteLimiter } from "./middleware/ai-rate-limit";
+import { routeContracts } from "./route-contracts";
+import { getCapabilityStatuses, summarizeCapabilities } from "./capabilities";
 import { hasDatabaseConfig, hasOpenAIConfig } from "./startupTasks";
 
 const apiLimiter = rateLimit({
@@ -166,6 +179,55 @@ export async function registerRoutes(
   registerMobileRoutes(app);
   registerAdminRoutes(app);
   registerImageRoutes(app);
+  registerFormationRoutes(app);
+  registerComplianceRequirementRoutes(app);
+
+  // ── AI surface ────────────────────────────────────────────────────────────
+  // Lighter limiter on read/status routes; heavier limiter on agent runs
+  // and pipeline executions that fan out to multiple LLM calls.
+  app.use("/api/ai", aiRouteLimiter);
+  app.use("/api/ai/agents", aiHeavyRouteLimiter);
+  registerAiRoutes(app);
+  registerAiTutorRoutes(app);
+  registerAiAgentRoutes(app);
+  registerAdminAiRoutes(app);
+
+  // ── Legacy /api/agents/* compatibility for the existing web client ────────
+  registerAgentCompatRoutes(app);
+
+  // ── Unified click/action tracking surface ─────────────────────────────────
+  registerActionRoutes(app);
+  registerAdminActionRoutes(app);
+  registerAdminActionRollupRoutes(app);
+
+  // ── Route contract manifest (admin/developer) ─────────────────────────────
+  app.get(
+    "/api/admin/route-contracts",
+    requireAdminOrDeveloper,
+    (_req: Request, res: Response) => {
+      res.json({
+        data: routeContracts,
+        count: routeContracts.length,
+        timestamp: new Date().toISOString(),
+      });
+    },
+  );
+
+  // ── Capability health (admin/developer) ───────────────────────────────────
+  app.get(
+    "/api/admin/capabilities",
+    requireAdminOrDeveloper,
+    (_req: Request, res: Response) => {
+      const reports = getCapabilityStatuses();
+      res.json({
+        data: {
+          capabilities: reports,
+          summary: summarizeCapabilities(reports),
+        },
+        timestamp: new Date().toISOString(),
+      });
+    },
+  );
 
   // ── API Docs (Swagger UI) ──────────────────────────────────────────────────
   app.use(

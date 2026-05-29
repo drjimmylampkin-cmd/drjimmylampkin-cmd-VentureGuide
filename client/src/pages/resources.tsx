@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FileText, ExternalLink, Search, Loader2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
+import { trackAction } from "@/lib/actions";
 
 interface ResourceAPI {
   id: number;
@@ -101,11 +102,22 @@ export default function Resources() {
                 <CardContent>
                   <div className="flex items-center justify-between mt-4">
                     <span className="text-sm text-slate-500 dark:text-slate-400">{item.format}</span>
-                    <a 
-                      href={item.url} 
-                      target="_blank" 
+                    <a
+                      href={item.url}
+                      target="_blank"
                       rel="noopener noreferrer"
                       data-testid={`link-resource-${i}`}
+                      onClick={() => {
+                        void trackAction({
+                          actionType: "resource_click",
+                          targetType: "resource",
+                          targetId: String(item.id),
+                          source: "resources",
+                          placement: "resource_card",
+                          campaign: item.type,
+                          metadata: { href: item.url, format: item.format },
+                        });
+                      }}
                     >
                       <Button variant="outline" size="sm" className="gap-2">
                         <ExternalLink className="h-4 w-4" /> Open

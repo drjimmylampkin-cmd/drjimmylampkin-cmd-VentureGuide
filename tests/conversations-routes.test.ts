@@ -170,6 +170,28 @@ describe("conversations routes", () => {
     });
   });
 
+  describe("POST /api/conversations/:id/messages — SSE ordering", () => {
+    it("returns a JSON 503 envelope when AI is unavailable, without setting SSE headers", async () => {
+      // The mocked conversation.service exports `openai: null`, which makes
+      // getOpenAIClient() inside conversations.ts return null. Regression
+      // guard: the handler must reject BEFORE switching to SSE so the
+      // client gets a parseable JSON body and not a malformed event stream.
+      const response = await request(createApp("user_a"))
+        .post("/api/conversations/7/messages")
+        .send({ content: "hello" });
+
+      expect(response.status).toBe(503);
+      expect(response.headers["content-type"] ?? "").not.toContain(
+        "text/event-stream",
+      );
+      expect(response.body.ok).toBe(false);
+      expect(response.body.error.code).toBe("SERVICE_DEGRADED");
+      expect(response.body.meta.provenance.aiMode).toBe("disabled");
+      expect(response.body.meta.provenance.purpose).toBe("chat");
+      expect(saveAssistantMessageMock).toHaveBeenCalled();
+    });
+  });
+
   describe("POST /api/conversations/:id/handoff", () => {
     it("returns 404 for unknown conversation id once db lookup fails (mocked to return rows here)", async () => {
       const response = await request(createApp("user_a")).post("/api/conversations/7/handoff");
