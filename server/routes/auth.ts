@@ -7,7 +7,7 @@ import {
   createUser,
   getUserByEmail,
 } from "../auth";
-import { hasPermission } from "../roleConfig";
+import { requireAdminOrDeveloper } from "../middleware/auth";
 import { eq } from "drizzle-orm";
 import { eventBus } from "../lib/event-bus";
 import { captureException, captureMessage } from "../lib/observability";
@@ -296,30 +296,32 @@ export function registerAuthRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/users", async (req: Request, res: Response) => {
-    try {
-      const userRole = (req.session as any)?.userRole;
+  app.get(
+    "/api/users",
+    // DB-backed admin check — never trust the session role alone. The
+    // middleware re-reads the user's role from the database on every
+    // call so a role downgrade takes effect immediately, before the
+    // session cookie expires.
+    requireAdminOrDeveloper,
+    async (_req: Request, res: Response) => {
+      try {
+        const allUsers = await db
+          .select({
+            id: usersTable.id,
+            username: usersTable.username,
+            email: usersTable.email,
+            role: usersTable.role,
+            createdAt: usersTable.createdAt,
+          })
+          .from(usersTable);
 
-      if (!userRole || !hasPermission(userRole as any, "canManageUsers")) {
-        return res.status(403).json({ error: "Insufficient permissions" });
+        res.json({ users: allUsers });
+      } catch (error) {
+        captureException(error, "route.Error fetching users");
+        res.status(500).json({ error: "Failed to fetch users" });
       }
-
-      const allUsers = await db
-        .select({
-          id: usersTable.id,
-          username: usersTable.username,
-          email: usersTable.email,
-          role: usersTable.role,
-          createdAt: usersTable.createdAt,
-        })
-        .from(usersTable);
-
-      res.json({ users: allUsers });
-    } catch (error) {
-      captureException(error, "route.Error fetching users");
-      res.status(500).json({ error: "Failed to fetch users" });
-    }
-  });
+    },
+  );
 
   app.post("/api/auth/forgot-password", async (req: Request, res: Response) => {
     const requestId = (req as Request & { requestId?: string }).requestId;
@@ -447,13 +449,10 @@ export function registerAuthRoutes(app: Express): void {
 
   app.get(
     "/api/auth/password-reset-preview",
+    // DB-backed admin check — see /api/users above for rationale.
+    requireAdminOrDeveloper,
     async (req: Request, res: Response) => {
       try {
-        const userRole = (req.session as any)?.userRole;
-        if (!userRole || !hasPermission(userRole as any, "canManageUsers")) {
-          return res.status(403).json({ error: "Insufficient permissions" });
-        }
-
         const email =
           typeof req.query.email === "string"
             ? req.query.email.trim().toLowerCase()

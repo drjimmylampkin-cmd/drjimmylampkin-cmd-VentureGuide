@@ -19,6 +19,7 @@ import { registerWizardRoutes } from "./routes/wizard";
 import { registerStripeRoutes } from "./routes/stripe";
 import { registerChecklistRoutes } from "./routes/checklist";
 import { getMetricsSnapshot } from "./observability";
+import { renderPrometheusMetrics } from "./lib/metrics";
 import { getJob, listJobs, resumePendingJobs } from "./jobQueue";
 import { captureClientError } from "./lib/observability";
 import { requireAdminOrDeveloper } from "./middleware/auth";
@@ -124,6 +125,19 @@ export async function registerRoutes(
     requireAdminOrDeveloper,
     (_req: Request, res: Response) => {
       res.json(getMetricsSnapshot());
+    },
+  );
+
+  // Prometheus / OpenMetrics text-format scrape endpoint. Kept separate
+  // from /api/metrics so existing tools that read the JSON snapshot
+  // don't break, and so a scrape misconfiguration can't reveal the
+  // JSON internals.
+  app.get(
+    "/api/metrics.prom",
+    requireAdminOrDeveloper,
+    (_req: Request, res: Response) => {
+      res.type("text/plain; version=0.0.4; charset=utf-8");
+      res.send(renderPrometheusMetrics());
     },
   );
 

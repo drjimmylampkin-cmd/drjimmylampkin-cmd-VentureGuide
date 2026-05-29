@@ -309,6 +309,20 @@ export function registerStripeRoutes(app: Express): void {
         return res.status(400).set("Retry-After", "0").json({ error: "Invalid webhook signature" });
       }
     } else {
+      // Fail closed in production. Even if env validation should have
+      // caught the missing secret at boot, the webhook endpoint itself
+      // must refuse to apply side effects from an unsigned payload —
+      // spoofed events could promote a user to Pro or hand out credits.
+      if (runtimeEnv.NODE_ENV === "production") {
+        captureMessage(
+          "error",
+          "stripe.webhook",
+          "Rejecting Stripe webhook in production because STRIPE_WEBHOOK_SECRET is not configured.",
+        );
+        return res.status(500).json({
+          error: "Stripe webhook signing secret is not configured.",
+        });
+      }
       try {
         event = JSON.parse(rawBody.toString("utf8")) as Stripe.Event;
       } catch {

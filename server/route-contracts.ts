@@ -61,6 +61,7 @@ export const routeContracts: ReadonlyArray<RouteContract> = [
   { method: "GET", path: "/api/health", auth: "public", feature: "health", implemented: true, tested: true },
   { method: "GET", path: "/api/ready", auth: "public", feature: "health", implemented: true, tested: true },
   { method: "GET", path: "/api/metrics", auth: "admin", feature: "observability", implemented: true, tested: false },
+  { method: "GET", path: "/api/metrics.prom", auth: "admin", feature: "observability", implemented: true, tested: true },
   { method: "POST", path: "/api/observability/client-error", auth: "public", feature: "observability", implemented: true, tested: false },
 
   // Jobs

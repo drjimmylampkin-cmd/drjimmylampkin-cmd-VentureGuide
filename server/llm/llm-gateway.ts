@@ -97,12 +97,7 @@ function emptyResult(
   };
 }
 
-/**
- * Centralised LLM call. Every engine and agent should route through this
- * function so global policy, provenance, latency, and usage stats stay
- * consistent across the codebase.
- */
-export async function generateLLMText(
+async function generateLLMTextInner(
   input: LLMTextInput,
 ): Promise<LLMTextResult> {
   const startedAt = Date.now();
@@ -161,4 +156,38 @@ export async function generateLLMText(
       }),
     };
   }
+}
+
+/**
+ * Centralised LLM call. Every engine and agent should route through this
+ * function so global policy, provenance, latency, and usage stats stay
+ * consistent across the codebase. Each call is also persisted to
+ * ai_runs so admins have an audit trail of provider/model/mode, token
+ * usage, latency, and warnings for every invocation.
+ *
+ * Auditing is best-effort — recordAiRun() swallows its own failures
+ * via captureException, so a logging fault never blocks the live AI
+ * path.
+ */
+export async function generateLLMText(
+  input: LLMTextInput,
+): Promise<LLMTextResult> {
+  const result = await generateLLMTextInner(input);
+  // Lazy-import to avoid a circular dep through services that may pull
+  // the gateway directly. The gateway is the most-imported AI module,
+  // so keeping it import-free at module load matters.
+  const { recordAiRun } = await import("../services/ai-run.service");
+  await recordAiRun({
+    request: {
+      purpose: input.purpose,
+      messages: input.messages,
+    },
+    result,
+    metadata: { source: "llm-gateway" },
+    error:
+      result.provenance.aiMode !== "live"
+        ? result.provenance.warnings.join("; ") || undefined
+        : undefined,
+  });
+  return result;
 }
