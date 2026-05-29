@@ -31,6 +31,7 @@ import { registerAiRoutes } from "./routes/ai";
 import { registerAiTutorRoutes } from "./routes/ai-tutor";
 import { registerAiAgentRoutes } from "./routes/ai-agents";
 import { registerAdminAiRoutes } from "./routes/admin-ai";
+import { registerAgentCompatRoutes } from "./routes/agents";
 import { aiHeavyRouteLimiter, aiRouteLimiter } from "./middleware/ai-rate-limit";
 import { routeContracts } from "./route-contracts";
 import { getCapabilityStatuses, summarizeCapabilities } from "./capabilities";
@@ -187,6 +188,9 @@ export async function registerRoutes(
   registerAiTutorRoutes(app);
   registerAiAgentRoutes(app);
   registerAdminAiRoutes(app);
+
+  // ── Legacy /api/agents/* compatibility for the existing web client ────────
+  registerAgentCompatRoutes(app);
 
   // ── Route contract manifest (admin/developer) ─────────────────────────────
   app.get(

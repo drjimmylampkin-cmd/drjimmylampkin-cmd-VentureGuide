@@ -10,6 +10,7 @@ const ROUTE_FILES = [
   ...[
     "admin",
     "admin-ai",
+    "agents",
     "ai",
     "ai-agents",
     "ai-tutor",

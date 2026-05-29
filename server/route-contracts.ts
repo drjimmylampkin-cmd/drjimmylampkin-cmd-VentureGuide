@@ -47,6 +47,12 @@ export interface RouteContract {
   feature: RouteFeature;
   implemented: boolean;
   tested: boolean;
+  /**
+   * Set to true if the web or mobile client SDK calls this route. Drives
+   * the client/server drift check in tests/route-contracts.test.ts —
+   * any client-used route that lacks an implementation flag fails.
+   */
+  clientUsed?: boolean;
 }
 
 export const routeContracts: ReadonlyArray<RouteContract> = [
@@ -83,6 +89,15 @@ export const routeContracts: ReadonlyArray<RouteContract> = [
   // Capability registry
   { method: "GET", path: "/api/admin/capabilities", auth: "admin", feature: "capabilities", implemented: true, tested: true },
   { method: "GET", path: "/api/admin/route-contracts", auth: "admin", feature: "admin", implemented: true, tested: true },
+
+  // Legacy /api/agents/* compatibility surface (web client)
+  { method: "POST", path: "/api/agents/funding/refresh", auth: "admin", feature: "agents", implemented: true, tested: true, clientUsed: true },
+  { method: "POST", path: "/api/agents/resources/refresh", auth: "admin", feature: "agents", implemented: true, tested: true, clientUsed: true },
+  { method: "POST", path: "/api/agents/compliance/refresh", auth: "admin", feature: "agents", implemented: true, tested: true, clientUsed: true },
+
+  // Saved-document client surface
+  { method: "GET", path: "/api/user/documents", auth: "user", feature: "documents", implemented: true, tested: true, clientUsed: true },
+  { method: "DELETE", path: "/api/user/documents/:id", auth: "user", feature: "documents", implemented: true, tested: true, clientUsed: true },
 
   // AI surface
   { method: "GET", path: "/api/ai/status", auth: "public", feature: "ai", implemented: true, tested: true },

@@ -3,7 +3,7 @@ import type { Express, Request, Response } from "express";
 import { z } from "zod";
 import { db } from "../db";
 import { documentTemplates, savedDocuments } from "@shared/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, desc } from "drizzle-orm";
 import { generateDocument, seedDocumentTemplates } from "../documentGenerator";
 import { getUserById } from "../auth";
 import { getSessionUserId } from "./auth";
@@ -243,6 +243,48 @@ export function registerDocumentRoutes(app: Express): void {
     } catch (error) {
       captureException(error, "route.Error downloading document");
       res.status(500).json({ error: "Failed to download document" });
+    }
+  });
+
+  app.get("/api/user/documents", async (req: Request, res: Response) => {
+    try {
+      const userId = getSessionUserId(req);
+      if (!userId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const docs = await db
+        .select()
+        .from(savedDocuments)
+        .where(eq(savedDocuments.userId, userId))
+        .orderBy(desc(savedDocuments.createdAt));
+      res.json({ data: docs });
+    } catch (error) {
+      captureException(error, "route.Error listing user documents");
+      res.status(500).json({ error: "Failed to list documents" });
+    }
+  });
+
+  app.delete("/api/user/documents/:id", async (req: Request, res: Response) => {
+    try {
+      const userId = getSessionUserId(req);
+      if (!userId) {
+        return res.status(401).json({ error: "Authentication required" });
+      }
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ error: "Invalid document ID" });
+      }
+      const [deleted] = await db
+        .delete(savedDocuments)
+        .where(and(eq(savedDocuments.id, id), eq(savedDocuments.userId, userId)))
+        .returning({ id: savedDocuments.id });
+      if (!deleted) {
+        return res.status(404).json({ error: "Document not found" });
+      }
+      res.json({ success: true, id: deleted.id });
+    } catch (error) {
+      captureException(error, "route.Error deleting user document");
+      res.status(500).json({ error: "Failed to delete document" });
     }
   });
 }

@@ -31,4 +31,23 @@ describe("route contracts", () => {
       expect(policies.has(route.auth)).toBe(true);
     }
   });
+
+  it("does not contain client-used routes that are unimplemented", () => {
+    const drift = routeContracts.filter(
+      (route) => route.clientUsed && !route.implemented,
+    );
+    expect(drift).toEqual([]);
+  });
+
+  it("includes the routes the web client SDK calls", () => {
+    const keys = new Set(
+      routeContracts.map((route) => `${route.method} ${route.path}`),
+    );
+    // These four are referenced from client/src/lib/api.ts and dashboard.tsx.
+    expect(keys.has("POST /api/agents/funding/refresh")).toBe(true);
+    expect(keys.has("POST /api/agents/resources/refresh")).toBe(true);
+    expect(keys.has("POST /api/agents/compliance/refresh")).toBe(true);
+    expect(keys.has("GET /api/user/documents")).toBe(true);
+    expect(keys.has("DELETE /api/user/documents/:id")).toBe(true);
+  });
 });

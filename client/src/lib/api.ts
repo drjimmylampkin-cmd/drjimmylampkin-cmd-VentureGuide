@@ -10,6 +10,67 @@
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+/**
+ * Server responses come in three shapes during the envelope migration:
+ *   - new:    { ok: true, data, meta }
+ *   - legacy: { data, ...extras }
+ *   - raw:    the data object itself
+ *
+ * Existing call sites already type their TypeParameter as the wrapper
+ * shape (e.g. `request<{ data: User[] }>`), so we preserve the wrapper
+ * for backward compatibility but flatten the new envelope down to the
+ * legacy `{ data }` shape so nothing has to change at the call site.
+ *
+ * Error responses come in two shapes:
+ *   - new:    { ok: false, error: { code, message, details }, meta }
+ *   - legacy: { error: string, message?: string, ... }
+ * The error parser handles both.
+ */
+type LegacyEnvelope<T> = { data: T };
+type NewEnvelope<T> = {
+  ok: true;
+  data: T;
+  meta?: Record<string, unknown>;
+};
+
+function isNewEnvelope<T>(value: unknown): value is NewEnvelope<T> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "ok" in value &&
+    (value as { ok?: unknown }).ok === true &&
+    "data" in value
+  );
+}
+
+function unwrapResponse<T>(json: unknown): T {
+  // New envelope → flatten into the legacy { data, ...meta } shape so
+  // existing call sites that look at `.data` keep working unchanged.
+  if (isNewEnvelope<unknown>(json)) {
+    const envelope = json as NewEnvelope<unknown> & Record<string, unknown>;
+    const flattened: Record<string, unknown> = { data: envelope.data };
+    if (envelope.meta) {
+      flattened.meta = envelope.meta;
+    }
+    return flattened as T;
+  }
+  return json as T;
+}
+
+function parseErrorMessage(json: unknown, fallback: string): string {
+  if (typeof json !== "object" || json === null) return fallback;
+  const obj = json as {
+    error?: string | { message?: string; code?: string };
+    message?: string;
+  };
+  if (typeof obj.error === "string") return obj.error;
+  if (obj.error && typeof obj.error === "object" && typeof obj.error.message === "string") {
+    return obj.error.message;
+  }
+  if (typeof obj.message === "string") return obj.message;
+  return fallback;
+}
+
 async function request<T>(
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
@@ -25,8 +86,8 @@ async function request<T>(
   if (!res.ok) {
     let message = res.statusText;
     try {
-      const json = (await res.json()) as { error?: string; message?: string };
-      message = json.error ?? json.message ?? message;
+      const json = await res.json();
+      message = parseErrorMessage(json, res.statusText);
     } catch (parseError) {
       console.debug("api: error response body was not JSON, using statusText", parseError);
     }
@@ -36,7 +97,8 @@ async function request<T>(
   // 204 No Content
   if (res.status === 204) return undefined as T;
 
-  return res.json() as Promise<T>;
+  const json = await res.json();
+  return unwrapResponse<T>(json);
 }
 
 // ─── Types ────────────────────────────────────────────────────────────────────
