@@ -65,6 +65,17 @@ export const routeContracts: ReadonlyArray<RouteContract> = [
   // Compliance (state requirements engine)
   { method: "GET", path: "/api/compliance/requirements", auth: "public", feature: "compliance", implemented: true, tested: true },
 
+  // Tools (engine-backed name generator)
+  { method: "GET", path: "/api/tools/usage", auth: "public", feature: "tools", implemented: true, tested: true },
+  { method: "POST", path: "/api/tools/name-generator", auth: "public", feature: "tools", implemented: true, tested: true },
+
+  // Conversations (chat surface with provenance)
+  { method: "GET", path: "/api/conversations", auth: "user", feature: "conversation", implemented: true, tested: true },
+  { method: "POST", path: "/api/conversations", auth: "user", feature: "conversation", implemented: true, tested: true },
+  { method: "GET", path: "/api/conversations/:id/messages", auth: "user", feature: "conversation", implemented: true, tested: true },
+  { method: "POST", path: "/api/conversations/:id/messages", auth: "user", feature: "conversation", implemented: true, tested: true },
+  { method: "POST", path: "/api/conversations/:id/handoff", auth: "user", feature: "conversation", implemented: true, tested: true },
+
   // API docs
   { method: "GET", path: "/docs", auth: "public", feature: "docs", implemented: true, tested: false },
 ];

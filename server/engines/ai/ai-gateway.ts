@@ -5,6 +5,7 @@ import {
   disabledAiProvenance,
   liveAiProvenance,
 } from "@shared/ai-provenance";
+import { getOpenAIApiKey, getOpenAIBaseUrl } from "../../env";
 
 export type AiPurpose =
   | "business_naming"
@@ -20,6 +21,13 @@ export interface GenerateTextInput {
   temperature?: number;
   maxTokens?: number;
   purpose: AiPurpose;
+  /**
+   * When true, suppress the polite disabled-mode body text and return an empty
+   * `text`. Callers (e.g. the document engine) can detect `aiMode !== "live"`
+   * and respond with their own degraded payload instead of leaking generic copy
+   * into a real document body.
+   */
+  requireLive?: boolean;
 }
 
 export interface AiTextResult {
@@ -27,7 +35,7 @@ export interface AiTextResult {
   provenance: AiProvenance;
 }
 
-const DEFAULT_MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
+const DEFAULT_MODEL = process.env.OPENAI_MODEL || "gpt-4.1";
 
 const SAFETY_SUFFIX =
   "\n\nReturn practical operational guidance only. Do not fabricate citations, " +
@@ -41,11 +49,16 @@ let cachedClient: OpenAI | null | undefined;
 
 function getOpenAiClient(): OpenAI | null {
   if (cachedClient !== undefined) return cachedClient;
-  if (!process.env.OPENAI_API_KEY) {
+  const apiKey = getOpenAIApiKey();
+  if (!apiKey) {
     cachedClient = null;
     return cachedClient;
   }
-  cachedClient = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+  const baseURL = getOpenAIBaseUrl();
+  cachedClient = new OpenAI({
+    apiKey,
+    ...(baseURL ? { baseURL } : {}),
+  });
   return cachedClient;
 }
 
@@ -62,14 +75,15 @@ export async function generateAiText(
 ): Promise<AiTextResult> {
   const client = getOpenAiClient();
   if (!client) {
+    const reason =
+      "OPENAI_API_KEY (or AI_INTEGRATIONS_OPENAI_API_KEY) is not configured; AI provider is disabled.";
     return {
-      text:
-        "AI generation is unavailable because OPENAI_API_KEY is not configured. " +
-        "This response is intentionally non-authoritative and contains no generated " +
-        "business, legal, tax, or compliance advice.",
-      provenance: disabledAiProvenance(
-        "OPENAI_API_KEY is not configured; AI provider is disabled.",
-      ),
+      text: input.requireLive
+        ? ""
+        : "AI generation is unavailable because the AI provider is not configured. " +
+          "This response is intentionally non-authoritative and contains no generated " +
+          "business, legal, tax, or compliance advice.",
+      provenance: disabledAiProvenance(input.purpose, reason),
     };
   }
 
@@ -87,8 +101,9 @@ export async function generateAiText(
     const text = completion.choices[0]?.message?.content?.trim();
     if (!text) {
       return {
-        text: "AI provider returned no content.",
+        text: "",
         provenance: degradedAiProvenance({
+          purpose: input.purpose,
           provider: "openai",
           model: DEFAULT_MODEL,
           reason: "The AI provider returned an empty response.",
@@ -99,6 +114,7 @@ export async function generateAiText(
     return {
       text,
       provenance: liveAiProvenance({
+        purpose: input.purpose,
         provider: "openai",
         model: DEFAULT_MODEL,
         confidence: "medium",
@@ -108,9 +124,9 @@ export async function generateAiText(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     return {
-      text:
-        "The AI provider could not be reached. No generated guidance is available for this request.",
+      text: "",
       provenance: degradedAiProvenance({
+        purpose: input.purpose,
         provider: "openai",
         model: DEFAULT_MODEL,
         reason: `AI provider request failed: ${message}`,

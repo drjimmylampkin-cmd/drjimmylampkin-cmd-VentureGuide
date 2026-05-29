@@ -10,6 +10,7 @@ export const aiProvenanceSchema = z.object({
   aiMode: z.enum(["live", "disabled", "degraded"]),
   provider: z.string().optional(),
   model: z.string().optional(),
+  purpose: z.string(),
   generatedAt: z.string(),
   confidence: z.enum(["low", "medium", "high"]),
   warnings: z.array(z.string()).default([]),
@@ -19,9 +20,13 @@ export const aiProvenanceSchema = z.object({
 export type AiCitation = z.infer<typeof aiCitationSchema>;
 export type AiProvenance = z.infer<typeof aiProvenanceSchema>;
 
-export function disabledAiProvenance(reason: string): AiProvenance {
+export function disabledAiProvenance(
+  purpose: string,
+  reason: string,
+): AiProvenance {
   return {
     aiMode: "disabled",
+    purpose,
     generatedAt: new Date().toISOString(),
     confidence: "low",
     warnings: [reason],
@@ -30,12 +35,14 @@ export function disabledAiProvenance(reason: string): AiProvenance {
 }
 
 export function degradedAiProvenance(input: {
+  purpose: string;
   provider?: string;
   model?: string;
   reason: string;
 }): AiProvenance {
   return {
     aiMode: "degraded",
+    purpose: input.purpose,
     provider: input.provider,
     model: input.model,
     generatedAt: new Date().toISOString(),
@@ -46,6 +53,7 @@ export function degradedAiProvenance(input: {
 }
 
 export function liveAiProvenance(input: {
+  purpose: string;
   provider: string;
   model: string;
   confidence?: "low" | "medium" | "high";
@@ -54,6 +62,7 @@ export function liveAiProvenance(input: {
 }): AiProvenance {
   return {
     aiMode: "live",
+    purpose: input.purpose,
     provider: input.provider,
     model: input.model,
     generatedAt: new Date().toISOString(),
