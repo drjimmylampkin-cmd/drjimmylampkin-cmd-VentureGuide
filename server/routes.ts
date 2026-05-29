@@ -32,6 +32,8 @@ import { registerAiTutorRoutes } from "./routes/ai-tutor";
 import { registerAiAgentRoutes } from "./routes/ai-agents";
 import { registerAdminAiRoutes } from "./routes/admin-ai";
 import { registerAgentCompatRoutes } from "./routes/agents";
+import { registerActionRoutes } from "./routes/actions";
+import { registerAdminActionRoutes } from "./routes/admin-actions";
 import { aiHeavyRouteLimiter, aiRouteLimiter } from "./middleware/ai-rate-limit";
 import { routeContracts } from "./route-contracts";
 import { getCapabilityStatuses, summarizeCapabilities } from "./capabilities";
@@ -191,6 +193,10 @@ export async function registerRoutes(
 
   // ── Legacy /api/agents/* compatibility for the existing web client ────────
   registerAgentCompatRoutes(app);
+
+  // ── Unified click/action tracking surface ─────────────────────────────────
+  registerActionRoutes(app);
+  registerAdminActionRoutes(app);
 
   // ── Route contract manifest (admin/developer) ─────────────────────────────
   app.get(

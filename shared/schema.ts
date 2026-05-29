@@ -512,6 +512,82 @@ export const aiTutorMessages = pgTable(
 
 export type AiTutorMessage = typeof aiTutorMessages.$inferSelect;
 
+export const actionEvents = pgTable(
+  "action_events",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    userId: varchar("user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    anonymousKey: text("anonymous_key"),
+    sessionId: text("session_id"),
+    requestId: text("request_id"),
+    actionType: text("action_type").notNull(),
+    targetType: text("target_type").notNull(),
+    targetId: text("target_id"),
+    source: text("source"),
+    placement: text("placement"),
+    campaign: text("campaign"),
+    path: text("path"),
+    referrer: text("referrer"),
+    userAgent: text("user_agent"),
+    ipHash: text("ip_hash"),
+    metadata: jsonb("metadata")
+      .notNull()
+      .$type<Record<string, unknown>>()
+      .default({}),
+    createdAt: timestamp("created_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    index("action_events_user_id_idx").on(table.userId),
+    index("action_events_action_type_idx").on(table.actionType),
+    index("action_events_target_idx").on(table.targetType, table.targetId),
+    index("action_events_created_at_idx").on(table.createdAt),
+  ],
+);
+
+export type ActionEvent = typeof actionEvents.$inferSelect;
+
+export const outboundLinkEvents = pgTable(
+  "outbound_link_events",
+  {
+    id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+    actionEventId: varchar("action_event_id").references(() => actionEvents.id, {
+      onDelete: "set null",
+    }),
+    userId: varchar("user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    anonymousKey: text("anonymous_key"),
+    targetType: text("target_type").notNull(),
+    targetId: text("target_id"),
+    destinationUrl: text("destination_url").notNull(),
+    destinationHost: text("destination_host").notNull(),
+    redirectStatus: integer("redirect_status").notNull().default(302),
+    blocked: boolean("blocked").notNull().default(false),
+    blockReason: text("block_reason"),
+    placement: text("placement"),
+    campaign: text("campaign"),
+    referrer: text("referrer"),
+    createdAt: timestamp("created_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    index("outbound_link_events_user_id_idx").on(table.userId),
+    index("outbound_link_events_target_idx").on(
+      table.targetType,
+      table.targetId,
+    ),
+    index("outbound_link_events_host_idx").on(table.destinationHost),
+    index("outbound_link_events_created_at_idx").on(table.createdAt),
+  ],
+);
+
+export type OutboundLinkEvent = typeof outboundLinkEvents.$inferSelect;
+
 export const insertConversationSchema = createInsertSchema(conversations).omit({
   id: true,
   createdAt: true,

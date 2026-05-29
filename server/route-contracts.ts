@@ -20,6 +20,7 @@ export type RouteFeature =
   | "ai"
   | "tutor"
   | "agents"
+  | "actions"
   | "capabilities"
   | "health"
   | "auth"
@@ -85,6 +86,14 @@ export const routeContracts: ReadonlyArray<RouteContract> = [
   { method: "GET", path: "/api/conversations/:id/messages", auth: "user", feature: "conversation", implemented: true, tested: true },
   { method: "POST", path: "/api/conversations/:id/messages", auth: "user", feature: "conversation", implemented: true, tested: true },
   { method: "POST", path: "/api/conversations/:id/handoff", auth: "user", feature: "conversation", implemented: true, tested: true },
+
+  // Unified action tracking
+  { method: "POST", path: "/api/actions/track", auth: "public", feature: "actions", implemented: true, tested: true, clientUsed: true },
+  { method: "GET", path: "/api/actions/outbound", auth: "public", feature: "actions", implemented: true, tested: true, clientUsed: true },
+  { method: "GET", path: "/api/admin/actions/recent", auth: "admin", feature: "actions", implemented: true, tested: false },
+  { method: "GET", path: "/api/admin/actions/summary", auth: "admin", feature: "actions", implemented: true, tested: false },
+  { method: "GET", path: "/api/admin/actions/outbound", auth: "admin", feature: "actions", implemented: true, tested: false },
+  { method: "GET", path: "/api/admin/actions/outbound/summary", auth: "admin", feature: "actions", implemented: true, tested: false },
 
   // Capability registry
   { method: "GET", path: "/api/admin/capabilities", auth: "admin", feature: "capabilities", implemented: true, tested: true },

@@ -30,7 +30,9 @@
     "worker": "NODE_ENV=production tsx server/workers/index.ts",
     "worker:dev": "NODE_ENV=development tsx server/workers/index.ts",
     "worker:ai": "NODE_ENV=production tsx server/workers/ai-worker.ts",
-    "worker:ai:dev": "NODE_ENV=development tsx server/workers/ai-worker.ts"
+    "worker:ai:dev": "NODE_ENV=development tsx server/workers/ai-worker.ts",
+    "worker:actions": "NODE_ENV=production tsx server/workers/action-rollup-worker.ts",
+    "worker:actions:dev": "NODE_ENV=development tsx server/workers/action-rollup-worker.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

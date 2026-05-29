@@ -953,6 +953,89 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         },
       },
     },
+    "/actions/track": {
+      post: {
+        tags: ["Actions"],
+        summary: "Record a user action event",
+        description:
+          "Unified click/CTA/form/wizard/document tracking. Anonymous-keyed and never blocks user UX on the client side.",
+        responses: {
+          "201": { description: "Action recorded" },
+          "202": { description: "Tracking failed (non-blocking)" },
+          "400": { description: "Validation error" },
+        },
+      },
+    },
+    "/actions/outbound": {
+      get: {
+        tags: ["Actions"],
+        summary: "Safety-checked outbound redirect",
+        description:
+          "Resolves partner/funding_option/resource targets to their stored URL, validates the destination, records action + outbound events, then 302-redirects when allowed.",
+        parameters: [
+          { name: "targetType", in: "query", required: true, schema: { type: "string" } },
+          { name: "targetId", in: "query", required: false, schema: { type: "string" } },
+          { name: "url", in: "query", required: true, schema: { type: "string", format: "uri" } },
+          { name: "placement", in: "query", required: false, schema: { type: "string" } },
+          { name: "campaign", in: "query", required: false, schema: { type: "string" } },
+          { name: "source", in: "query", required: false, schema: { type: "string" } },
+        ],
+        responses: {
+          "302": { description: "Redirect to validated destination" },
+          "400": { description: "Outbound link blocked" },
+        },
+      },
+    },
+    "/admin/actions/recent": {
+      get: {
+        tags: ["Admin"],
+        summary: "Recent action events (admin/developer)",
+        parameters: [
+          { name: "limit", in: "query", required: false, schema: { type: "integer", minimum: 1, maximum: 500 } },
+        ],
+        responses: {
+          "200": { description: "Recent events" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/admin/actions/summary": {
+      get: {
+        tags: ["Admin"],
+        summary: "Action counts grouped by action_type and target_type",
+        responses: {
+          "200": { description: "Grouped counts" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/admin/actions/outbound": {
+      get: {
+        tags: ["Admin"],
+        summary: "Recent outbound link events (admin/developer)",
+        parameters: [
+          { name: "limit", in: "query", required: false, schema: { type: "integer", minimum: 1, maximum: 500 } },
+        ],
+        responses: {
+          "200": { description: "Outbound events" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/admin/actions/outbound/summary": {
+      get: {
+        tags: ["Admin"],
+        summary: "Outbound counts grouped by destination host with block totals",
+        responses: {
+          "200": { description: "Host-level rollup" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
     "/admin/ai/status": {
       get: {
         tags: ["Admin"],

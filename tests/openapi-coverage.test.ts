@@ -8,7 +8,9 @@ const REPO_ROOT = resolve(__dirname, "..");
 const ROUTE_FILES = [
   "server/routes.ts",
   ...[
+    "actions",
     "admin",
+    "admin-actions",
     "admin-ai",
     "agents",
     "ai",
