@@ -115,4 +115,24 @@ describe("OpenAPI request bodies match the route validators", () => {
     // Pin the drift: the old field name must not come back.
     expect(props.slug).toBeUndefined();
   });
+
+  it("/auth/register requires username/email/password (not the legacy email/password/name)", () => {
+    const schema = getRequestBodySchema("/auth/register", "post");
+    expect(schema.required).toEqual(
+      expect.arrayContaining(["username", "email", "password"]),
+    );
+    const props = schema.properties as Record<string, unknown>;
+    expect(props.username).toBeDefined();
+    expect(props.name).toBeUndefined();
+  });
+
+  it("/auth/login requires username + password and explains username accepts email", () => {
+    const schema = getRequestBodySchema("/auth/login", "post");
+    expect(schema.required).toEqual(["username", "password"]);
+    const props = schema.properties as Record<string, SchemaRecord>;
+    expect(props.username).toBeDefined();
+    expect(String(props.username.description ?? "")).toMatch(
+      /username.*email/i,
+    );
+  });
 });

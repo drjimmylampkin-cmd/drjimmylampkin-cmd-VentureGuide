@@ -137,6 +137,57 @@ kubectl rollout status deployment/ventureguide
 - For critical issues, restore from RDS automated snapshot
 - Snapshot retention is configured in Terraform (7 days)
 
+## AI Provider Degraded / Disabled
+
+### Symptoms
+- `GET /api/ai/status` reports `configured: false` or `capabilities.chat: false`
+- `GET /api/admin/ai/status` shows `llm.configured: false`
+- Tutor/chat/document/naming routes return 503 with `meta.provenance.aiMode: "disabled"` or `"degraded"`
+- A spike of `ai_runs.ai_mode = 'degraded'` rows
+
+### Triage
+1. Check `OPENAI_API_KEY` (or `AI_INTEGRATIONS_OPENAI_API_KEY`) in the deployment env. If missing, restore the secret.
+2. Hit OpenAI's status page; if the provider is the source of failure, the gateway will continue to return degraded-mode envelopes until it recovers. No user data is lost — the LLM gateway never fabricates fallback content.
+3. Inspect recent `ai_runs` for the failure mode (`error` column) via `GET /api/admin/ai/runs?limit=100`.
+4. If a partial outage, lower per-route rate limits via env (`aiRouteLimiter` / `aiHeavyRouteLimiter` middleware) and post a user-facing banner.
+
+### Recovery
+- Restoring `OPENAI_API_KEY` is sufficient — the gateway re-resolves the client on the next request.
+- No DB cleanup needed; degraded-mode rows in `ai_runs` are the audit trail.
+
+## AI-Generated Content Hallucination Containment
+
+### Symptoms
+- Funding or resource catalog rows show dead links (404 / DNS failure)
+- A `funding.refresh`, `resources.refresh`, or `content.refresh` job emits warnings like `Unverified funding URL skipped: ...`
+
+### What's protected
+Every refresh path goes through `verifyPublicUrl()` in
+`server/providers/source-verifier.ts` before any DB write:
+- The candidate-then-verify engines used by the worker and
+  `/api/agents/{funding,resources}/refresh`.
+- The legacy `runFundingAgent()` / `runResourceAgent()` paths called from
+  the orchestrator, `routes/resources.ts`, and
+  `scripts/run-content-refresh.ts`.
+If too few candidates verify (5 for funding, 8 for resources), the whole
+refresh aborts rather than degrading the live catalog.
+
+### Triage
+1. Read the most recent job's `error` / errors array via
+   `GET /api/admin/jobs` to see which URLs were skipped.
+2. If a known-good provider URL is being rejected, run the verifier
+   manually to confirm reachability:
+   ```sh
+   curl -I https://example.com/landing
+   ```
+3. If verification is failing platform-wide (network egress problem),
+   check outbound network policy and pause refresh jobs.
+
+### Recovery
+- Re-queue the refresh job once verification is healthy.
+- For a manually-curated row, insert directly via storage and mark with
+  source authority (verification methods include `"curated_seed"`).
+
 ## Escalation Contacts
 
 | Role | Responsibility |

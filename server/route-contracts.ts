@@ -60,18 +60,19 @@ export const routeContracts: ReadonlyArray<RouteContract> = [
   // Health / observability
   { method: "GET", path: "/api/health", auth: "public", feature: "health", implemented: true, tested: true },
   { method: "GET", path: "/api/ready", auth: "public", feature: "health", implemented: true, tested: true },
-  { method: "GET", path: "/api/metrics", auth: "admin", feature: "observability", implemented: true, tested: false },
-  { method: "POST", path: "/api/observability/client-error", auth: "public", feature: "observability", implemented: true, tested: false },
+  { method: "GET", path: "/api/metrics", auth: "admin", feature: "observability", implemented: true, tested: true },
+  { method: "GET", path: "/api/metrics.prom", auth: "admin", feature: "observability", implemented: true, tested: true },
+  { method: "POST", path: "/api/observability/client-error", auth: "public", feature: "observability", implemented: true, tested: true },
 
   // Jobs
-  { method: "GET", path: "/api/jobs", auth: "admin", feature: "jobs", implemented: true, tested: false },
-  { method: "GET", path: "/api/jobs/:jobId", auth: "admin", feature: "jobs", implemented: true, tested: false },
+  { method: "GET", path: "/api/jobs", auth: "admin", feature: "jobs", implemented: true, tested: true },
+  { method: "GET", path: "/api/jobs/:jobId", auth: "admin", feature: "jobs", implemented: true, tested: true },
 
   // Formation (engine-backed)
   { method: "POST", path: "/api/formation/plan", auth: "user", feature: "formation", implemented: true, tested: true },
-  { method: "GET", path: "/api/formation/packages", auth: "user", feature: "formation", implemented: true, tested: false },
-  { method: "GET", path: "/api/formation/packages/:id", auth: "user", feature: "formation", implemented: true, tested: false },
-  { method: "DELETE", path: "/api/formation/packages/:id", auth: "user", feature: "formation", implemented: true, tested: false },
+  { method: "GET", path: "/api/formation/packages", auth: "user", feature: "formation", implemented: true, tested: true },
+  { method: "GET", path: "/api/formation/packages/:id", auth: "user", feature: "formation", implemented: true, tested: true },
+  { method: "DELETE", path: "/api/formation/packages/:id", auth: "user", feature: "formation", implemented: true, tested: true },
 
   // Compliance (state requirements engine)
   { method: "GET", path: "/api/compliance/requirements", auth: "public", feature: "compliance", implemented: true, tested: true },
@@ -90,10 +91,10 @@ export const routeContracts: ReadonlyArray<RouteContract> = [
   // Unified action tracking
   { method: "POST", path: "/api/actions/track", auth: "public", feature: "actions", implemented: true, tested: true, clientUsed: true },
   { method: "GET", path: "/api/actions/outbound", auth: "public", feature: "actions", implemented: true, tested: true, clientUsed: true },
-  { method: "GET", path: "/api/admin/actions/recent", auth: "admin", feature: "actions", implemented: true, tested: false },
-  { method: "GET", path: "/api/admin/actions/summary", auth: "admin", feature: "actions", implemented: true, tested: false },
-  { method: "GET", path: "/api/admin/actions/outbound", auth: "admin", feature: "actions", implemented: true, tested: false },
-  { method: "GET", path: "/api/admin/actions/outbound/summary", auth: "admin", feature: "actions", implemented: true, tested: false },
+  { method: "GET", path: "/api/admin/actions/recent", auth: "admin", feature: "actions", implemented: true, tested: true },
+  { method: "GET", path: "/api/admin/actions/summary", auth: "admin", feature: "actions", implemented: true, tested: true },
+  { method: "GET", path: "/api/admin/actions/outbound", auth: "admin", feature: "actions", implemented: true, tested: true },
+  { method: "GET", path: "/api/admin/actions/outbound/summary", auth: "admin", feature: "actions", implemented: true, tested: true },
 
   // Capability registry
   { method: "GET", path: "/api/admin/capabilities", auth: "admin", feature: "capabilities", implemented: true, tested: true },
@@ -111,16 +112,16 @@ export const routeContracts: ReadonlyArray<RouteContract> = [
   // AI surface
   { method: "GET", path: "/api/ai/status", auth: "public", feature: "ai", implemented: true, tested: true },
   { method: "GET", path: "/api/ai/agents", auth: "public", feature: "agents", implemented: true, tested: true },
-  { method: "POST", path: "/api/ai/agents/naming/run", auth: "public", feature: "agents", implemented: true, tested: false },
-  { method: "POST", path: "/api/ai/agents/tutor/run", auth: "public", feature: "agents", implemented: true, tested: false },
-  { method: "POST", path: "/api/ai/agents/funding_refresh/run", auth: "admin", feature: "agents", implemented: true, tested: false },
-  { method: "POST", path: "/api/ai/agents/resources_refresh/run", auth: "admin", feature: "agents", implemented: true, tested: false },
-  { method: "POST", path: "/api/ai/agents/pipeline", auth: "admin", feature: "agents", implemented: true, tested: false },
+  { method: "POST", path: "/api/ai/agents/naming/run", auth: "public", feature: "agents", implemented: true, tested: true },
+  { method: "POST", path: "/api/ai/agents/tutor/run", auth: "public", feature: "agents", implemented: true, tested: true },
+  { method: "POST", path: "/api/ai/agents/funding_refresh/run", auth: "admin", feature: "agents", implemented: true, tested: true },
+  { method: "POST", path: "/api/ai/agents/resources_refresh/run", auth: "admin", feature: "agents", implemented: true, tested: true },
+  { method: "POST", path: "/api/ai/agents/pipeline", auth: "admin", feature: "agents", implemented: true, tested: true },
   { method: "POST", path: "/api/ai/tutor/sessions", auth: "user", feature: "tutor", implemented: true, tested: true },
-  { method: "GET", path: "/api/ai/tutor/sessions/:id", auth: "user", feature: "tutor", implemented: true, tested: false },
-  { method: "POST", path: "/api/ai/tutor/sessions/:id/messages", auth: "user", feature: "tutor", implemented: true, tested: false },
-  { method: "GET", path: "/api/admin/ai/status", auth: "admin", feature: "ai", implemented: true, tested: false },
-  { method: "GET", path: "/api/admin/ai/runs", auth: "admin", feature: "ai", implemented: true, tested: false },
+  { method: "GET", path: "/api/ai/tutor/sessions/:id", auth: "user", feature: "tutor", implemented: true, tested: true },
+  { method: "POST", path: "/api/ai/tutor/sessions/:id/messages", auth: "user", feature: "tutor", implemented: true, tested: true },
+  { method: "GET", path: "/api/admin/ai/status", auth: "admin", feature: "ai", implemented: true, tested: true },
+  { method: "GET", path: "/api/admin/ai/runs", auth: "admin", feature: "ai", implemented: true, tested: true },
 
   // Action rollups (persisted analytics surface)
   { method: "GET", path: "/api/admin/actions/rollups", auth: "admin", feature: "admin", implemented: true, tested: true },

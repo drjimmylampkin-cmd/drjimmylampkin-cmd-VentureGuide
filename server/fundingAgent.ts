@@ -175,10 +175,34 @@ export async function runFundingAgent(): Promise<{
     );
   }
 
+  // Independent URL verification before any DB write. Funding partner
+  // URLs change often; refusing to publish a candidate the open web no
+  // longer resolves prevents the catalog from filling with dead links.
+  const { verifyPublicUrl } = await import("./providers/source-verifier");
+  const verifiedOptions: typeof validOptions = [];
+  for (const option of validOptions) {
+    const verification = await verifyPublicUrl(option.url);
+    if (verification.verificationStatus !== "verified") {
+      const detail =
+        verification.statusCode !== undefined
+          ? `status=${verification.statusCode}`
+          : verification.error ?? "unknown";
+      errors.push(`Unverified funding URL skipped: ${option.url} (${detail})`);
+      continue;
+    }
+    verifiedOptions.push(option);
+  }
+
+  if (verifiedOptions.length < 5) {
+    throw new Error(
+      `Only ${verifiedOptions.length} verified funding options after URL checks — refusing to refresh the live catalog with too few rows`,
+    );
+  }
+
   await db.transaction(async (tx) => {
     await tx.update(fundingOptions).set({ active: "false" });
 
-    for (const option of validOptions) {
+    for (const option of verifiedOptions) {
       const existing = await tx
         .select({ id: fundingOptions.id })
         .from(fundingOptions)

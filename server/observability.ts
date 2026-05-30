@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { recordHttpRequest } from "./lib/metrics";
 
 type StatusBucket = "2xx" | "3xx" | "4xx" | "5xx";
 
@@ -38,6 +39,22 @@ export function observabilityMiddleware(req: Request, res: Response, next: NextF
     metrics.totalRequests += 1;
     metrics.byStatusBucket[bucket] += 1;
     metrics.avgLatencyMs = ((metrics.avgLatencyMs * (metrics.totalRequests - 1)) + durationMs) / metrics.totalRequests;
+
+    // Per-route Prometheus counters. Use req.route.path (the parameterised
+    // template) when available so high-cardinality ids don't blow up the
+    // metric label set.
+    const route =
+      typeof req.route?.path === "string"
+        ? req.route.path
+        : req.baseUrl
+          ? `${req.baseUrl}${req.path}`
+          : req.path;
+    recordHttpRequest({
+      method: req.method,
+      path: route,
+      status: res.statusCode,
+      latencyMs: durationMs,
+    });
   });
 
   next();

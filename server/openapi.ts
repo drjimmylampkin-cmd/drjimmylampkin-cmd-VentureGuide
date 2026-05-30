@@ -205,6 +205,8 @@ export const openApiSpec: OpenAPIV3_1.Document = {
       post: {
         tags: ["Auth"],
         summary: "Create a new account",
+        description:
+          "Body shape matches the Zod validator in server/routes/auth.ts. Username is required in addition to email/password — the OpenAPI doc previously listed name instead.",
         security: [],
         requestBody: {
           required: true,
@@ -212,11 +214,21 @@ export const openApiSpec: OpenAPIV3_1.Document = {
             "application/json": {
               schema: {
                 type: "object",
-                required: ["email", "password", "name"],
+                required: ["username", "email", "password"],
                 properties: {
+                  username: {
+                    type: "string",
+                    minLength: 3,
+                    maxLength: 50,
+                    pattern: "^[a-zA-Z0-9_]+$",
+                  },
                   email: { type: "string", format: "email" },
-                  password: { type: "string", minLength: 8 },
-                  name: { type: "string" },
+                  password: {
+                    type: "string",
+                    minLength: 8,
+                    description:
+                      "Must contain uppercase, lowercase, and at least one number.",
+                  },
                 },
               },
             },
@@ -224,8 +236,13 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         },
         responses: {
           "201": { description: "Account created" },
-          "400": { description: "Validation error", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } },
-          "409": { description: "Email already registered" },
+          "400": {
+            description: "Validation error",
+            content: {
+              "application/json": { schema: { $ref: "#/components/schemas/Error" } },
+            },
+          },
+          "409": { description: "Username or email already registered" },
         },
       },
     },
@@ -233,6 +250,8 @@ export const openApiSpec: OpenAPIV3_1.Document = {
       post: {
         tags: ["Auth"],
         summary: "Log in and receive a session cookie",
+        description:
+          "Body shape matches the route. `username` accepts either a username or an email address — the route resolves both. The OpenAPI doc previously documented email + password only.",
         security: [],
         requestBody: {
           required: true,
@@ -240,9 +259,12 @@ export const openApiSpec: OpenAPIV3_1.Document = {
             "application/json": {
               schema: {
                 type: "object",
-                required: ["email", "password"],
+                required: ["username", "password"],
                 properties: {
-                  email: { type: "string", format: "email" },
+                  username: {
+                    type: "string",
+                    description: "Username or email address.",
+                  },
                   password: { type: "string" },
                 },
               },
@@ -1442,6 +1464,26 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         summary: "In-memory request/latency metrics snapshot",
         security: [],
         responses: { "200": { description: "Metrics snapshot" } },
+      },
+    },
+    "/metrics.prom": {
+      get: {
+        tags: ["System"],
+        summary: "Prometheus text-format scrape endpoint",
+        description:
+          "Per-route counters and latency gauges in the 0.0.4 Prometheus text format. Aggregated by req.route.path so the metric label set stays bounded.",
+        responses: {
+          "200": {
+            description: "Prometheus text payload",
+            content: {
+              "text/plain": {
+                schema: { type: "string" },
+              },
+            },
+          },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
       },
     },
     "/jobs": {

@@ -159,10 +159,36 @@ export async function runResourceAgent(): Promise<{ added: number; errors: strin
     throw new Error(`Only ${validResources.length} valid resources produced — minimum 15 required`);
   }
 
+  // Independent URL verification before any DB write. Even though the
+  // trusted-domain filter above already rejected non-government hosts,
+  // the AI can still hallucinate paths that 404. Skip any candidate
+  // whose URL doesn't actually resolve so the live catalog never
+  // ships AI-fabricated dead links.
+  const { verifyPublicUrl } = await import("./providers/source-verifier");
+  const verifiedResources: typeof validResources = [];
+  for (const resource of validResources) {
+    const verification = await verifyPublicUrl(resource.url);
+    if (verification.verificationStatus !== "verified") {
+      const detail =
+        verification.statusCode !== undefined
+          ? `status=${verification.statusCode}`
+          : verification.error ?? "unknown";
+      errors.push(`Unverified resource URL skipped: ${resource.url} (${detail})`);
+      continue;
+    }
+    verifiedResources.push(resource);
+  }
+
+  if (verifiedResources.length < 8) {
+    throw new Error(
+      `Only ${verifiedResources.length} verified resources after URL checks — refusing to refresh the live catalog with too few rows`,
+    );
+  }
+
   await db.transaction(async (tx) => {
     await tx.update(resources).set({ active: "false" });
 
-    for (const resource of validResources) {
+    for (const resource of verifiedResources) {
       const existing = await tx.select({ id: resources.id })
         .from(resources)
         .where(eq(resources.title, resource.title))
