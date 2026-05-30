@@ -143,7 +143,6 @@ export function trackWizardRouteClick(input: {
       input.placement ?? (input.step ? `wizard_step_${input.step}` : "wizard"),
     metadata: {
       label: input.label,
-      href: input.href,
       ...(input.step ? { step: input.step } : {}),
     },
   });
