@@ -60,7 +60,7 @@ the go/no-go checklist.
 | - | ------- | ------ | --------- |
 | P1-1 | Metrics were in-memory JSON only; no Prometheus-compatible scrape | ✅ Fixed — admin-only `GET /api/metrics.prom` emits `text/plain; version=0.0.4` with per-route counters keyed by `req.route.path` so label cardinality stays bounded | commit `448bb930`, `server/lib/metrics.ts`, `tests/prometheus-metrics.test.ts` |
 | P1-2 | Only the tutor and agent routes wrote to `ai_runs`; chat / docs / naming / refresh-engine LLM calls bypassed the audit | ✅ Fixed — `generateLLMText()` lazy-imports `recordAiRun()` and persists every call. Non-live runs write the warning text into the `error` column for filtering | commit `448bb930`, `server/llm/llm-gateway.ts`, `tests/llm-gateway-auto-log.test.ts` |
-| P1-3 | Many `routeContracts` entries had `tested: false` | Partial — `tested: true` for all client-used routes + the new Prometheus endpoint; remaining `tested: false` entries are admin-only routes covered by integration tests but not yet flipped on the manifest | `server/route-contracts.ts` |
+| P1-3 | Many `routeContracts` entries had `tested: false` | ✅ Fixed — every AI agent run endpoint, pipeline, tutor message endpoint, and the observability client-error endpoint now have direct integration tests and are marked `tested: true`. Remaining `tested: false` entries (admin/observability metrics, jobs, formation packages, admin actions reads, AI status reads, `/docs`) are covered by adjacent service/engine tests or are infra surfaces; honest about which routes have route-level coverage versus engine-level coverage. | commit `731c9c11`-next, `tests/ai-agents-routes.test.ts`, `tests/ai-tutor-routes.test.ts` |
 | (Earlier) | LLM access fragmented across files | ✅ Fixed — central `server/llm/llm-gateway.ts` with prompt-policy + JSON parser + disabled/degraded/live provenance | commit `9bf13ce7` |
 | (Earlier) | Funding/resource agents publishing AI-generated URLs without verification | ✅ Fixed in both the new verified-refresh engines and the legacy `runFundingAgent` / `runResourceAgent` paths | commits `6086228a`, `ab5708b9`, `server/providers/source-verifier.ts`, `tests/legacy-agents-verification.test.ts` |
 | (Earlier) | Response shapes inconsistent | ✅ Fixed — `server/lib/api-response.ts` `sendOk`/`sendError`, client envelope unwrapper, global error middleware standardised | commits `9a7b8e5c`, `a480c6b4`, `b6d1ab18` |
@@ -129,7 +129,7 @@ Expected results on `claude/relaxed-feynman-GXUMs` (PR #24) as of the
 latest commit:
 
 - `npm run check` — clean
-- `npm test` — **352 pass / 4 skip**
+- `npm test` — **360 pass / 4 skip**
 - `npm run quality:all` — no production-integrity violations
 - `npm audit --omit=dev` — 0 vulnerabilities
 
