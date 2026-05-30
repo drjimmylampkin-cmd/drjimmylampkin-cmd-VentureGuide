@@ -23,6 +23,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { EmailCapture } from "./email-capture";
 import { CompletionStep } from "./wizard-steps/CompletionStep";
 import { WizardNav } from "./wizard-steps/WizardNav";
+import { trackAction } from "@/lib/actions";
+import {
+  trackWizardNav,
+  trackWizardSave,
+  trackWizardPartnerClick,
+  type WizardContext,
+} from "@/lib/wizard-tracking";
 import {
   NAICS_CODES,
   VIRTUAL_OFFICE_PROVIDERS,
@@ -106,8 +113,18 @@ export function FormationWizard() {
       .catch(() => setProgressLoaded(true));
   }, [user, progressLoaded]);
 
+  const buildWizardContext = (): WizardContext => ({
+    state: selectedState?.name,
+    addressType,
+    naicsCode,
+    emailProvider,
+    websiteBuilder,
+    bankSelected,
+  });
+
   const saveProgress = (nextStep: number, extraData?: Record<string, unknown>, completed?: boolean) => {
     if (!user) return;
+    trackWizardSave(nextStep, completed ?? false, buildWizardContext());
     const wizardData = {
       businessName,
       nameSuffix,
@@ -196,6 +213,17 @@ export function FormationWizard() {
 
   const generateNames = async () => {
     if (!nameGenIndustry) return;
+    void trackAction({
+      actionType: "tool_submit",
+      targetType: "tool",
+      targetId: "name-generator",
+      source: "formation_wizard",
+      placement: "wizard_step_1",
+      metadata: {
+        industry: nameGenIndustry,
+        hasKeywords: Boolean(nameGenKeywords),
+      },
+    });
     setNameGenLoading(true);
     setNameGenError(null);
     setNameGenResults([]);
@@ -227,17 +255,24 @@ export function FormationWizard() {
   const nextStep = () => {
     if (step < totalSteps) {
       const next = step + 1;
+      trackWizardNav("wizard_next", step, next, buildWizardContext());
       setStep(next);
       saveProgress(next);
     } else if (step === totalSteps) {
+      trackWizardNav("wizard_complete", step, 11, buildWizardContext());
       setStep(11);
       saveProgress(11, { bankSelected }, true);
     }
   };
 
   const prevStep = () => {
-    if (step > 1) setStep(step - 1);
-    else setLocation('/');
+    if (step > 1) {
+      trackWizardNav("wizard_back", step, step - 1, buildWizardContext());
+      setStep(step - 1);
+    } else {
+      trackWizardNav("wizard_back", step, 0, buildWizardContext());
+      setLocation('/');
+    }
   };
 
   const fullBusinessName = businessName + (nameSuffix ? ` ${nameSuffix}` : "");
@@ -916,6 +951,14 @@ export function FormationWizard() {
                             href={`/api/partners/${partner.id}/redirect?ref=wizard-step4`}
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={() =>
+                              trackWizardPartnerClick({
+                                partnerId: partner.id,
+                                partnerName: partner.name,
+                                category: partner.category,
+                                step: 4,
+                              })
+                            }
                           >
                             <Button variant="outline" size="sm" className="gap-1">
                               Learn More <ExternalLink className="h-3 w-3" />
@@ -1245,7 +1288,19 @@ export function FormationWizard() {
                               ))}
                             </ul>
                           )}
-                          <a href={`/api/partners/${partner.id}/redirect?ref=wizard-step7`} target="_blank" rel="noopener noreferrer">
+                          <a
+                            href={`/api/partners/${partner.id}/redirect?ref=wizard-step7`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() =>
+                              trackWizardPartnerClick({
+                                partnerId: partner.id,
+                                partnerName: partner.name,
+                                category: partner.category,
+                                step: 7,
+                              })
+                            }
+                          >
                             <Button variant="outline" size="sm" className="gap-1" data-testid={`button-partner-step7-${partner.id}`}>
                               Visit {partner.name} <ExternalLink className="h-3 w-3" />
                             </Button>
@@ -1451,7 +1506,19 @@ export function FormationWizard() {
                               ))}
                             </ul>
                           )}
-                          <a href={`/api/partners/${partner.id}/redirect?ref=wizard-step8`} target="_blank" rel="noopener noreferrer">
+                          <a
+                            href={`/api/partners/${partner.id}/redirect?ref=wizard-step8`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() =>
+                              trackWizardPartnerClick({
+                                partnerId: partner.id,
+                                partnerName: partner.name,
+                                category: partner.category,
+                                step: 8,
+                              })
+                            }
+                          >
                             <Button variant="outline" size="sm" className="gap-1" data-testid={`button-partner-step8-${partner.id}`}>
                               Visit {partner.name} <ExternalLink className="h-3 w-3" />
                             </Button>
@@ -1753,6 +1820,14 @@ export function FormationWizard() {
                             href={`/api/partners/${partner.id}/redirect?ref=wizard-step10`}
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={() =>
+                              trackWizardPartnerClick({
+                                partnerId: partner.id,
+                                partnerName: partner.name,
+                                category: partner.category,
+                                step: 10,
+                              })
+                            }
                           >
                             <Button variant="outline" size="sm" className="gap-1">
                               Open Account <ExternalLink className="h-3 w-3" />
@@ -1777,11 +1852,8 @@ export function FormationWizard() {
                   </ul>
                 </div>
 
-                <Button 
-                  onClick={() => {
-                    setStep(11);
-                    saveProgress(11, { bankSelected }, true);
-                  }}
+                <Button
+                  onClick={nextStep}
                   disabled={!bankSelected}
                   className="w-full h-12 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300"
                   data-testid="button-complete"

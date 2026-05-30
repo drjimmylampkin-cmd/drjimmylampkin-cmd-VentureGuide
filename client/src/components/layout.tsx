@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/lib/theme";
+import { TrackedLink } from "@/components/tracked-link";
+import { trackAction } from "@/lib/actions";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
@@ -48,9 +50,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
             <nav className="hidden md:flex items-center gap-1">
               {navItems.map((item) => (
-                <Link 
-                  key={item.name} 
+                <Link
+                  key={item.name}
                   href={item.href}
+                  onClick={() =>
+                    void trackAction({
+                      actionType: "link_click",
+                      targetType: "route",
+                      targetId: item.href,
+                      source: "nav",
+                      placement: "header_nav",
+                      metadata: { label: item.name },
+                    })
+                  }
                   className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
                     location === item.href 
                       ? "bg-slate-100 dark:bg-slate-800 text-foreground" 
@@ -211,8 +223,36 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <h4 className="font-bold text-foreground mb-4 text-sm uppercase tracking-wider">Resources</h4>
               <ul className="space-y-3 text-sm text-muted-foreground">
                 <li><Link href="/resources" className="hover:text-brand-600 transition-colors">Forms & Templates</Link></li>
-                <li><a href="https://www.sba.gov" target="_blank" rel="noopener noreferrer" className="hover:text-brand-600 transition-colors">SBA.gov</a></li>
-                <li><a href="https://www.irs.gov/businesses" target="_blank" rel="noopener noreferrer" className="hover:text-brand-600 transition-colors">IRS Business Center</a></li>
+                <li>
+                  <TrackedLink
+                    href="https://www.sba.gov"
+                    external
+                    targetType="link"
+                    source="footer"
+                    placement="footer_resources"
+                    metadata={{ label: "SBA.gov" }}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-brand-600 transition-colors"
+                  >
+                    SBA.gov
+                  </TrackedLink>
+                </li>
+                <li>
+                  <TrackedLink
+                    href="https://www.irs.gov/businesses"
+                    external
+                    targetType="link"
+                    source="footer"
+                    placement="footer_resources"
+                    metadata={{ label: "IRS Business Center" }}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-brand-600 transition-colors"
+                  >
+                    IRS Business Center
+                  </TrackedLink>
+                </li>
               </ul>
             </div>
 

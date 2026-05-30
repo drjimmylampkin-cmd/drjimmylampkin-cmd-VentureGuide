@@ -1,0 +1,100 @@
+/**
+ * Action-tracking helpers for the formation wizard.
+ *
+ * The wizard is a single large component, so the payload-building logic is
+ * extracted here to keep it consistent across steps and unit-testable
+ * without rendering the whole flow. All emitters delegate to trackAction()
+ * so tracking stays fire-and-forget — a failed call never blocks the wizard.
+ */
+import { trackAction, type TrackActionInput } from "./actions";
+
+export const WIZARD_SOURCE = "formation_wizard";
+
+export type WizardNavAction = "wizard_next" | "wizard_back" | "wizard_complete";
+
+export interface WizardContext {
+  state?: string | null;
+  addressType?: string | null;
+  naicsCode?: string | null;
+  emailProvider?: string | null;
+  websiteBuilder?: string | null;
+  bankSelected?: string | null;
+}
+
+/** Drop empty/falsey context fields so the payload only carries set values. */
+function contextMetadata(ctx: WizardContext): Record<string, unknown> {
+  const entries = Object.entries({
+    state: ctx.state,
+    addressType: ctx.addressType,
+    naicsCode: ctx.naicsCode,
+    emailProvider: ctx.emailProvider,
+    websiteBuilder: ctx.websiteBuilder,
+    bankSelected: ctx.bankSelected,
+  }).filter(([, value]) => value !== undefined && value !== null && value !== "");
+  return Object.fromEntries(entries);
+}
+
+export function buildWizardNavEvent(
+  actionType: WizardNavAction,
+  fromStep: number,
+  toStep: number,
+  ctx: WizardContext = {},
+): TrackActionInput {
+  return {
+    actionType,
+    targetType: "wizard",
+    targetId: String(fromStep),
+    source: WIZARD_SOURCE,
+    placement: `wizard_step_${fromStep}`,
+    metadata: { fromStep, toStep, ...contextMetadata(ctx) },
+  };
+}
+
+export function buildWizardSaveEvent(
+  step: number,
+  completed: boolean,
+  ctx: WizardContext = {},
+): TrackActionInput {
+  return {
+    actionType: "wizard_save",
+    targetType: "wizard",
+    targetId: String(step),
+    source: WIZARD_SOURCE,
+    placement: `wizard_step_${step}`,
+    metadata: { step, completed, ...contextMetadata(ctx) },
+  };
+}
+
+export function trackWizardNav(
+  actionType: WizardNavAction,
+  fromStep: number,
+  toStep: number,
+  ctx: WizardContext = {},
+): void {
+  void trackAction(buildWizardNavEvent(actionType, fromStep, toStep, ctx));
+}
+
+export function trackWizardSave(
+  step: number,
+  completed: boolean,
+  ctx: WizardContext = {},
+): void {
+  void trackAction(buildWizardSaveEvent(step, completed, ctx));
+}
+
+export function trackWizardPartnerClick(input: {
+  partnerId: number;
+  partnerName: string;
+  category?: string;
+  step: number;
+}): void {
+  void trackAction({
+    actionType: "partner_click",
+    targetType: "partner",
+    targetId: String(input.partnerId),
+    source: WIZARD_SOURCE,
+    placement: `wizard_step_${input.step}`,
+    campaign: input.category,
+    metadata: { partnerName: input.partnerName, step: input.step },
+  });
+}
