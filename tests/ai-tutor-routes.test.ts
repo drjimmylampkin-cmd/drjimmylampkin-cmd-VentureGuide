@@ -131,6 +131,60 @@ describe("POST /api/ai/tutor/sessions", () => {
   });
 });
 
+describe("GET /api/ai/tutor/sessions/:id", () => {
+  it("returns 404 when the session does not belong to the user", async () => {
+    vi.mocked(db.select).mockReturnValue({
+      from: vi.fn().mockReturnValue({
+        where: vi.fn().mockReturnValue({
+          limit: vi.fn().mockResolvedValue([]),
+        }),
+      }),
+    } as any);
+
+    const response = await request(buildApp("user-2")).get(
+      "/api/ai/tutor/sessions/session-1",
+    );
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe("NOT_FOUND");
+  });
+
+  it("returns the session and its messages when ownership matches", async () => {
+    let selectCallIndex = 0;
+    vi.mocked(db.select).mockImplementation(() => {
+      const index = selectCallIndex++;
+      return {
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue(
+              index === 0
+                ? [
+                    {
+                      id: "session-1",
+                      userId: "user-1",
+                      topic: "business_formation",
+                      skillLevel: "beginner",
+                    },
+                  ]
+                : [],
+            ),
+            orderBy: vi.fn().mockResolvedValue([
+              { id: 1, sessionId: "session-1", role: "assistant", content: "Welcome" },
+              { id: 2, sessionId: "session-1", role: "user", content: "hi" },
+            ]),
+          }),
+        }),
+      } as any;
+    });
+
+    const response = await request(buildApp("user-1")).get(
+      "/api/ai/tutor/sessions/session-1",
+    );
+    expect(response.status).toBe(200);
+    expect(response.body.data.session.id).toBe("session-1");
+    expect(response.body.data.messages).toHaveLength(2);
+  });
+});
+
 describe("POST /api/ai/tutor/sessions/:id/messages", () => {
   it("returns 404 when the session does not belong to the user", async () => {
     vi.mocked(db.select).mockReturnValue({
