@@ -19,6 +19,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     setLocation("/");
   };
 
+  /** Emits a fire-and-forget link_click event for a navigation link. */
   const trackNav = (href: string, label: string, placement: string) =>
     void trackAction({
       actionType: "link_click",

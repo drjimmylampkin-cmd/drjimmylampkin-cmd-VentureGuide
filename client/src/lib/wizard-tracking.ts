@@ -34,6 +34,11 @@ function contextMetadata(ctx: WizardContext): Record<string, unknown> {
   return Object.fromEntries(entries);
 }
 
+/**
+ * Builds the tracking payload for a wizard navigation transition
+ * (`wizard_next` / `wizard_back` / `wizard_complete`), tagging it with the
+ * origin step and the captured formation context.
+ */
 export function buildWizardNavEvent(
   actionType: WizardNavAction,
   fromStep: number,
@@ -50,6 +55,10 @@ export function buildWizardNavEvent(
   };
 }
 
+/**
+ * Builds the tracking payload for a wizard progress save (`wizard_save`),
+ * recording the step being persisted and whether the wizard is complete.
+ */
 export function buildWizardSaveEvent(
   step: number,
   completed: boolean,
@@ -65,6 +74,7 @@ export function buildWizardSaveEvent(
   };
 }
 
+/** Fire-and-forget emitter for a wizard navigation transition. */
 export function trackWizardNav(
   actionType: WizardNavAction,
   fromStep: number,
@@ -74,6 +84,7 @@ export function trackWizardNav(
   void trackAction(buildWizardNavEvent(actionType, fromStep, toStep, ctx));
 }
 
+/** Fire-and-forget emitter for a wizard progress save. */
 export function trackWizardSave(
   step: number,
   completed: boolean,
@@ -82,6 +93,10 @@ export function trackWizardSave(
   void trackAction(buildWizardSaveEvent(step, completed, ctx));
 }
 
+/**
+ * Tracks a click on an affiliate partner redirect CTA inside the wizard,
+ * attributing it to the partner and the step it was shown on.
+ */
 export function trackWizardPartnerClick(input: {
   partnerId: number;
   partnerName: string;

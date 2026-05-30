@@ -115,6 +115,7 @@ export function FormationWizard() {
       .catch(() => setProgressLoaded(true));
   }, [user, progressLoaded]);
 
+  // Snapshot the current wizard selections for tracking-event metadata.
   const buildWizardContext = (): WizardContext => ({
     state: selectedState?.name,
     addressType,
