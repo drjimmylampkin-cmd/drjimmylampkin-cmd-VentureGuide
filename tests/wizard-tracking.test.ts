@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildWizardNavEvent,
   buildWizardSaveEvent,
+  trackWizardExternalLink,
   trackWizardNav,
   trackWizardPartnerClick,
   trackWizardSave,
@@ -104,5 +105,22 @@ describe("wizard tracking emitters", () => {
     expect(body.placement).toBe("wizard_step_10");
     expect(body.campaign).toBe("banking");
     expect(body.metadata.partnerName).toBe("Mercury");
+  });
+
+  it("posts a curated external-link click grouped by kind, preserving the url", async () => {
+    const fetchMock = stubFetch();
+    trackWizardExternalLink({
+      url: "https://www.irs.gov/ein",
+      label: "IRS EIN Application",
+      step: 6,
+      kind: "source",
+    });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const body = lastBody(fetchMock);
+    expect(body.actionType).toBe("link_click");
+    expect(body.targetType).toBe("link");
+    expect(body.placement).toBe("wizard_step_6_source");
+    expect(body.metadata.url).toBe("https://www.irs.gov/ein");
+    expect(body.metadata.kind).toBe("source");
   });
 });

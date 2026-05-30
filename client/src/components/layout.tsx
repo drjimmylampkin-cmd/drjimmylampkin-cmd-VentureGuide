@@ -19,6 +19,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
     setLocation("/");
   };
 
+  const trackNav = (href: string, label: string, placement: string) =>
+    void trackAction({
+      actionType: "link_click",
+      targetType: "route",
+      targetId: href,
+      source: "nav",
+      placement,
+      metadata: { label },
+    });
+
   const isPro = user ? ["admin", "developer", "pro"].includes(user.role ?? "") : false;
 
   const navItems = [
@@ -53,16 +63,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <Link
                   key={item.name}
                   href={item.href}
-                  onClick={() =>
-                    void trackAction({
-                      actionType: "link_click",
-                      targetType: "route",
-                      targetId: item.href,
-                      source: "nav",
-                      placement: "header_nav",
-                      metadata: { label: item.name },
-                    })
-                  }
+                  onClick={() => trackNav(item.href, item.name, "header_nav")}
                   className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
                     location === item.href 
                       ? "bg-slate-100 dark:bg-slate-800 text-foreground" 
@@ -128,20 +129,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </SheetTrigger>
               <SheetContent>
                 <div className="flex flex-col gap-6 mt-6">
-                  <Link href="/guide" className="text-lg font-medium text-foreground flex items-center gap-2">Start a Business{!isPro && <Crown className="h-4 w-4 text-brand-500" />}</Link>
-                  <Link href="/resources" className="text-lg font-medium text-foreground">Resources</Link>
-                  <Link href="/funding" className="text-lg font-medium text-foreground flex items-center gap-2">Funding{!isPro && <Crown className="h-4 w-4 text-brand-500" />}</Link>
-                  <Link href="/compliance" className="text-lg font-medium text-foreground">Compliance</Link>
-                  <Link href="/documents" className="text-lg font-medium text-foreground">Documents</Link>
+                  <Link href="/guide" onClick={() => trackNav("/guide", "Start a Business", "mobile_nav")} className="text-lg font-medium text-foreground flex items-center gap-2">Start a Business{!isPro && <Crown className="h-4 w-4 text-brand-500" />}</Link>
+                  <Link href="/resources" onClick={() => trackNav("/resources", "Resources", "mobile_nav")} className="text-lg font-medium text-foreground">Resources</Link>
+                  <Link href="/funding" onClick={() => trackNav("/funding", "Funding", "mobile_nav")} className="text-lg font-medium text-foreground flex items-center gap-2">Funding{!isPro && <Crown className="h-4 w-4 text-brand-500" />}</Link>
+                  <Link href="/compliance" onClick={() => trackNav("/compliance", "Compliance", "mobile_nav")} className="text-lg font-medium text-foreground">Compliance</Link>
+                  <Link href="/documents" onClick={() => trackNav("/documents", "Documents", "mobile_nav")} className="text-lg font-medium text-foreground">Documents</Link>
                   {(!user || !["admin", "developer", "pro"].includes(user.role ?? "")) && (
-                    <Link href="/pricing" className="text-lg font-medium text-brand-600 dark:text-brand-400 flex items-center gap-2">
+                    <Link href="/pricing" onClick={() => trackNav("/pricing", "Pricing", "mobile_nav")} className="text-lg font-medium text-brand-600 dark:text-brand-400 flex items-center gap-2">
                       <Crown className="h-5 w-5" /> Pricing
                     </Link>
                   )}
                   {user && (
                     <>
                       <div className="h-px bg-border my-2" />
-                      <Link href="/dashboard" className="text-lg font-medium text-foreground flex items-center gap-2">
+                      <Link href="/dashboard" onClick={() => trackNav("/dashboard", "Dashboard", "mobile_nav")} className="text-lg font-medium text-foreground flex items-center gap-2">
                         <LayoutDashboard className="h-5 w-5" /> Dashboard
                       </Link>
                     </>

@@ -28,6 +28,7 @@ import {
   trackWizardNav,
   trackWizardSave,
   trackWizardPartnerClick,
+  trackWizardExternalLink,
   type WizardContext,
 } from "@/lib/wizard-tracking";
 import {
@@ -579,6 +580,14 @@ export function FormationWizard() {
                       href={`https://tmsearch.uspto.gov/search/search-information?searchText=${encodeURIComponent(fullBusinessName || "")}`}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() =>
+                        trackWizardExternalLink({
+                          url: "https://tmsearch.uspto.gov",
+                          label: "USPTO Trademark Search",
+                          step: 2,
+                          kind: "source",
+                        })
+                      }
                       className="flex items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-blue-800 hover:bg-blue-100"
                       data-testid="link-uspto-search"
                     >
@@ -592,6 +601,14 @@ export function FormationWizard() {
                       href="https://www.sba.gov/business-guide/launch-your-business/register-your-business"
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() =>
+                        trackWizardExternalLink({
+                          url: "https://www.sba.gov/business-guide/launch-your-business/register-your-business",
+                          label: "Secretary of State lookup",
+                          step: 2,
+                          kind: "source",
+                        })
+                      }
                       className="flex items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-blue-800 hover:bg-blue-100"
                       data-testid="link-sos-search"
                     >
@@ -605,6 +622,14 @@ export function FormationWizard() {
                       href="https://www.naics.com/search/"
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() =>
+                        trackWizardExternalLink({
+                          url: "https://www.naics.com/search/",
+                          label: "NAICS Code Lookup",
+                          step: 2,
+                          kind: "source",
+                        })
+                      }
                       className="flex items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-blue-800 hover:bg-blue-100"
                       data-testid="link-naics-search"
                     >
@@ -783,6 +808,7 @@ export function FormationWizard() {
                     <div className="max-h-[320px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700">
                       {VIRTUAL_OFFICE_PROVIDERS.map((p, i) => (
                         <a key={i} href={p.url} target="_blank" rel="noopener noreferrer"
+                          onClick={() => trackWizardExternalLink({ url: p.url, label: p.name, step: 4, kind: "virtual_office" })}
                           className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors group">
                           <div className="w-7 h-7 rounded-lg bg-brand-100 flex items-center justify-center flex-shrink-0 mt-0.5">
                             <Building2 className="h-3.5 w-3.5 text-brand-600" />
@@ -821,6 +847,7 @@ export function FormationWizard() {
                     <div className="max-h-[320px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700">
                       {REGISTERED_AGENT_SERVICES.map((p, i) => (
                         <a key={i} href={p.url} target="_blank" rel="noopener noreferrer"
+                          onClick={() => trackWizardExternalLink({ url: p.url, label: p.name, step: 4, kind: "registered_agent" })}
                           className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors group">
                           <div className="w-7 h-7 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0 mt-0.5">
                             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
@@ -859,6 +886,7 @@ export function FormationWizard() {
                     <div className="max-h-[320px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700">
                       {BUSINESS_PHONE_PROVIDERS.map((p, i) => (
                         <a key={i} href={p.url} target="_blank" rel="noopener noreferrer"
+                          onClick={() => trackWizardExternalLink({ url: p.url, label: p.name, step: 4, kind: "business_phone" })}
                           className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors group">
                           <div className="w-7 h-7 rounded-lg bg-violet-100 flex items-center justify-center flex-shrink-0 mt-0.5">
                             <Phone className="h-3.5 w-3.5 text-violet-600" />
@@ -1148,6 +1176,14 @@ export function FormationWizard() {
                   href="https://www.irs.gov/businesses/small-businesses-self-employed/apply-for-an-employer-identification-number-ein-online"
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() =>
+                    trackWizardExternalLink({
+                      url: "https://www.irs.gov/businesses/small-businesses-self-employed/apply-for-an-employer-identification-number-ein-online",
+                      label: "IRS EIN Application",
+                      step: 6,
+                      kind: "source",
+                    })
+                  }
                   className="block"
                 >
                   <Button variant="outline" className="w-full h-12 gap-2 border-brand-200 text-brand-700 hover:bg-brand-50">
@@ -1650,6 +1686,14 @@ export function FormationWizard() {
                           href={dir.url}
                           target="_blank"
                           rel="noopener noreferrer"
+                          onClick={() =>
+                            trackWizardExternalLink({
+                              url: dir.url,
+                              label: dir.name,
+                              step: 9,
+                              kind: "directory",
+                            })
+                          }
                           className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors group"
                         >
                           <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5 ${

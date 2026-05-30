@@ -98,3 +98,26 @@ export function trackWizardPartnerClick(input: {
     metadata: { partnerName: input.partnerName, step: input.step },
   });
 }
+
+/**
+ * Tracks a click on a curated external link inside the wizard (provider
+ * directories, official-source lookups, business directories). The href is
+ * intentionally left untouched so the destination behaviour is preserved;
+ * we only record the event. `kind` groups the link by its surface
+ * (e.g. "virtual_office", "directory", "source").
+ */
+export function trackWizardExternalLink(input: {
+  url: string;
+  label: string;
+  step: number;
+  kind: string;
+}): void {
+  void trackAction({
+    actionType: "link_click",
+    targetType: "link",
+    targetId: input.label,
+    source: WIZARD_SOURCE,
+    placement: `wizard_step_${input.step}_${input.kind}`,
+    metadata: { url: input.url, label: input.label, step: input.step, kind: input.kind },
+  });
+}
