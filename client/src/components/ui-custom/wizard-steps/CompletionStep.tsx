@@ -13,6 +13,7 @@ import {
   PartyPopper,
 } from "lucide-react";
 import type { WizardStateRef } from "./wizard-data";
+import { trackWizardRouteClick } from "@/lib/wizard-tracking";
 
 interface CompletionStepProps {
   fullBusinessName: string;
@@ -113,7 +114,16 @@ export function CompletionStep({
               ))}
             </div>
 
-            <Link href="/checklist">
+            <Link
+              href="/checklist"
+              onClick={() =>
+                trackWizardRouteClick({
+                  href: "/checklist",
+                  label: "View Full Post-Formation Checklist",
+                  placement: "wizard_completion",
+                })
+              }
+            >
               <Button className="w-full h-12 bg-brand-600 hover:bg-brand-700">
                 <ClipboardList className="h-4 w-4 mr-2" />
                 View Full Post-Formation Checklist
@@ -122,12 +132,32 @@ export function CompletionStep({
             </Link>
 
             <div className="flex gap-3 mt-3">
-              <Link href="/" className="flex-1">
+              <Link
+                href="/"
+                className="flex-1"
+                onClick={() =>
+                  trackWizardRouteClick({
+                    href: "/",
+                    label: "Back to Home",
+                    placement: "wizard_completion",
+                  })
+                }
+              >
                 <Button variant="outline" className="w-full">
                   Back to Home
                 </Button>
               </Link>
-              <Link href="/documents" className="flex-1">
+              <Link
+                href="/documents"
+                className="flex-1"
+                onClick={() =>
+                  trackWizardRouteClick({
+                    href: "/documents",
+                    label: "Generate Documents",
+                    placement: "wizard_completion",
+                  })
+                }
+              >
                 <Button variant="outline" className="w-full">
                   Generate Documents
                 </Button>

@@ -121,3 +121,30 @@ export function trackWizardExternalLink(input: {
     metadata: { url: input.url, label: input.label, step: input.step, kind: input.kind },
   });
 }
+
+/**
+ * Tracks a click on an internal route link inside the wizard (e.g. the
+ * step-3 compliance link, the affiliate-disclaimer partner link, the
+ * completion-screen navigation buttons). Pass `step` for a step-scoped
+ * placement, or `placement` to override it for non-step surfaces.
+ */
+export function trackWizardRouteClick(input: {
+  href: string;
+  label: string;
+  step?: number;
+  placement?: string;
+}): void {
+  void trackAction({
+    actionType: "link_click",
+    targetType: "route",
+    targetId: input.href,
+    source: WIZARD_SOURCE,
+    placement:
+      input.placement ?? (input.step ? `wizard_step_${input.step}` : "wizard"),
+    metadata: {
+      label: input.label,
+      href: input.href,
+      ...(input.step ? { step: input.step } : {}),
+    },
+  });
+}

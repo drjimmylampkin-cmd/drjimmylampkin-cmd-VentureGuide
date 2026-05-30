@@ -8,6 +8,7 @@ import {
   trackWizardExternalLink,
   trackWizardNav,
   trackWizardPartnerClick,
+  trackWizardRouteClick,
   trackWizardSave,
   WIZARD_SOURCE,
 } from "../client/src/lib/wizard-tracking";
@@ -122,5 +123,34 @@ describe("wizard tracking emitters", () => {
     expect(body.placement).toBe("wizard_step_6_source");
     expect(body.metadata.url).toBe("https://www.irs.gov/ein");
     expect(body.metadata.kind).toBe("source");
+  });
+
+  it("posts an internal route click with a step-scoped placement", async () => {
+    const fetchMock = stubFetch();
+    trackWizardRouteClick({
+      href: "/compliance?state=TX",
+      label: "View compliance deadlines",
+      step: 3,
+    });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const body = lastBody(fetchMock);
+    expect(body.actionType).toBe("link_click");
+    expect(body.targetType).toBe("route");
+    expect(body.targetId).toBe("/compliance?state=TX");
+    expect(body.placement).toBe("wizard_step_3");
+    expect(body.metadata.step).toBe(3);
+  });
+
+  it("posts an internal route click with an explicit placement override", async () => {
+    const fetchMock = stubFetch();
+    trackWizardRouteClick({
+      href: "/partners",
+      label: "partner page",
+      placement: "wizard_partner_disclaimer",
+    });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const body = lastBody(fetchMock);
+    expect(body.placement).toBe("wizard_partner_disclaimer");
+    expect(body.metadata.step).toBeUndefined();
   });
 });

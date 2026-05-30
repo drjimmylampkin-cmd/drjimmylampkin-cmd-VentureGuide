@@ -29,6 +29,7 @@ import {
   trackWizardSave,
   trackWizardPartnerClick,
   trackWizardExternalLink,
+  trackWizardRouteClick,
   type WizardContext,
 } from "@/lib/wizard-tracking";
 import {
@@ -723,6 +724,13 @@ export function FormationWizard() {
                     <p className="text-xl font-bold text-emerald-800">{selectedState.name}</p>
                     <Link
                       href={`/compliance?state=${selectedState.abbr}`}
+                      onClick={() =>
+                        trackWizardRouteClick({
+                          href: `/compliance?state=${selectedState.abbr}`,
+                          label: "View compliance deadlines",
+                          step: 3,
+                        })
+                      }
                       className="inline-flex items-center gap-1 mt-2 text-sm text-emerald-700 hover:text-emerald-900 font-medium"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
@@ -996,7 +1004,7 @@ export function FormationWizard() {
                       ))}
                     </div>
                     <p className="text-xs text-slate-400 mt-3">
-                      Links may be affiliate links. See our <Link href="/partners" className="underline hover:text-brand-600">partner page</Link> for details.
+                      Links may be affiliate links. See our <Link href="/partners" onClick={() => trackWizardRouteClick({ href: "/partners", label: "partner page", placement: "wizard_partner_disclaimer" })} className="underline hover:text-brand-600">partner page</Link> for details.
                     </p>
                   </div>
                 )}
@@ -1881,7 +1889,7 @@ export function FormationWizard() {
                       ))}
                     </div>
                     <p className="text-xs text-slate-400 mt-3">
-                      Links may be affiliate links. See our <Link href="/partners" className="underline hover:text-brand-600">partner page</Link> for details.
+                      Links may be affiliate links. See our <Link href="/partners" onClick={() => trackWizardRouteClick({ href: "/partners", label: "partner page", placement: "wizard_partner_disclaimer" })} className="underline hover:text-brand-600">partner page</Link> for details.
                     </p>
                   </div>
                 )}
