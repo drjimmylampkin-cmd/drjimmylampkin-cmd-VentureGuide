@@ -23,6 +23,15 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { EmailCapture } from "./email-capture";
 import { CompletionStep } from "./wizard-steps/CompletionStep";
 import { WizardNav } from "./wizard-steps/WizardNav";
+import { trackAction } from "@/lib/actions";
+import {
+  trackWizardNav,
+  trackWizardSave,
+  trackWizardPartnerClick,
+  trackWizardExternalLink,
+  trackWizardRouteClick,
+  type WizardContext,
+} from "@/lib/wizard-tracking";
 import {
   NAICS_CODES,
   VIRTUAL_OFFICE_PROVIDERS,
@@ -106,8 +115,19 @@ export function FormationWizard() {
       .catch(() => setProgressLoaded(true));
   }, [user, progressLoaded]);
 
+  // Snapshot the current wizard selections for tracking-event metadata.
+  const buildWizardContext = (): WizardContext => ({
+    state: selectedState?.name,
+    addressType,
+    naicsCode,
+    emailProvider,
+    websiteBuilder,
+    bankSelected,
+  });
+
   const saveProgress = (nextStep: number, extraData?: Record<string, unknown>, completed?: boolean) => {
     if (!user) return;
+    trackWizardSave(nextStep, completed ?? false, buildWizardContext());
     const wizardData = {
       businessName,
       nameSuffix,
@@ -196,6 +216,17 @@ export function FormationWizard() {
 
   const generateNames = async () => {
     if (!nameGenIndustry) return;
+    void trackAction({
+      actionType: "tool_submit",
+      targetType: "tool",
+      targetId: "name-generator",
+      source: "formation_wizard",
+      placement: "wizard_step_1",
+      metadata: {
+        industry: nameGenIndustry,
+        hasKeywords: Boolean(nameGenKeywords),
+      },
+    });
     setNameGenLoading(true);
     setNameGenError(null);
     setNameGenResults([]);
@@ -227,17 +258,24 @@ export function FormationWizard() {
   const nextStep = () => {
     if (step < totalSteps) {
       const next = step + 1;
+      trackWizardNav("wizard_next", step, next, buildWizardContext());
       setStep(next);
       saveProgress(next);
     } else if (step === totalSteps) {
+      trackWizardNav("wizard_complete", step, 11, buildWizardContext());
       setStep(11);
       saveProgress(11, { bankSelected }, true);
     }
   };
 
   const prevStep = () => {
-    if (step > 1) setStep(step - 1);
-    else setLocation('/');
+    if (step > 1) {
+      trackWizardNav("wizard_back", step, step - 1, buildWizardContext());
+      setStep(step - 1);
+    } else {
+      trackWizardNav("wizard_back", step, 0, buildWizardContext());
+      setLocation('/');
+    }
   };
 
   const fullBusinessName = businessName + (nameSuffix ? ` ${nameSuffix}` : "");
@@ -544,6 +582,14 @@ export function FormationWizard() {
                       href={`https://tmsearch.uspto.gov/search/search-information?searchText=${encodeURIComponent(fullBusinessName || "")}`}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() =>
+                        trackWizardExternalLink({
+                          url: "https://tmsearch.uspto.gov",
+                          label: "USPTO Trademark Search",
+                          step: 2,
+                          kind: "source",
+                        })
+                      }
                       className="flex items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-blue-800 hover:bg-blue-100"
                       data-testid="link-uspto-search"
                     >
@@ -557,6 +603,14 @@ export function FormationWizard() {
                       href="https://www.sba.gov/business-guide/launch-your-business/register-your-business"
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() =>
+                        trackWizardExternalLink({
+                          url: "https://www.sba.gov/business-guide/launch-your-business/register-your-business",
+                          label: "Secretary of State lookup",
+                          step: 2,
+                          kind: "source",
+                        })
+                      }
                       className="flex items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-blue-800 hover:bg-blue-100"
                       data-testid="link-sos-search"
                     >
@@ -570,6 +624,14 @@ export function FormationWizard() {
                       href="https://www.naics.com/search/"
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() =>
+                        trackWizardExternalLink({
+                          url: "https://www.naics.com/search/",
+                          label: "NAICS Code Lookup",
+                          step: 2,
+                          kind: "source",
+                        })
+                      }
                       className="flex items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-blue-800 hover:bg-blue-100"
                       data-testid="link-naics-search"
                     >
@@ -663,6 +725,13 @@ export function FormationWizard() {
                     <p className="text-xl font-bold text-emerald-800">{selectedState.name}</p>
                     <Link
                       href={`/compliance?state=${selectedState.abbr}`}
+                      onClick={() =>
+                        trackWizardRouteClick({
+                          href: `/compliance?state=${selectedState.abbr}`,
+                          label: "View compliance deadlines",
+                          step: 3,
+                        })
+                      }
                       className="inline-flex items-center gap-1 mt-2 text-sm text-emerald-700 hover:text-emerald-900 font-medium"
                     >
                       <ExternalLink className="h-3.5 w-3.5" />
@@ -748,6 +817,7 @@ export function FormationWizard() {
                     <div className="max-h-[320px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700">
                       {VIRTUAL_OFFICE_PROVIDERS.map((p, i) => (
                         <a key={i} href={p.url} target="_blank" rel="noopener noreferrer"
+                          onClick={() => trackWizardExternalLink({ url: p.url, label: p.name, step: 4, kind: "virtual_office" })}
                           className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors group">
                           <div className="w-7 h-7 rounded-lg bg-brand-100 flex items-center justify-center flex-shrink-0 mt-0.5">
                             <Building2 className="h-3.5 w-3.5 text-brand-600" />
@@ -786,6 +856,7 @@ export function FormationWizard() {
                     <div className="max-h-[320px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700">
                       {REGISTERED_AGENT_SERVICES.map((p, i) => (
                         <a key={i} href={p.url} target="_blank" rel="noopener noreferrer"
+                          onClick={() => trackWizardExternalLink({ url: p.url, label: p.name, step: 4, kind: "registered_agent" })}
                           className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors group">
                           <div className="w-7 h-7 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0 mt-0.5">
                             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
@@ -824,6 +895,7 @@ export function FormationWizard() {
                     <div className="max-h-[320px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-700">
                       {BUSINESS_PHONE_PROVIDERS.map((p, i) => (
                         <a key={i} href={p.url} target="_blank" rel="noopener noreferrer"
+                          onClick={() => trackWizardExternalLink({ url: p.url, label: p.name, step: 4, kind: "business_phone" })}
                           className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors group">
                           <div className="w-7 h-7 rounded-lg bg-violet-100 flex items-center justify-center flex-shrink-0 mt-0.5">
                             <Phone className="h-3.5 w-3.5 text-violet-600" />
@@ -916,6 +988,14 @@ export function FormationWizard() {
                             href={`/api/partners/${partner.id}/redirect?ref=wizard-step4`}
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={() =>
+                              trackWizardPartnerClick({
+                                partnerId: partner.id,
+                                partnerName: partner.name,
+                                category: partner.category,
+                                step: 4,
+                              })
+                            }
                           >
                             <Button variant="outline" size="sm" className="gap-1">
                               Learn More <ExternalLink className="h-3 w-3" />
@@ -925,7 +1005,7 @@ export function FormationWizard() {
                       ))}
                     </div>
                     <p className="text-xs text-slate-400 mt-3">
-                      Links may be affiliate links. See our <Link href="/partners" className="underline hover:text-brand-600">partner page</Link> for details.
+                      Links may be affiliate links. See our <Link href="/partners" onClick={() => trackWizardRouteClick({ href: "/partners", label: "partner page", placement: "wizard_partner_disclaimer" })} className="underline hover:text-brand-600">partner page</Link> for details.
                     </p>
                   </div>
                 )}
@@ -1105,6 +1185,14 @@ export function FormationWizard() {
                   href="https://www.irs.gov/businesses/small-businesses-self-employed/apply-for-an-employer-identification-number-ein-online"
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() =>
+                    trackWizardExternalLink({
+                      url: "https://www.irs.gov/businesses/small-businesses-self-employed/apply-for-an-employer-identification-number-ein-online",
+                      label: "IRS EIN Application",
+                      step: 6,
+                      kind: "source",
+                    })
+                  }
                   className="block"
                 >
                   <Button variant="outline" className="w-full h-12 gap-2 border-brand-200 text-brand-700 hover:bg-brand-50">
@@ -1245,7 +1333,19 @@ export function FormationWizard() {
                               ))}
                             </ul>
                           )}
-                          <a href={`/api/partners/${partner.id}/redirect?ref=wizard-step7`} target="_blank" rel="noopener noreferrer">
+                          <a
+                            href={`/api/partners/${partner.id}/redirect?ref=wizard-step7`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() =>
+                              trackWizardPartnerClick({
+                                partnerId: partner.id,
+                                partnerName: partner.name,
+                                category: partner.category,
+                                step: 7,
+                              })
+                            }
+                          >
                             <Button variant="outline" size="sm" className="gap-1" data-testid={`button-partner-step7-${partner.id}`}>
                               Visit {partner.name} <ExternalLink className="h-3 w-3" />
                             </Button>
@@ -1451,7 +1551,19 @@ export function FormationWizard() {
                               ))}
                             </ul>
                           )}
-                          <a href={`/api/partners/${partner.id}/redirect?ref=wizard-step8`} target="_blank" rel="noopener noreferrer">
+                          <a
+                            href={`/api/partners/${partner.id}/redirect?ref=wizard-step8`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() =>
+                              trackWizardPartnerClick({
+                                partnerId: partner.id,
+                                partnerName: partner.name,
+                                category: partner.category,
+                                step: 8,
+                              })
+                            }
+                          >
                             <Button variant="outline" size="sm" className="gap-1" data-testid={`button-partner-step8-${partner.id}`}>
                               Visit {partner.name} <ExternalLink className="h-3 w-3" />
                             </Button>
@@ -1583,6 +1695,14 @@ export function FormationWizard() {
                           href={dir.url}
                           target="_blank"
                           rel="noopener noreferrer"
+                          onClick={() =>
+                            trackWizardExternalLink({
+                              url: dir.url,
+                              label: dir.name,
+                              step: 9,
+                              kind: "directory",
+                            })
+                          }
                           className="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors group"
                         >
                           <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5 ${
@@ -1753,6 +1873,14 @@ export function FormationWizard() {
                             href={`/api/partners/${partner.id}/redirect?ref=wizard-step10`}
                             target="_blank"
                             rel="noopener noreferrer"
+                            onClick={() =>
+                              trackWizardPartnerClick({
+                                partnerId: partner.id,
+                                partnerName: partner.name,
+                                category: partner.category,
+                                step: 10,
+                              })
+                            }
                           >
                             <Button variant="outline" size="sm" className="gap-1">
                               Open Account <ExternalLink className="h-3 w-3" />
@@ -1762,7 +1890,7 @@ export function FormationWizard() {
                       ))}
                     </div>
                     <p className="text-xs text-slate-400 mt-3">
-                      Links may be affiliate links. See our <Link href="/partners" className="underline hover:text-brand-600">partner page</Link> for details.
+                      Links may be affiliate links. See our <Link href="/partners" onClick={() => trackWizardRouteClick({ href: "/partners", label: "partner page", placement: "wizard_partner_disclaimer" })} className="underline hover:text-brand-600">partner page</Link> for details.
                     </p>
                   </div>
                 )}
@@ -1777,11 +1905,8 @@ export function FormationWizard() {
                   </ul>
                 </div>
 
-                <Button 
-                  onClick={() => {
-                    setStep(11);
-                    saveProgress(11, { bankSelected }, true);
-                  }}
+                <Button
+                  onClick={nextStep}
                   disabled={!bankSelected}
                   className="w-full h-12 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300"
                   data-testid="button-complete"
