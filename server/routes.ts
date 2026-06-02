@@ -27,7 +27,10 @@ import { registerMobileRoutes } from "./routes/mobile";
 import { registerAdminRoutes } from "./routes/admin";
 import { registerImageRoutes } from "./replit_integrations/image";
 import { registerFormationRoutes } from "./routes/formation";
+import { registerFormationFilingRoutes } from "./routes/formation-filings";
 import { registerComplianceRequirementRoutes } from "./routes/compliance-requirements";
+import { registerLicenseRoutes } from "./routes/licenses";
+import { registerBusinessPlanRoutes } from "./routes/business-plans";
 import { registerAiRoutes } from "./routes/ai";
 import { registerAiTutorRoutes } from "./routes/ai-tutor";
 import { registerAiAgentRoutes } from "./routes/ai-agents";
@@ -194,7 +197,10 @@ export async function registerRoutes(
   registerAdminRoutes(app);
   registerImageRoutes(app);
   registerFormationRoutes(app);
+  registerFormationFilingRoutes(app);
   registerComplianceRequirementRoutes(app);
+  registerLicenseRoutes(app);
+  registerBusinessPlanRoutes(app);
 
   // ── AI surface ────────────────────────────────────────────────────────────
   // Lighter limiter on read/status routes; heavier limiter on agent runs

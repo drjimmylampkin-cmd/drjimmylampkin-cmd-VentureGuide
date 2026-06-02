@@ -1394,6 +1394,262 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         },
       },
     },
+    "/compliance/evaluate": {
+      post: {
+        tags: ["Compliance"],
+        summary: "Evaluate deterministic compliance obligations from business facts",
+        description:
+          "Runs the compliance rule engine. Each obligation carries an authority, an explanation, a due date when computable, and a non-legal-advice disclaimer.",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["stateAbbr", "entityType"],
+                properties: {
+                  stateAbbr: { type: "string", minLength: 2, maxLength: 2 },
+                  entityType: {
+                    type: "string",
+                    enum: ["llc", "corporation", "nonprofit", "partnership"],
+                  },
+                  formationDate: { type: "string", format: "date-time" },
+                  hasEmployees: { type: "boolean" },
+                  sellsTaxableGoods: { type: "boolean" },
+                  hasPhysicalLocation: { type: "boolean" },
+                  industry: { type: "string" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Obligations with disclaimers" },
+          "400": { description: "Validation error" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
+    "/licenses/discover": {
+      post: {
+        tags: ["Licenses"],
+        summary: "Discover likely license requirements for a business",
+        description:
+          "Classifies city/county/state/federal license requirements with a confidence level. Every result includes a verification warning.",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["stateAbbr", "city", "industry"],
+                properties: {
+                  stateAbbr: { type: "string", minLength: 2, maxLength: 2 },
+                  city: { type: "string" },
+                  county: { type: "string" },
+                  industry: { type: "string" },
+                  businessActivities: { type: "array", items: { type: "string" } },
+                  hasPhysicalLocation: { type: "boolean" },
+                  sellsTaxableGoods: { type: "boolean" },
+                  servesFood: { type: "boolean" },
+                  providesProfessionalServices: { type: "boolean" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "License requirements" },
+          "400": { description: "Validation error" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
+    "/formation/providers": {
+      get: {
+        tags: ["Formation"],
+        summary: "List configured formation filing providers",
+        responses: {
+          "200": { description: "Provider registry" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
+    "/formation/filings": {
+      get: {
+        tags: ["Formation"],
+        summary: "List the authenticated user's formation filings",
+        responses: {
+          "200": { description: "Filings" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+      post: {
+        tags: ["Formation"],
+        summary: "Submit a formation filing through the provider layer",
+        description:
+          "Routes the request to the state's provider. Jurisdictions without a live integration honestly return requires_manual_review instead of claiming a filing.",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: [
+                  "packageId",
+                  "stateAbbr",
+                  "entityType",
+                  "legalName",
+                  "principalAddress",
+                  "registeredAgent",
+                  "organizers",
+                ],
+                properties: {
+                  packageId: { type: "integer" },
+                  stateAbbr: { type: "string", minLength: 2, maxLength: 2 },
+                  entityType: {
+                    type: "string",
+                    enum: ["llc", "corporation", "nonprofit", "partnership"],
+                  },
+                  legalName: { type: "string" },
+                  principalAddress: { type: "object" },
+                  registeredAgent: { type: "object" },
+                  organizers: { type: "array", items: { type: "object" } },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "201": { description: "Filing recorded" },
+          "400": { description: "Validation error" },
+          "401": { description: "Unauthenticated" },
+          "404": { description: "Formation package not found" },
+          "502": { description: "Provider rejected the submission" },
+        },
+      },
+    },
+    "/formation/filings/{id}": {
+      get: {
+        tags: ["Formation"],
+        summary: "Get a single formation filing",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          "200": { description: "Filing" },
+          "401": { description: "Unauthenticated" },
+          "404": { description: "Not found" },
+        },
+      },
+    },
+    "/formation/filings/{id}/refresh-status": {
+      post: {
+        tags: ["Formation"],
+        summary: "Refresh a filing's status from its provider",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          "200": { description: "Updated filing" },
+          "401": { description: "Unauthenticated" },
+          "404": { description: "Not found" },
+          "422": { description: "Filing has no external provider id" },
+        },
+      },
+    },
+    "/funding/eligibility": {
+      get: {
+        tags: ["Funding"],
+        summary: "Score funding options against the user's funding profile",
+        description:
+          "Deterministic eligibility scoring. Returns each option with a score, supporting reasons, and blockers.",
+        responses: {
+          "200": { description: "Scored funding options" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
+    "/business-plans": {
+      get: {
+        tags: ["BusinessPlans"],
+        summary: "List the authenticated user's business plans",
+        responses: {
+          "200": { description: "Plans" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+      post: {
+        tags: ["BusinessPlans"],
+        summary: "Create a business plan",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["title"],
+                properties: {
+                  title: { type: "string", minLength: 2 },
+                  industry: { type: "string" },
+                  stage: { type: "string" },
+                  planData: { type: "object" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "201": { description: "Created" },
+          "400": { description: "Validation error" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
+    "/business-plans/{id}": {
+      get: {
+        tags: ["BusinessPlans"],
+        summary: "Get a business plan",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          "200": { description: "Plan" },
+          "401": { description: "Unauthenticated" },
+          "404": { description: "Not found" },
+        },
+      },
+      put: {
+        tags: ["BusinessPlans"],
+        summary: "Update a business plan",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          "200": { description: "Updated" },
+          "400": { description: "Validation error" },
+          "401": { description: "Unauthenticated" },
+          "404": { description: "Not found" },
+        },
+      },
+      delete: {
+        tags: ["BusinessPlans"],
+        summary: "Delete a business plan",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          "200": { description: "Deleted" },
+          "401": { description: "Unauthenticated" },
+          "404": { description: "Not found" },
+        },
+      },
+    },
+    "/business-plans/{id}/score": {
+      post: {
+        tags: ["BusinessPlans"],
+        summary: "Score a business plan for investor readiness",
+        description:
+          "Runs the deterministic scoring rubric over the stored plan data (request-body fields override per call). Persists score and breakdown.",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
+        responses: {
+          "200": { description: "Scored plan" },
+          "400": { description: "Plan missing fields required to score" },
+          "401": { description: "Unauthenticated" },
+          "404": { description: "Not found" },
+        },
+      },
+    },
     "/user/checklist": {
       get: {
         tags: ["Checklist"],

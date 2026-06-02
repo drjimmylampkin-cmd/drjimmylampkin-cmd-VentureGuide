@@ -8,6 +8,7 @@ import { getUserById } from "../auth";
 import { hasPermission, isProRole } from "../roleConfig";
 import { runStartupTask } from "../startupTasks";
 import { enqueueJob } from "../jobQueue";
+import { scoreFundingEligibility } from "../engines/funding/funding-eligibility-engine";
 
 export function registerFundingRoutes(app: Express): void {
   void runStartupTask("seed funding options", async () => {
@@ -163,6 +164,46 @@ export function registerFundingRoutes(app: Express): void {
         };
       })
       .sort((a, b) => b.matchScore - a.matchScore);
+    res.json({ data });
+  });
+
+  app.get("/api/funding/eligibility", async (req: Request, res: Response) => {
+    const userId = req.session?.userId;
+    if (!userId) return res.status(401).json({ error: "Authentication required" });
+
+    const [profile] = await db
+      .select()
+      .from(fundingProfiles)
+      .where(eq(fundingProfiles.userId, String(userId)))
+      .limit(1);
+
+    const options = await db
+      .select()
+      .from(fundingOptions)
+      .where(eq(fundingOptions.active, "true"))
+      .limit(100);
+
+    const eligibilityProfile = {
+      businessStage: profile?.businessStage ?? null,
+      monthlyRevenue: profile?.monthlyRevenue ?? null,
+      creditScoreRange: profile?.creditScoreRange ?? null,
+      fundingNeed: profile?.fundingNeed ?? null,
+      preferredCategories: profile?.preferredCategories ?? [],
+    };
+
+    const data = options
+      .map((option) => {
+        const scored = scoreFundingEligibility(eligibilityProfile, {
+          id: option.id,
+          name: option.name,
+          category: option.category,
+          description: option.description,
+          features: option.features ?? [],
+        });
+        return { ...option, eligibility: scored };
+      })
+      .sort((a, b) => b.eligibility.score - a.eligibility.score);
+
     res.json({ data });
   });
 

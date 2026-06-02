@@ -649,3 +649,145 @@ export type Conversation = typeof conversations.$inferSelect;
 export type InsertConversation = z.infer<typeof insertConversationSchema>;
 export type Message = typeof messages.$inferSelect;
 export type InsertMessage = z.infer<typeof insertMessageSchema>;
+
+// ── Enterprise build-out: tenancy, filings, plans, AI quotas ────────────────
+
+export const organizations = pgTable("organizations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  plan: text("plan").notNull().default("free"),
+  stripeCustomerId: text("stripe_customer_id").unique(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export type Organization = typeof organizations.$inferSelect;
+
+export const organizationMembers = pgTable(
+  "organization_members",
+  {
+    id: serial("id").primaryKey(),
+    organizationId: varchar("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    userId: varchar("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    role: text("role").notNull().default("member"),
+    createdAt: timestamp("created_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("organization_members_org_user_idx").on(
+      table.organizationId,
+      table.userId,
+    ),
+  ],
+);
+
+export type OrganizationMember = typeof organizationMembers.$inferSelect;
+
+export const formationFilings = pgTable(
+  "formation_filings",
+  {
+    id: serial("id").primaryKey(),
+    userId: varchar("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    organizationId: varchar("organization_id"),
+    packageId: integer("package_id")
+      .notNull()
+      .references(() => formationLaunchPackages.id, { onDelete: "cascade" }),
+    provider: text("provider").notNull(),
+    stateAbbr: text("state_abbr").notNull(),
+    entityType: text("entity_type").notNull(),
+    legalName: text("legal_name").notNull(),
+    status: text("status").notNull().default("queued"),
+    externalFilingId: text("external_filing_id"),
+    confirmationNumber: text("confirmation_number"),
+    receiptUrl: text("receipt_url"),
+    requestPayload: jsonb("request_payload")
+      .notNull()
+      .$type<Record<string, unknown>>(),
+    providerResponse: jsonb("provider_response").$type<
+      Record<string, unknown>
+    >(),
+    error: text("error"),
+    submittedAt: timestamp("submitted_at"),
+    completedAt: timestamp("completed_at"),
+    createdAt: timestamp("created_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    updatedAt: timestamp("updated_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    index("formation_filings_user_id_idx").on(table.userId),
+    index("formation_filings_package_id_idx").on(table.packageId),
+    index("formation_filings_status_idx").on(table.status),
+    index("formation_filings_state_idx").on(table.stateAbbr),
+  ],
+);
+
+export type FormationFiling = typeof formationFilings.$inferSelect;
+
+export const businessPlans = pgTable(
+  "business_plans",
+  {
+    id: serial("id").primaryKey(),
+    userId: varchar("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    organizationId: varchar("organization_id"),
+    title: text("title").notNull(),
+    industry: text("industry"),
+    stage: text("stage").notNull().default("idea"),
+    planData: jsonb("plan_data")
+      .notNull()
+      .$type<Record<string, unknown>>()
+      .default({}),
+    score: integer("score"),
+    scoreBreakdown: jsonb("score_breakdown").$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    updatedAt: timestamp("updated_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [index("business_plans_user_id_idx").on(table.userId)],
+);
+
+export type BusinessPlan = typeof businessPlans.$inferSelect;
+
+export const aiUsageQuotas = pgTable(
+  "ai_usage_quotas",
+  {
+    id: serial("id").primaryKey(),
+    userId: varchar("user_id").references(() => users.id, {
+      onDelete: "cascade",
+    }),
+    organizationId: varchar("organization_id"),
+    period: text("period").notNull(),
+    maxRequests: integer("max_requests").notNull(),
+    maxTokens: integer("max_tokens").notNull(),
+    usedRequests: integer("used_requests").notNull().default(0),
+    usedTokens: integer("used_tokens").notNull().default(0),
+    updatedAt: timestamp("updated_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+    createdAt: timestamp("created_at")
+      .default(sql`CURRENT_TIMESTAMP`)
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("ai_usage_quotas_user_period_idx").on(
+      table.userId,
+      table.period,
+    ),
+  ],
+);
+
+export type AiUsageQuota = typeof aiUsageQuotas.$inferSelect;
