@@ -8,8 +8,35 @@ import { getUserById } from "../auth";
 import { hasPermission } from "../roleConfig";
 import { runStartupTask } from "../startupTasks";
 import { enqueueJob } from "../jobQueue";
+import { requireAuth } from "../middleware/auth";
+import { sendError, sendOk } from "../lib/api-response";
+import {
+  ComplianceRuleInputSchema,
+  evaluateComplianceRules,
+} from "../engines/compliance/compliance-rule-engine";
 
 export function registerComplianceRoutes(app: Express): void {
+  app.post(
+    "/api/compliance/evaluate",
+    requireAuth,
+    async (req: Request, res: Response) => {
+      const parsed = ComplianceRuleInputSchema.safeParse(req.body);
+      if (!parsed.success) {
+        sendError(
+          res,
+          400,
+          "VALIDATION_ERROR",
+          "Invalid compliance input.",
+          parsed.error.flatten(),
+        );
+        return;
+      }
+
+      const result = evaluateComplianceRules(parsed.data);
+      sendOk(res, result, 200, { warnings: result.warnings });
+    },
+  );
+
   void runStartupTask("seed state compliance", async () => {
     await seedStateCompliance();
   });

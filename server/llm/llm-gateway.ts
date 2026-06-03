@@ -172,11 +172,40 @@ async function generateLLMTextInner(
 export async function generateLLMText(
   input: LLMTextInput,
 ): Promise<LLMTextResult> {
-  const result = await generateLLMTextInner(input);
   // Lazy-import to avoid a circular dep through services that may pull
   // the gateway directly. The gateway is the most-imported AI module,
   // so keeping it import-free at module load matters.
   const { recordAiRun } = await import("../services/ai-run.service");
+
+  // Per-user AI cost control. A quota stop is treated like any other
+  // non-live outcome: a degraded result is returned and logged to ai_runs
+  // rather than throwing, so callers degrade gracefully.
+  if (input.userId) {
+    const { checkAiQuota } = await import("../services/ai/ai-quota.service");
+    const quota = await checkAiQuota(input.userId);
+    if (!quota.allowed) {
+      const reason = quota.reason ?? "AI quota exceeded.";
+      const model = process.env.OPENAI_MODEL || "gpt-4.1";
+      const result: LLMTextResult = {
+        text: "",
+        provenance: degradedAiProvenance({
+          purpose: input.purpose,
+          provider: "openai",
+          model,
+          reason,
+        }),
+      };
+      await recordAiRun({
+        request: { purpose: input.purpose, messages: input.messages },
+        result,
+        metadata: { source: "llm-gateway", quotaExceeded: true },
+        error: reason,
+      });
+      return result;
+    }
+  }
+
+  const result = await generateLLMTextInner(input);
   await recordAiRun({
     request: {
       purpose: input.purpose,
@@ -189,5 +218,11 @@ export async function generateLLMText(
         ? result.provenance.warnings.join("; ") || undefined
         : undefined,
   });
+
+  if (input.userId && result.provenance.aiMode === "live") {
+    const { recordAiUsage } = await import("../services/ai/ai-quota.service");
+    await recordAiUsage(input.userId, result.usage?.totalTokens ?? 0);
+  }
+
   return result;
 }

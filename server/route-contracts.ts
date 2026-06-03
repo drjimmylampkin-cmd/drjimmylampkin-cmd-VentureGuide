@@ -37,6 +37,8 @@ export type RouteFeature =
   | "mobile"
   | "admin"
   | "formation"
+  | "licenses"
+  | "business-plan"
   | "observability"
   | "jobs"
   | "docs";
@@ -74,8 +76,30 @@ export const routeContracts: ReadonlyArray<RouteContract> = [
   { method: "GET", path: "/api/formation/packages/:id", auth: "user", feature: "formation", implemented: true, tested: true },
   { method: "DELETE", path: "/api/formation/packages/:id", auth: "user", feature: "formation", implemented: true, tested: true },
 
+  // Formation filing execution (provider-backed, honest manual fallback)
+  { method: "GET", path: "/api/formation/providers", auth: "user", feature: "formation", implemented: true, tested: true },
+  { method: "GET", path: "/api/formation/filings", auth: "user", feature: "formation", implemented: true, tested: true },
+  { method: "GET", path: "/api/formation/filings/:id", auth: "user", feature: "formation", implemented: true, tested: true },
+  { method: "POST", path: "/api/formation/filings", auth: "user", feature: "formation", implemented: true, tested: true },
+  { method: "POST", path: "/api/formation/filings/:id/refresh-status", auth: "user", feature: "formation", implemented: true, tested: true },
+
   // Compliance (state requirements engine)
   { method: "GET", path: "/api/compliance/requirements", auth: "public", feature: "compliance", implemented: true, tested: true },
+  { method: "POST", path: "/api/compliance/evaluate", auth: "user", feature: "compliance", implemented: true, tested: true },
+
+  // License discovery engine
+  { method: "POST", path: "/api/licenses/discover", auth: "user", feature: "licenses", implemented: true, tested: true },
+
+  // Business plan / investor-readiness engine
+  { method: "GET", path: "/api/business-plans", auth: "user", feature: "business-plan", implemented: true, tested: true },
+  { method: "POST", path: "/api/business-plans", auth: "user", feature: "business-plan", implemented: true, tested: true },
+  { method: "GET", path: "/api/business-plans/:id", auth: "user", feature: "business-plan", implemented: true, tested: true },
+  { method: "PUT", path: "/api/business-plans/:id", auth: "user", feature: "business-plan", implemented: true, tested: true },
+  { method: "DELETE", path: "/api/business-plans/:id", auth: "user", feature: "business-plan", implemented: true, tested: true },
+  { method: "POST", path: "/api/business-plans/:id/score", auth: "user", feature: "business-plan", implemented: true, tested: true },
+
+  // Funding eligibility scoring
+  { method: "GET", path: "/api/funding/eligibility", auth: "user", feature: "funding", implemented: true, tested: true },
 
   // Tools (engine-backed name generator)
   { method: "GET", path: "/api/tools/usage", auth: "public", feature: "tools", implemented: true, tested: true },

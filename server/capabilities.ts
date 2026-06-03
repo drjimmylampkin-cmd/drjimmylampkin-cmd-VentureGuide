@@ -35,7 +35,16 @@ export interface CapabilityDefinition {
   id: string;
   label: string;
   category: CapabilityCategory;
-  requiredEnv?: string[];
+  /**
+   * Each entry is a requirement that must be satisfied for the capability
+   * to be `ready`. A plain string requires that single env var. A nested
+   * array is an "any-of" group — the requirement is satisfied if *any* key
+   * in the group is present. This lets a capability accept either a raw
+   * secret or a managed-integration alias (e.g. the Replit OpenAI
+   * integration's AI_INTEGRATIONS_OPENAI_API_KEY) without being flagged as
+   * degraded when only the alias is set.
+   */
+  requiredEnv?: Array<string | string[]>;
   routes: string[];
 }
 
@@ -43,6 +52,14 @@ export interface CapabilityStatusReport extends CapabilityDefinition {
   status: CapabilityStatus;
   missingEnv: string[];
 }
+
+// OpenAI access is satisfied by either a raw key or the managed-integration
+// alias. getOpenAIApiKey() in ./env resolves the same pair, so the capability
+// report stays consistent with what the AI flows actually use at runtime.
+const OPENAI_REQUIREMENT: ReadonlyArray<string> = [
+  "OPENAI_API_KEY",
+  "AI_INTEGRATIONS_OPENAI_API_KEY",
+];
 
 export const capabilities: ReadonlyArray<CapabilityDefinition> = [
   {
@@ -56,28 +73,28 @@ export const capabilities: ReadonlyArray<CapabilityDefinition> = [
     id: "ai-chat",
     label: "AI Chat",
     category: "ai",
-    requiredEnv: ["OPENAI_API_KEY"],
+    requiredEnv: [[...OPENAI_REQUIREMENT]],
     routes: ["/api/conversations/:id/messages"],
   },
   {
     id: "ai-documents",
     label: "AI Document Generation",
     category: "ai",
-    requiredEnv: ["OPENAI_API_KEY"],
+    requiredEnv: [[...OPENAI_REQUIREMENT]],
     routes: ["/api/documents/generate"],
   },
   {
     id: "ai-naming",
     label: "AI Business Naming",
     category: "ai",
-    requiredEnv: ["OPENAI_API_KEY"],
+    requiredEnv: [[...OPENAI_REQUIREMENT]],
     routes: ["/api/tools/name-generator", "/api/ai/agents/naming/run"],
   },
   {
     id: "ai-tutor",
     label: "AI Tutor",
     category: "ai",
-    requiredEnv: ["OPENAI_API_KEY"],
+    requiredEnv: [[...OPENAI_REQUIREMENT]],
     routes: [
       "/api/ai/tutor/sessions",
       "/api/ai/tutor/sessions/:id",
@@ -88,7 +105,7 @@ export const capabilities: ReadonlyArray<CapabilityDefinition> = [
     id: "ai-agents",
     label: "AI Agents",
     category: "ai",
-    requiredEnv: ["OPENAI_API_KEY"],
+    requiredEnv: [[...OPENAI_REQUIREMENT]],
     routes: [
       "/api/ai/agents",
       "/api/ai/agents/naming/run",
@@ -168,9 +185,17 @@ export function getCapabilityStatuses(
   env: NodeJS.ProcessEnv = process.env,
 ): CapabilityStatusReport[] {
   return capabilities.map((capability) => {
-    const missingEnv = (capability.requiredEnv ?? []).filter(
-      (key) => !env[key],
-    );
+    const missingEnv: string[] = [];
+    for (const requirement of capability.requiredEnv ?? []) {
+      const alternatives = Array.isArray(requirement)
+        ? requirement
+        : [requirement];
+      const satisfied = alternatives.some((key) => Boolean(env[key]));
+      // Report the canonical (first) key when a requirement group is
+      // unmet, so the message stays stable regardless of which alias
+      // a deployment chooses.
+      if (!satisfied) missingEnv.push(alternatives[0]);
+    }
     return {
       ...capability,
       status: resolveStatus(capability.category, missingEnv),

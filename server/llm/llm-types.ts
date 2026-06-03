@@ -13,6 +13,12 @@ export interface LLMTextInput {
   maxTokens?: number;
   requireLive?: boolean;
   jsonMode?: boolean;
+  /**
+   * Optional identity of the user driving this call. When provided, the
+   * gateway enforces the per-user daily AI quota before hitting the provider
+   * and meters token usage against it afterwards.
+   */
+  userId?: string;
 }
 
 export interface LLMUsage {
