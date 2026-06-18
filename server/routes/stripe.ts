@@ -334,6 +334,11 @@ export function registerStripeRoutes(app: Express): void {
       await applyWebhookSideEffects(event);
     } catch (error) {
       captureException(error, "route.Error applying Stripe webhook side effects");
+
+      return res.status(500).json({
+        received: false,
+        error: "Stripe webhook side effects failed; retry requested.",
+      });
     }
 
     return res.json({ received: true });

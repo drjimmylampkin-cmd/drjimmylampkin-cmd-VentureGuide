@@ -73,8 +73,12 @@ const isAllowedOrigin = (origin: string): boolean => {
   if (allowedOrigins.includes(origin)) return true;
   try {
     const url = new URL(origin);
-    if (url.hostname.endsWith(".replit.dev") || url.hostname.endsWith(".replit.app"))
+    if (
+      runtimeEnv.NODE_ENV !== "production" &&
+      (url.hostname.endsWith(".replit.dev") || url.hostname.endsWith(".replit.app"))
+    ) {
       return true;
+    }
   } catch (error) {
     captureMessage("info", "cors", `Rejecting non-URL origin "${origin}": ${(error as Error).message}`);
   }
