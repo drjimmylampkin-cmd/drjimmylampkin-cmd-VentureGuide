@@ -1,7 +1,13 @@
 import React from "react";
 import { Layout } from "@/components/layout";
+import { usePageMeta } from "@/hooks/use-page-meta";
 
 export default function Terms() {
+  usePageMeta({
+    title: "Terms of Service",
+    description: "Review VentureGuide's Terms of Service governing your use of our business formation platform and services.",
+    canonical: "https://ventureguide.com/terms",
+  });
   return (
     <Layout>
       <div className="bg-white py-12 border-b border-slate-100">

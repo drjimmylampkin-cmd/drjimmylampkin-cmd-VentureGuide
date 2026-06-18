@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { usePageMeta } from "@/hooks/use-page-meta";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Layout } from "@/components/layout";
 import { Card, CardContent } from "@/components/ui/card";
@@ -22,6 +23,11 @@ import {
 } from "@shared/auth-schemas";
 
 export default function ForgotPassword() {
+  usePageMeta({
+    title: "Forgot Password",
+    description: "Reset your VentureGuide account password to regain access to your business formation tools and documents.",
+    canonical: "https://ventureguide.com/forgot-password",
+  });
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
 

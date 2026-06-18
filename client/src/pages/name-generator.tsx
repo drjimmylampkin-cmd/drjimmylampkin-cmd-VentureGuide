@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Layout } from "@/components/layout";
+import { usePageMeta } from "@/hooks/use-page-meta";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +31,11 @@ const INDUSTRIES = [
 ];
 
 export default function NameGenerator() {
+  usePageMeta({
+    title: "Business Name Generator",
+    description: "Generate unique, available business name ideas powered by AI. Get state-specific suggestions and availability checks for your new company.",
+    canonical: "https://ventureguide.com/name-generator",
+  });
   const { user } = useAuth();
   const isPro = user ? ["admin", "developer", "pro"].includes(user.role) : false;
   const [industry, setIndustry] = useState("");

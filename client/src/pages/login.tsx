@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { usePageMeta } from "@/hooks/use-page-meta";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Layout } from "@/components/layout";
 import { Card, CardContent } from "@/components/ui/card";
@@ -22,6 +23,11 @@ import {
 } from "@shared/auth-schemas";
 
 export default function Login() {
+  usePageMeta({
+    title: "Sign In",
+    description: "Sign in to your VentureGuide account to access your business formation progress, documents, and compliance tools.",
+    canonical: "https://ventureguide.com/login",
+  });
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [, setLocation] = useLocation();
   const { login } = useAuth();

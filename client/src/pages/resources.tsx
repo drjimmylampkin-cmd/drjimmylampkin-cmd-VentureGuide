@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { Layout } from "@/components/layout";
+import { usePageMeta } from "@/hooks/use-page-meta";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,6 +20,11 @@ interface ResourceAPI {
 }
 
 export default function Resources() {
+  usePageMeta({
+    title: "Business Resources",
+    description: "Browse curated business guides, templates, and tools to help you start, grow, and manage your business in any US state.",
+    canonical: "https://ventureguide.com/resources",
+  });
   const [searchQuery, setSearchQuery] = useState("");
 
   const { data, isLoading, error } = useQuery<{ data: ResourceAPI[] }>({

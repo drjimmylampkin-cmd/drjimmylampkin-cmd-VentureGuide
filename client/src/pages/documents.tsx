@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { Layout } from "@/components/layout";
+import { usePageMeta } from "@/hooks/use-page-meta";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,6 +45,11 @@ const CATEGORY_ICONS: Record<string, React.ElementType> = {
 };
 
 export default function Documents() {
+  usePageMeta({
+    title: "Business Documents",
+    description: "Generate professional business documents including operating agreements, contracts, and financial templates — free and Pro plans available.",
+    canonical: "https://ventureguide.com/documents",
+  });
   const [selectedTemplate, setSelectedTemplate] = useState<DocumentTemplate | null>(null);
   const [formValues, setFormValues] = useState<Record<string, string>>({});
   const [generatedDoc, setGeneratedDoc] = useState<{ content: string; title: string } | null>(null);

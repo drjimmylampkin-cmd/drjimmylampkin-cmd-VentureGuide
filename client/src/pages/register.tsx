@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { usePageMeta } from "@/hooks/use-page-meta";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Layout } from "@/components/layout";
 import { Card, CardContent } from "@/components/ui/card";
@@ -23,6 +24,11 @@ import {
 } from "@shared/auth-schemas";
 
 export default function Register() {
+  usePageMeta({
+    title: "Create Account",
+    description: "Create a free VentureGuide account to save your business formation progress, generate documents, and track compliance.",
+    canonical: "https://ventureguide.com/register",
+  });
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [, setLocation] = useLocation();
   const { register } = useAuth();

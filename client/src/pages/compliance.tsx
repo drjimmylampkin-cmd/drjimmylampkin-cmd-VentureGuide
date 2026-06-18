@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from "react";
 import { Layout } from "@/components/layout";
+import { usePageMeta } from "@/hooks/use-page-meta";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
@@ -109,6 +110,11 @@ function getDeadlines(state: StateComplianceAPI, entityType: string) {
 }
 
 export default function Compliance() {
+  usePageMeta({
+    title: "State Compliance",
+    description: "State-specific filing fees, annual report deadlines, and compliance requirements for LLCs and corporations across all 50 US states.",
+    canonical: "https://ventureguide.com/compliance",
+  });
   const urlParams = new URLSearchParams(window.location.search);
   const stateFromUrl = urlParams.get("state")?.toUpperCase() || "";
   const [selectedState, setSelectedState] = useState<string>(stateFromUrl);

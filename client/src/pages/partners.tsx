@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Layout } from "@/components/layout";
+import { usePageMeta } from "@/hooks/use-page-meta";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -44,6 +45,11 @@ interface PartnerAPI {
 }
 
 export default function Partners() {
+  usePageMeta({
+    title: "Business Partners & Services",
+    description: "Discover trusted partners for registered agents, banking, insurance, accounting, and funding to support your business growth.",
+    canonical: "https://ventureguide.com/partners",
+  });
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const impressionsSentRef = useRef(false);
 

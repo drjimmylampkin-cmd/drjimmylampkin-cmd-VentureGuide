@@ -1,4 +1,11 @@
+import { usePageMeta } from "@/hooks/use-page-meta";
+
 export default function AcceptableUse() {
+  usePageMeta({
+    title: "Acceptable Use Policy",
+    description: "Read VentureGuide's Acceptable Use Policy outlining permitted and prohibited uses of our platform and services.",
+    canonical: "https://ventureguide.com/acceptable-use",
+  });
   return (
     <main className="min-h-screen bg-background text-foreground">
       <section className="mx-auto max-w-4xl px-6 py-16">

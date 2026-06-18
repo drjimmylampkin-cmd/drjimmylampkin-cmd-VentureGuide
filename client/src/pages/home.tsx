@@ -24,8 +24,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Link } from "wouter";
 import { COMPETITORS, VENTUREGUIDE_FEATURES } from "@/lib/data";
 import { Badge } from "@/components/ui/badge";
+import { usePageMeta } from "@/hooks/use-page-meta";
 
 export default function Home() {
+  usePageMeta({
+    title: "Launch Your Business with Confidence",
+    description: "A comprehensive guide to starting your business in any US state. Step-by-step formation, compliance, and funding resources.",
+    canonical: "https://ventureguide.com/",
+  });
   return (
     <Layout>
       <Hero />

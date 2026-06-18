@@ -16,6 +16,7 @@ import { useAuth } from "@/lib/auth";
 import { stripeApi } from "@/lib/api";
 import { trackAction } from "@/lib/actions";
 import { useState } from "react";
+import { usePageMeta } from "@/hooks/use-page-meta";
 
 const FREE_FEATURES = [
   "50-state compliance data",
@@ -84,6 +85,11 @@ const TESTIMONIALS = [
 ];
 
 export default function Pricing() {
+  usePageMeta({
+    title: "Pricing",
+    description: "Start for free. Upgrade to VentureGuide Pro for $9/month and unlock unlimited name generation, the full document library, advanced compliance tools, and more.",
+    canonical: "https://ventureguide.com/pricing",
+  });
   const { user } = useAuth();
   const isPro = user
     ? ["admin", "developer", "pro"].includes(user.role)

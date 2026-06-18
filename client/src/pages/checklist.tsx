@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Layout } from "@/components/layout";
+import { usePageMeta } from "@/hooks/use-page-meta";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -50,6 +51,11 @@ function saveLocalCompletedItems(items: Set<string>) {
 }
 
 export default function Checklist() {
+  usePageMeta({
+    title: "Post-Formation Checklist",
+    description: "Complete your business setup with a structured checklist covering legal, financial, and growth tasks after forming your LLC or corporation.",
+    canonical: "https://ventureguide.com/checklist",
+  });
   const { user } = useAuth();
   const queryClient = useQueryClient();
 

@@ -1,7 +1,13 @@
 import React from "react";
 import { Layout } from "@/components/layout";
+import { usePageMeta } from "@/hooks/use-page-meta";
 
 export default function Privacy() {
+  usePageMeta({
+    title: "Privacy Policy",
+    description: "Read VentureGuide's Privacy Policy to understand how we collect, use, and protect your personal information.",
+    canonical: "https://ventureguide.com/privacy",
+  });
   return (
     <Layout>
       <div className="bg-white py-12 border-b border-slate-100">
