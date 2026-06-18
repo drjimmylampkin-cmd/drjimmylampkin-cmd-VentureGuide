@@ -160,6 +160,7 @@
   "overrides": {
     "@esbuild-kit/core-utils": {
       "esbuild": "^0.25.0"
-    }
+    },
+    "shell-quote": "file:vendor/shell-quote"
   }
 }

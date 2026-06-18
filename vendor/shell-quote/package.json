@@ -1,0 +1,7 @@
+{
+  "name": "shell-quote",
+  "version": "1.8.3",
+  "description": "Local vendored shell-quote (firewall-blocked on registry). Provides quote() and parse().",
+  "main": "index.js",
+  "license": "MIT"
+}

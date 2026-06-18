@@ -40,11 +40,13 @@ const SESSION_SECRET =
       })()
     : crypto.randomBytes(32).toString("hex"));
 
-// Trust the first proxy hop in production (Replit, Render, Cloudflare,
-// etc.) so req.ip and the secure cookie path resolve correctly. In dev
-// the app talks to the browser directly, so trusting a proxy header
-// there would let a local attacker spoof their IP.
-app.set("trust proxy", runtimeEnv.NODE_ENV === "production" ? 1 : false);
+// Trust the first proxy hop. On Replit (and Render, Cloudflare, etc.)
+// requests always pass through exactly one proxy that sets
+// X-Forwarded-For in both dev and production, so req.ip, the secure
+// cookie path, and express-rate-limit's client identification resolve
+// correctly. The single-hop setting still ignores additional spoofed
+// XFF entries beyond the trusted proxy.
+app.set("trust proxy", 1);
 
 for (const warning of getEnvironmentWarnings()) {
   captureMessage("warn", "env", warning);
@@ -103,11 +105,22 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: [
-          "'self'",
-          "https://js.stripe.com",
-          (_req: IncomingMessage, res: ServerResponse) => `'nonce-${(res as Response).locals.cspNonce}'`,
-        ],
+        scriptSrc:
+          runtimeEnv.NODE_ENV === "production"
+            ? [
+                "'self'",
+                "https://js.stripe.com",
+                (_req: IncomingMessage, res: ServerResponse) => `'nonce-${(res as Response).locals.cspNonce}'`,
+              ]
+            : [
+                // Vite dev injects inline preamble/HMR scripts without the
+                // server nonce; a nonce in the directive disables
+                // 'unsafe-inline', so dev must allow inline/eval instead.
+                "'self'",
+                "https://js.stripe.com",
+                "'unsafe-inline'",
+                "'unsafe-eval'",
+              ],
         frameSrc: ["'self'", "https://js.stripe.com"],
         connectSrc: ["'self'", "https://api.stripe.com"],
         imgSrc: ["'self'", "data:", "https:"],

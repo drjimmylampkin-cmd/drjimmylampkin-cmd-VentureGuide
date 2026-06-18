@@ -1,6 +1,6 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { type Server } from "http";
-import rateLimit from "express-rate-limit";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
 import swaggerUi from "swagger-ui-express";
 import { db } from "./db";
 import { sql } from "drizzle-orm";
@@ -69,7 +69,7 @@ const passwordResetLimiter = rateLimit({
   keyGenerator: (req) =>
     typeof req.body?.email === "string"
       ? req.body.email.trim().toLowerCase()
-      : req.ip ?? "unknown",
+      : ipKeyGenerator(req.ip ?? "unknown"),
   message: { message: "Too many password reset requests, please try again later." },
 });
 

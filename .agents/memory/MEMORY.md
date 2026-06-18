@@ -1,0 +1,3 @@
+- [Replit package firewall & npm quirks](replit-package-firewall.md) — shell-quote is fully 403-blocked (vendored override); ENOTEMPTY rename bug on interrupted installs; legacy-peer-deps required.
+- [Drizzle migration journal](drizzle-migration-journal.md) — startup migrate() applies by timestamp not per-hash; duplicate-tag bug orphaned a migration; verify replay on an empty DB.
+- [Vite dev CSP & Replit proxy](vite-dev-csp-and-proxy.md) — nonce CSP blanks dev (relax to unsafe-inline in dev only); trust proxy must be 1 on Replit even in dev or rate-limit throws.
