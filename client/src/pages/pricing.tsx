@@ -279,34 +279,40 @@ export default function Pricing() {
           </h2>
           <div className="max-w-3xl mx-auto">
             <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
-              <div className="grid grid-cols-3 bg-slate-50 dark:bg-slate-700 border-b border-slate-200 dark:border-slate-600">
-                <div className="p-4 font-semibold text-slate-700 dark:text-slate-300">
-                  Feature
-                </div>
-                <div className="p-4 font-semibold text-slate-600 dark:text-slate-400 text-center">
-                  Free
-                </div>
-                <div className="p-4 font-semibold text-brand-600 dark:text-brand-400 text-center bg-brand-50 dark:bg-brand-900/30">
-                  Pro
-                </div>
-              </div>
-              {COMPARISON_TABLE.map((row, i) => (
-                <div
-                  key={i}
-                  className="grid grid-cols-3 border-b border-slate-100 dark:border-slate-700 last:border-0"
-                  data-testid={`row-comparison-${i}`}
-                >
-                  <div className="p-4 text-sm text-slate-700 dark:text-slate-300">
-                    {row.feature}
-                  </div>
-                  <div className="p-4 text-sm text-center text-slate-500 dark:text-slate-400">
-                    {row.free}
-                  </div>
-                  <div className="p-4 text-sm text-center text-brand-600 dark:text-brand-400 bg-brand-50/50 dark:bg-brand-900/10 font-medium">
-                    {row.pro}
-                  </div>
-                </div>
-              ))}
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 dark:bg-slate-700 border-b border-slate-200 dark:border-slate-600">
+                    <th scope="col" className="p-4 font-semibold text-slate-700 dark:text-slate-300 text-left">
+                      Feature
+                    </th>
+                    <th scope="col" className="p-4 font-semibold text-slate-600 dark:text-slate-400 text-center">
+                      Free
+                    </th>
+                    <th scope="col" className="p-4 font-semibold text-brand-600 dark:text-brand-400 text-center bg-brand-50 dark:bg-brand-900/30">
+                      Pro
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {COMPARISON_TABLE.map((row, i) => (
+                    <tr
+                      key={i}
+                      className="border-b border-slate-100 dark:border-slate-700 last:border-0"
+                      data-testid={`row-comparison-${i}`}
+                    >
+                      <th scope="row" className="p-4 text-sm text-slate-700 dark:text-slate-300 font-normal text-left">
+                        {row.feature}
+                      </th>
+                      <td className="p-4 text-sm text-center text-slate-500 dark:text-slate-400">
+                        {row.free}
+                      </td>
+                      <td className="p-4 text-sm text-center text-brand-600 dark:text-brand-400 bg-brand-50/50 dark:bg-brand-900/10 font-medium">
+                        {row.pro}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>

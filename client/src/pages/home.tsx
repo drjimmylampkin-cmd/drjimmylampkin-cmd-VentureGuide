@@ -111,37 +111,43 @@ export default function Home() {
 
           <div className="max-w-4xl mx-auto mb-16">
             <div className="bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-sm">
-              <div className="grid grid-cols-3 bg-slate-100 dark:bg-slate-700 border-b border-slate-200 dark:border-slate-600">
-                <div className="p-4 font-semibold text-slate-700 dark:text-slate-300">
-                  Feature
-                </div>
-                <div className="p-4 font-semibold text-brand-600 dark:text-brand-400 text-center bg-brand-50 dark:bg-brand-900/30">
-                  VentureGuide
-                </div>
-                <div className="p-4 font-semibold text-slate-500 dark:text-slate-400 text-center">
-                  Others
-                </div>
-              </div>
-              {VENTUREGUIDE_FEATURES.map((item, i) => (
-                <div
-                  key={i}
-                  className="grid grid-cols-3 border-b border-slate-100 dark:border-slate-700 last:border-0"
-                >
-                  <div className="p-4 text-slate-700 dark:text-slate-300">
-                    {item.feature}
-                  </div>
-                  <div className="p-4 text-center bg-brand-50/50 dark:bg-brand-900/10">
-                    {item.ventureguide ? (
-                      <Check className="h-5 w-5 text-emerald-600 mx-auto" />
-                    ) : (
-                      <X className="h-5 w-5 text-slate-300 dark:text-slate-600 mx-auto" />
-                    )}
-                  </div>
-                  <div className="p-4 text-center text-slate-500 dark:text-slate-400 text-sm">
-                    {item.competitors}
-                  </div>
-                </div>
-              ))}
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-slate-100 dark:bg-slate-700 border-b border-slate-200 dark:border-slate-600">
+                    <th scope="col" className="p-4 font-semibold text-slate-700 dark:text-slate-300 text-left">
+                      Feature
+                    </th>
+                    <th scope="col" className="p-4 font-semibold text-brand-600 dark:text-brand-400 text-center bg-brand-50 dark:bg-brand-900/30">
+                      VentureGuide
+                    </th>
+                    <th scope="col" className="p-4 font-semibold text-slate-500 dark:text-slate-400 text-center">
+                      Others
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {VENTUREGUIDE_FEATURES.map((item, i) => (
+                    <tr
+                      key={i}
+                      className="border-b border-slate-100 dark:border-slate-700 last:border-0"
+                    >
+                      <th scope="row" className="p-4 text-slate-700 dark:text-slate-300 font-normal text-left">
+                        {item.feature}
+                      </th>
+                      <td className="p-4 text-center bg-brand-50/50 dark:bg-brand-900/10">
+                        {item.ventureguide ? (
+                          <Check className="h-5 w-5 text-emerald-600 mx-auto" />
+                        ) : (
+                          <X className="h-5 w-5 text-slate-300 dark:text-slate-600 mx-auto" />
+                        )}
+                      </td>
+                      <td className="p-4 text-center text-slate-500 dark:text-slate-400 text-sm">
+                        {item.competitors}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
 

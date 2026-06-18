@@ -28,6 +28,64 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://ventureguide.com/#organization",
+          "name": "VentureGuide",
+          "url": "https://ventureguide.com",
+          "description": "Business formation, compliance, and funding guidance for U.S. entrepreneurs",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://ventureguide.com/favicon.png"
+          }
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://ventureguide.com/#website",
+          "url": "https://ventureguide.com",
+          "name": "VentureGuide",
+          "description": "Launch your business with confidence. State-specific formation guides, compliance tools, and funding resources for U.S. entrepreneurs.",
+          "publisher": {
+            "@id": "https://ventureguide.com/#organization"
+          }
+        },
+        {
+          "@type": "SoftwareApplication",
+          "@id": "https://ventureguide.com/#software",
+          "name": "VentureGuide",
+          "applicationCategory": "BusinessApplication",
+          "operatingSystem": "Web, iOS, Android",
+          "url": "https://ventureguide.com",
+          "description": "A comprehensive platform for U.S. business formation, compliance calendars, document generation, funding directories, and AI-powered guidance across all 50 states.",
+          "offers": [
+            {
+              "@type": "Offer",
+              "name": "Free Plan",
+              "price": "0",
+              "priceCurrency": "USD",
+              "description": "Free access to core business formation tools, state guides, and basic document templates."
+            },
+            {
+              "@type": "Offer",
+              "name": "VentureGuide Pro",
+              "price": "9",
+              "priceCurrency": "USD",
+              "billingIncrement": "P1M",
+              "description": "Full access to the 10-step formation wizard, 100+ funding options, complete document library, unlimited AI name generation, advanced compliance alerts, and priority support."
+            }
+          ],
+          "publisher": {
+            "@id": "https://ventureguide.com/#organization"
+          }
+        }
+      ]
+    }
+    </script>
   </head>
   <body>
     <div id="root"></div>
