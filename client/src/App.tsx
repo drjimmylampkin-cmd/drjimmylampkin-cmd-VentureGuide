@@ -25,6 +25,7 @@ const Checklist = lazy(() => import("@/pages/checklist"));
 const Partners = lazy(() => import("@/pages/partners"));
 const Privacy = lazy(() => import("@/pages/privacy"));
 const Terms = lazy(() => import("@/pages/terms"));
+const AcceptableUse = lazy(() => import("@/pages/acceptable-use"));
 const Dashboard = lazy(() => import("@/pages/dashboard"));
 const Pricing = lazy(() => import("@/pages/pricing"));
 const ForgotPassword = lazy(() => import("@/pages/forgot-password"));
@@ -213,6 +214,7 @@ function Router() {
       <Route path="/reset-password" component={ResetPassword} />
       <Route path="/privacy" component={Privacy} />
       <Route path="/terms" component={Terms} />
+      <Route path="/acceptable-use" component={AcceptableUse} />
       <Route component={NotFound} />
     </Switch>
   );

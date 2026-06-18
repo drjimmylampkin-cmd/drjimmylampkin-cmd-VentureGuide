@@ -72,10 +72,10 @@ ticket.
 
 ## Sign-off
 
-- [ ] Engineering: ____________________
-- [ ] Product:    ____________________
-- [ ] Security:   ____________________
+- [ ] Engineering: Dr. Jimmy Lampkin / assigned engineer
+- [ ] Product: ____________________
+- [ ] Security: ____________________
 - [ ] Operations: ____________________
-- [ ] Business owner: ________________
+- [ ] Business owner: ____________________
 
 If any line above is unchecked, the release is **No-Go**.

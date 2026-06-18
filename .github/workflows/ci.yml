@@ -71,25 +71,34 @@ jobs:
     needs: build-test-secure
     runs-on: ubuntu-latest
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    environment: production
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Deploy to production
+      - name: Validate deploy secrets
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+        run: |
+          test -n "$DEPLOY_HOST" || { echo "DEPLOY_HOST is missing"; exit 1; }
+          test -n "$DEPLOY_TOKEN" || { echo "DEPLOY_TOKEN is missing"; exit 1; }
+
+      - name: Trigger production deployment
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
           IMAGE_TAG: ${{ github.sha }}
         run: |
-          # Push image and trigger deployment via Render/Railway deploy hook.
-          # Set DEPLOY_HOST (e.g. https://api.render.com/deploy/srv-xxx?key=yyy)
-          # and DEPLOY_TOKEN in repository secrets.
-          if [ -n "$DEPLOY_HOST" ]; then
-            curl -s -o /dev/null -w "%{http_code}" \
-              -X POST "$DEPLOY_HOST" \
-              -H "Authorization: Bearer ${DEPLOY_TOKEN}" \
-              -H "Content-Type: application/json" \
-              -d "{\"imageTag\":\"${IMAGE_TAG}\"}"
-          else
-            echo "DEPLOY_HOST secret not set — skipping deployment trigger"
+          status=$(curl -s -o /tmp/deploy-response.txt -w "%{http_code}" \
+            -X POST "$DEPLOY_HOST" \
+            -H "Authorization: Bearer ${DEPLOY_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "{\"imageTag\":\"${IMAGE_TAG}\"}")
+
+          cat /tmp/deploy-response.txt
+
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "Deploy failed with HTTP $status"
+            exit 1
           fi
