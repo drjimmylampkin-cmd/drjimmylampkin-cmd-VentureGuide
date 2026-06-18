@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS "wizard_progress" (
   "created_at" timestamp DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX "wizard_progress_user_id_idx" ON "wizard_progress" ("user_id");
+CREATE UNIQUE INDEX IF NOT EXISTS "wizard_progress_user_id_idx" ON "wizard_progress" ("user_id");
 --> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "saved_documents" (
   "id" serial PRIMARY KEY NOT NULL,

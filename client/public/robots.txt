@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /admin
+Disallow: /guide
+Disallow: /formation
+Disallow: /funding
+
+Sitemap: https://ventureguide.com/sitemap.xml

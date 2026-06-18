@@ -69,7 +69,7 @@ const passwordResetLimiter = rateLimit({
   keyGenerator: (req) =>
     typeof req.body?.email === "string"
       ? req.body.email.trim().toLowerCase()
-      : ipKeyGenerator(req.ip ?? "unknown"),
+      : ipKeyGenerator(req),
   message: { message: "Too many password reset requests, please try again later." },
 });
 

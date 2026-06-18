@@ -30,7 +30,10 @@ export default defineConfig({
       "@assets": path.resolve(import.meta.dirname, "attached_assets"),
       // Route React Native imports from @ventureguide/shared-ui to
       // react-native-web so the same JSX renders in the browser.
-      "react-native": "react-native-web",
+      "react-native": path.resolve(import.meta.dirname, "node_modules", "react-native-web"),
+      // Resolve the local workspace package directly from source so the
+      // web client works without npm workspaces being linked.
+      "@ventureguide/shared-ui": path.resolve(import.meta.dirname, "packages", "shared-ui", "src"),
     },
     extensions: [".web.tsx", ".web.ts", ".tsx", ".ts", ".web.jsx", ".web.js", ".jsx", ".js"],
   },
