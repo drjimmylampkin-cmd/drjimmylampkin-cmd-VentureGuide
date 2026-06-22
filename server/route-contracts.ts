@@ -151,6 +151,14 @@ export const routeContracts: ReadonlyArray<RouteContract> = [
   { method: "GET", path: "/api/admin/actions/rollups", auth: "admin", feature: "admin", implemented: true, tested: true },
   { method: "POST", path: "/api/admin/actions/rollups/recompute", auth: "admin", feature: "admin", implemented: true, tested: true },
 
+  // Macroprocessing workflow engine
+  { method: "POST", path: "/api/workflows/run", auth: "user", feature: "agents", implemented: true, tested: true, clientUsed: true },
+  { method: "GET", path: "/api/admin/workflows/microtasks", auth: "admin", feature: "agents", implemented: true, tested: true },
+
+  // ML prediction service boundary
+  { method: "POST", path: "/api/ml/predict", auth: "user", feature: "ai", implemented: true, tested: true, clientUsed: true },
+  { method: "GET", path: "/api/admin/ml/health", auth: "admin", feature: "ai", implemented: true, tested: true },
+
   // API docs
   { method: "GET", path: "/docs", auth: "public", feature: "docs", implemented: true, tested: false },
 ];

@@ -58,6 +58,13 @@ export async function listJobs(limit = 50): Promise<JobRecord[]> {
   return rows.map(rowToRecord);
 }
 
+/**
+ * @deprecated Use `enqueueDurableJob()` from `server/services/durable-job.service.ts`
+ * instead. Closure-based jobs cannot be replayed after the server process
+ * restarts, because the in-process handler reference is lost. The standalone
+ * worker (`server/workers/job-runner.ts`) selects handlers by `job.type`, which
+ * survives restarts.
+ */
 export async function enqueueJob<TPayload extends Record<string, unknown>, TResult>(
   type: JobType,
   payload: TPayload,

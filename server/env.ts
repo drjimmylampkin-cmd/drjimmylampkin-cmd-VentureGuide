@@ -50,6 +50,9 @@ const envSchema = z.object({
   OBSERVABILITY_WEBHOOK_URL: optionalUrl,
   DEFAULT_USERS_PASSWORD: optionalString,
   LOG_FORMAT: z.enum(["text", "json"]).optional(),
+  ML_SERVICE_URL: optionalUrl,
+  ML_SERVICE_TOKEN: optionalString,
+  MODEL_VERSION: optionalString,
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
