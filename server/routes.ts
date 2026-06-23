@@ -39,6 +39,8 @@ import { registerAgentCompatRoutes } from "./routes/agents";
 import { registerActionRoutes } from "./routes/actions";
 import { registerAdminActionRoutes } from "./routes/admin-actions";
 import { registerAdminActionRollupRoutes } from "./routes/admin-action-rollups";
+import { registerWorkflowRoutes } from "./routes/workflows";
+import { registerMlRoutes } from "./routes/ml";
 import { aiHeavyRouteLimiter, aiRouteLimiter } from "./middleware/ai-rate-limit";
 import { routeContracts } from "./route-contracts";
 import { getCapabilityStatuses, summarizeCapabilities } from "./capabilities";
@@ -211,6 +213,7 @@ export async function registerRoutes(
   registerAiTutorRoutes(app);
   registerAiAgentRoutes(app);
   registerAdminAiRoutes(app);
+  registerMlRoutes(app);
 
   // ── Legacy /api/agents/* compatibility for the existing web client ────────
   registerAgentCompatRoutes(app);
@@ -219,6 +222,9 @@ export async function registerRoutes(
   registerActionRoutes(app);
   registerAdminActionRoutes(app);
   registerAdminActionRollupRoutes(app);
+
+  // ── Macroprocessing workflow engine ───────────────────────────────────────
+  registerWorkflowRoutes(app);
 
   // ── Route contract manifest (admin/developer) ─────────────────────────────
   app.get(

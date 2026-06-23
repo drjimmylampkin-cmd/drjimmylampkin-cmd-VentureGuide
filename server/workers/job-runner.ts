@@ -4,10 +4,30 @@ import { jobs } from "@shared/schema";
 import { captureException, captureMessage } from "../lib/observability";
 import { refreshFundingOptionsFromVerifiedCandidates } from "../engines/funding/funding-refresh-engine";
 import { refreshResourcesFromVerifiedCandidates } from "../engines/resources/resource-refresh-engine";
+import { workflowNameSchema } from "../orchestration/workflow-types";
+import { runWorkflowSync } from "../orchestration/workflow-engine";
 
 type JobRow = typeof jobs.$inferSelect;
 
 export type JobHandler = (job: JobRow) => Promise<Record<string, unknown>>;
+
+async function runWorkflowJob(job: JobRow): Promise<Record<string, unknown>> {
+  const workflow = String(job.type).replace("workflow.", "");
+  const parsedWorkflow = workflowNameSchema.parse(workflow);
+
+  const payload = (job.payload ?? {}) as {
+    input?: Record<string, unknown>;
+    shadowMl?: boolean;
+  };
+
+  const result = await runWorkflowSync({
+    workflow: parsedWorkflow,
+    input: payload.input ?? {},
+    shadowMl: payload.shadowMl ?? true,
+  });
+
+  return result as unknown as Record<string, unknown>;
+}
 
 const handlers: Record<string, JobHandler> = {
   "funding.refresh": async () => {
@@ -27,6 +47,11 @@ const handlers: Record<string, JobHandler> = {
     checked: true,
     at: new Date().toISOString(),
   }),
+  "workflow.business_launch": runWorkflowJob,
+  "workflow.funding_readiness": runWorkflowJob,
+  "workflow.compliance_review": runWorkflowJob,
+  "workflow.document_package": runWorkflowJob,
+  "workflow.ml_scoring": runWorkflowJob,
 };
 
 /**

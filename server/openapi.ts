@@ -1772,5 +1772,96 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         responses: { "202": { description: "Accepted" } },
       },
     },
+    "/workflows/run": {
+      post: {
+        tags: ["Workflows"],
+        summary: "Run a macroprocessing workflow (sync or async)",
+        description:
+          "Runs a registered workflow by orchestrating microprocessing engines. In `sync` mode the result is returned inline. In `async` mode the workflow is enqueued as a durable job for the standalone worker. ML steps default to shadow mode.",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["workflow"],
+                properties: {
+                  workflow: {
+                    type: "string",
+                    enum: [
+                      "business_launch",
+                      "funding_readiness",
+                      "compliance_review",
+                      "document_package",
+                      "ml_scoring",
+                    ],
+                  },
+                  input: { type: "object", additionalProperties: true },
+                  mode: { type: "string", enum: ["sync", "async"] },
+                  shadowMl: { type: "boolean" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Sync workflow completed" },
+          "202": { description: "Async workflow enqueued" },
+          "400": { description: "Validation error" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
+    "/admin/workflows/microtasks": {
+      get: {
+        tags: ["Workflows"],
+        summary: "List registered microtask handlers",
+        responses: {
+          "200": { description: "Microtask inventory" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/ml/predict": {
+      post: {
+        tags: ["ML"],
+        summary: "Request an ML prediction via the model service boundary",
+        description:
+          "Proxies a feature payload to the configured Python/FastAPI ML service. If the service is not configured or is unreachable, the response is returned in shadow mode with a `fallback: \"ml_unavailable\"` marker rather than failing the request.",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                properties: {
+                  purpose: { type: "string" },
+                  features: { type: "object", additionalProperties: true },
+                  shadow: { type: "boolean" },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Prediction returned" },
+          "202": { description: "Shadow / fallback response (ML unavailable)" },
+          "400": { description: "Validation error" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
+    "/admin/ml/health": {
+      get: {
+        tags: ["ML"],
+        summary: "Check the ML model service health",
+        responses: {
+          "200": { description: "ML service status snapshot" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
   },
 };
