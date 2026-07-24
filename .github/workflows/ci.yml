@@ -58,7 +58,6 @@ jobs:
       SESSION_SECRET: ci-test-secret-not-for-production-12345678901234567890
       ALLOWED_ORIGINS: http://127.0.0.1:5000,http://localhost:5000
       DEFAULT_USERS_PASSWORD: CiAdminPassword123
-      OPENAI_API_KEY: sk-ci-disabled-not-a-real-key
       STRIPE_SECRET_KEY: sk_test_ci_disabled
       STRIPE_PUBLISHABLE_KEY: pk_test_ci_disabled
       STRIPE_WEBHOOK_SECRET: whsec_ci_disabled
@@ -119,7 +118,7 @@ jobs:
 
       - name: Start durable worker for E2E
         run: |
-          npm run worker > /tmp/ventureguide-worker.log 2>&1 &
+          npx tsx server/workers/index.ts > /tmp/ventureguide-worker.log 2>&1 &
           echo $! > /tmp/ventureguide-worker.pid
           for attempt in {1..60}; do
             if curl --fail --silent http://127.0.0.1:9000/ready >/dev/null; then
