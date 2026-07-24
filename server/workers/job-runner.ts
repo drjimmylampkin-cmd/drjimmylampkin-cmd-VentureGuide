@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../db";
 import { jobs } from "@shared/schema";
 import { captureException, captureMessage } from "../lib/observability";
@@ -16,7 +16,6 @@ const defaultConcurrency = Number(process.env.WORKER_CONCURRENCY ?? 4);
 async function runWorkflowJob(job: JobRow): Promise<Record<string, unknown>> {
   const workflow = String(job.type).replace("workflow.", "");
   const parsedWorkflow = workflowNameSchema.parse(workflow);
-
   const payload = (job.payload ?? {}) as {
     input?: Record<string, unknown>;
     shadowMl?: boolean;
@@ -27,7 +26,6 @@ async function runWorkflowJob(job: JobRow): Promise<Record<string, unknown>> {
     input: payload.input ?? {},
     shadowMl: payload.shadowMl ?? true,
   });
-
   return result as unknown as Record<string, unknown>;
 }
 
@@ -83,11 +81,16 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): 
   });
 }
 
-async function claimJobs(limit: number): Promise<JobRow[]> {
+async function claimJobs(limit: number, allowedTypes?: string[]): Promise<JobRow[]> {
+  const whereClause =
+    allowedTypes && allowedTypes.length > 0
+      ? and(eq(jobs.status, "queued"), inArray(jobs.type, allowedTypes))
+      : eq(jobs.status, "queued");
+
   const queued = await db
     .select()
     .from(jobs)
-    .where(eq(jobs.status, "queued"))
+    .where(whereClause)
     .orderBy(asc(jobs.createdAt))
     .limit(Math.max(1, limit));
 
@@ -103,7 +106,6 @@ async function claimJobs(limit: number): Promise<JobRow[]> {
       })
       .where(and(eq(jobs.id, job.id), eq(jobs.status, "queued")))
       .returning();
-
     if (row) claimed.push(row);
   }
 
@@ -172,9 +174,13 @@ async function processClaimedJob(job: JobRow, timeoutMs: number): Promise<void> 
  */
 export async function runDueJobsOnce(
   limit = 10,
-  options: { concurrency?: number; timeoutMs?: number } = {},
+  options: {
+    concurrency?: number;
+    timeoutMs?: number;
+    allowedTypes?: string[];
+  } = {},
 ): Promise<number> {
-  const claimed = await claimJobs(limit);
+  const claimed = await claimJobs(limit, options.allowedTypes);
   if (claimed.length === 0) return 0;
 
   const concurrency = Math.max(
