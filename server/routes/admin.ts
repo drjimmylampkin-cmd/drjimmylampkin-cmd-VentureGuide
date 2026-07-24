@@ -6,7 +6,6 @@ import {
   emailLeads,
   formationLaunchPackages,
   handoffRequests,
-  jobs,
   notificationEvents,
   partnerClicks,
   partnerImpressions,
@@ -22,6 +21,17 @@ import { hasPermission } from "../roleConfig";
 import { captureException } from "../lib/observability";
 import { getMetricsSnapshot } from "../observability";
 import { getJob, listJobs } from "../jobQueue";
+import {
+  cancelJob,
+  getQueueMetrics,
+  listDeadLetterJobs,
+  replayJob,
+} from "../services/job-operations.service";
+
+const JOB_METRICS_PATH = "/api/admin/jobs/metrics";
+const JOB_DEAD_LETTER_PATH = "/api/admin/jobs/dead-letter";
+const JOB_REPLAY_PATH = "/api/admin/jobs/:jobId/replay";
+const JOB_CANCEL_PATH = "/api/admin/jobs/:jobId/cancel";
 
 async function requireAdmin(req: Request, res: Response): Promise<boolean> {
   const userId = getSessionUserId(req);
@@ -50,7 +60,18 @@ export function registerAdminRoutes(app: Express): void {
 
   app.get("/api/admin/jobs", async (req: Request, res: Response) => {
     if (!(await requireAdmin(req, res))) return;
-    res.json({ data: await listJobs(100) });
+    res.json({ data: await listJobs(100), metrics: await getQueueMetrics() });
+  });
+
+  app.get(JOB_METRICS_PATH, async (req: Request, res: Response) => {
+    if (!(await requireAdmin(req, res))) return;
+    res.json({ data: await getQueueMetrics(), timestamp: new Date().toISOString() });
+  });
+
+  app.get(JOB_DEAD_LETTER_PATH, async (req: Request, res: Response) => {
+    if (!(await requireAdmin(req, res))) return;
+    const limit = Math.max(1, Math.min(Number(req.query.limit ?? 100), 500));
+    res.json({ data: await listDeadLetterJobs(limit) });
   });
 
   app.get("/api/admin/jobs/:jobId", async (req: Request, res: Response) => {
@@ -60,14 +81,28 @@ export function registerAdminRoutes(app: Express): void {
     res.json({ data: job });
   });
 
-  app.post("/api/admin/jobs/:jobId/retry", async (req: Request, res: Response) => {
+  const replayHandler = async (req: Request, res: Response) => {
     if (!(await requireAdmin(req, res))) return;
-    const [job] = await db
-      .update(jobs)
-      .set({ status: "queued", error: null, updatedAt: new Date() })
-      .where(eq(jobs.id, req.params.jobId))
-      .returning();
-    if (!job) return res.status(404).json({ error: "Job not found" });
+    const job = await replayJob(req.params.jobId);
+    if (!job) {
+      return res.status(409).json({
+        error: "Only failed or cancelled jobs can be replayed",
+      });
+    }
+    res.json({ data: job });
+  };
+
+  app.post("/api/admin/jobs/:jobId/retry", replayHandler);
+  app.post(JOB_REPLAY_PATH, replayHandler);
+
+  app.post(JOB_CANCEL_PATH, async (req: Request, res: Response) => {
+    if (!(await requireAdmin(req, res))) return;
+    const job = await cancelJob(req.params.jobId);
+    if (!job) {
+      return res.status(409).json({
+        error: "Only queued or running jobs can be cancelled",
+      });
+    }
     res.json({ data: job });
   });
 

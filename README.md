@@ -1,200 +1,214 @@
 # VentureGuide
 
-VentureGuide is a production-focused TypeScript monorepo for a business formation platform. The repo combines a React web client, an Express API, shared contracts, and a separate Expo mobile app.
+VentureGuide is a production-focused business formation platform built as a TypeScript monorepo. It combines a React web client, Express API, PostgreSQL data layer, durable workflow workers, a governed Python ML service, shared contracts, and an Expo mobile app.
 
-## Highlights
+## Platform highlights
 
-- **Web + API in one repo** with React, Express, PostgreSQL, Drizzle, Stripe, and OpenAI integrations
-- **Guided business formation flows** with a full 10-step web experience and an adapted mobile companion flow
-- **AI-powered tools** for business naming, chat, documents, compliance, funding, and resource discovery
-- **Shared contracts** in `shared/` so the client, server, and mobile app stay aligned
-- **Swagger/OpenAPI docs** exposed at `/docs`
+- Guided business formation and launch workflows
+- Deterministic compliance, licensing, funding-eligibility, and business-plan scoring engines
+- AI-assisted naming, chat, documents, funding, and resource discovery
+- Durable macroprocessing workflows with retry and restart recovery
+- Governed champion/challenger ML serving with drift, audit, feedback, and promotion controls
+- Stripe subscriptions and signed, idempotent webhook processing
+- Shared web/mobile contracts and design tokens
+- Swagger/OpenAPI documentation at `/docs`
 
-## Monorepo Layout
+## Repository layout
 
-| Path                   | Purpose                                                       |
-| ---------------------- | ------------------------------------------------------------- |
-| `client/`              | React web UI                                                  |
-| `server/`              | Express API, auth, integrations, route modules                |
-| `shared/`              | Shared Drizzle schema, Zod contracts, types, design tokens    |
-| `packages/shared-ui/`  | Cross-platform UI primitives (web via react-native-web)       |
-| `mobile/`              | Expo / React Native mobile app                                |
-| `migrations/`          | SQL migrations and snapshots                                  |
-| `infra/`, `helm/`      | Deployment infrastructure                                     |
+| Path | Purpose |
+| --- | --- |
+| `client/` | React web application |
+| `server/` | Express API, orchestration, workers, integrations, and operations |
+| `shared/` | Drizzle schema, Zod contracts, shared types, and design tokens |
+| `packages/shared-ui/` | Cross-platform UI primitives |
+| `mobile/` | Expo / React Native application |
+| `ml_service/` | FastAPI prediction service, governance metadata, tests, and training pipeline |
+| `migrations/` | Versioned SQL migrations and snapshots |
+| `helm/`, `infra/` | Kubernetes and cloud infrastructure |
+| `e2e/` | Playwright browser and API acceptance tests |
 
 ## Prerequisites
 
 - Node.js 20+
-- `npm` 10+
+- npm 10+
 - PostgreSQL 14+
+- Redis 7+
+- Python 3.12+ for ML service development
+- Docker and Helm for deployment verification
 
-## Environment Setup
-
-Copy `.env.example` to `.env` and fill in the values required for your environment:
+## Local setup
 
 ```bash
 cp .env.example .env
-```
-
-Typical local development values include:
-
-- `DATABASE_URL`
-- `SESSION_SECRET`
-- `OPENAI_API_KEY`
-- Stripe secrets and publishable key values if you are testing billing flows
-- `ALLOWED_ORIGINS` if you are serving the frontend from a non-default host
-
-> For the full list of supported variables and deployment-related settings, review `.env.example`.
-
-## Run the Web App + API
-
-```bash
-npm install --legacy-peer-deps
-npm run db:push
+npm ci
+npm run db:migrate
 npm run dev
 ```
 
-> **Why `--legacy-peer-deps`?** The root `react-native` devDependency
-> (needed for TypeScript type resolution) has peer-dep conflicts with
-> React 19. The flag is harmless for the web build — Vite aliases
-> `react-native` → `react-native-web` at runtime.
-
 Local endpoints:
 
-- App: `http://localhost:5000`
-- Health check: `http://localhost:5000/api/health`
-- API docs: `http://localhost:5000/docs`
+- Application: `http://localhost:5000`
+- Liveness: `http://localhost:5000/api/health`
+- Readiness: `http://localhost:5000/api/ready`
+- API documentation: `http://localhost:5000/docs`
 
-## Verify Changes
+Review `.env.example` for the supported application, worker, ML, Stripe, email, observability, and deployment variables. Production setup is documented in `docs/PRODUCTION_CONFIGURATION.md`.
 
-Run the full quality suite locally:
-
-```bash
-npm run check          # tsc — no errors
-npm test               # vitest — Supertest + scanner coverage
-npm run quality:all    # production-integrity scanner (patterns, empty catches, mount verification)
-npm run build          # client + server bundle
-```
-
-Route and server tests live under `tests/` and `server/**/*.test.ts`. The
-production-integrity scanner is in `scripts/check-production-integrity.ts`
-with its allowlist at `scripts/production-integrity-allowlist.json`.
-
-### End-to-End Tests
-
-Playwright covers the critical user-facing surface from `e2e/`. The config
-boots `npm run dev:client` on port 5000 automatically.
+## Verification
 
 ```bash
-npm run e2e:install    # one-time: install Chromium + system deps
-npm run e2e            # headless run
-npm run e2e:ui         # Playwright UI mode for debugging
-E2E_BASE_URL=https://staging.example.com npm run e2e  # target a remote env
+npm run check                    # TypeScript
+npm run lint                     # ESLint: TypeScript, hooks, imports, unused code, security
+npm test                         # Vitest unit and integration tests
+npm run test:ml                  # Python ML governance tests
+npm run quality:all              # Production-integrity scanner
+npm run build                    # Web and server build
+npm run smoke:worker-resilience  # Retry and restart-recovery verification
+npm run e2e:production           # Production-critical Playwright suite
 ```
 
-## Production Build
+The aggregate local gate is:
 
 ```bash
-npm run build
-npm start
+npm run quality:production
 ```
 
-## Mobile App
+Playwright starts the complete API and web application, not only the Vite client. Point it at a deployed environment with:
 
-The Expo app lives in `mobile/` and is developed separately:
+```bash
+E2E_BASE_URL=https://staging.example.com npm run e2e:production
+```
+
+## Durable workers
+
+Run workers as independent supervised processes:
+
+```bash
+npm run worker          # deterministic and general workflows
+npm run worker:ai       # AI-intensive jobs
+npm run worker:actions  # analytics rollups
+```
+
+Each worker exposes:
+
+- `/health` for liveness
+- `/ready` for database-backed readiness
+- `/metrics` for Prometheus-compatible metrics
+
+Default ports are 9000, 9001, and 9002. Helm deploys all three processes with rolling updates, probes, resource limits, graceful termination, concurrency controls, timeouts, stale-job recovery, backlog alerts, and isolated job routing.
+
+Administrative job operations include queue metrics, oldest-job age, dead-letter visibility, replay, retry, and cancellation.
+
+## Async workflow verification
+
+The production smoke test submits:
+
+```http
+POST /api/workflows/run
+```
+
+with `workflow: "business_launch"` and `mode: "async"`, then verifies that the worker claims the durable row, every microtask succeeds, attempts are recorded, and the job reaches `completed`.
+
+Run it against a deployed environment:
+
+```bash
+SMOKE_BASE_URL=https://ventureguide.example.com \
+SMOKE_ADMIN_USERNAME=smoke-admin \
+SMOKE_ADMIN_PASSWORD='...' \
+npm run smoke:async-workflow
+```
+
+Restart and retry behavior is tested separately by `npm run smoke:worker-resilience`.
+
+## ML service
+
+Local development:
+
+```bash
+cd ml_service
+pip install -r requirements.txt
+ML_SERVICE_TOKEN='generate-a-long-random-token' \
+uvicorn main:app --host 0.0.0.0 --port 8000
+```
+
+The service provides `/health`, `/ready`, `/predict`, `/feedback`, `/registry`, and `/metrics`. It includes:
+
+- a governed feature schema;
+- champion and challenger model versions;
+- input hashes and prediction audit records;
+- drift warnings;
+- sensitive-feature scoring exclusions;
+- human feedback capture;
+- a versioned training and evaluation pipeline;
+- accuracy, precision, recall, F1, AUC, and fairness reporting;
+- explicit human-approved promotion criteria and rollback requirements.
+
+The default champion remains `heuristic-shadow-v1`. A trained model must not replace it until the criteria in `ml_service/model_registry.json` are satisfied and approved.
+
+## Kubernetes deployment
+
+```bash
+helm lint helm/app
+helm upgrade --install ventureguide helm/app \
+  --namespace ventureguide \
+  --create-namespace \
+  --set image.tag=<git-sha> \
+  --set ml.image.tag=<git-sha> \
+  --set env.RELEASE_SHA=<git-sha>
+```
+
+The chart deploys the web/API replicas, durable workers, AI worker, action-rollup worker, ML service, health probes, and ML audit storage. Runtime secrets come from `ventureguide-secrets`.
+
+## CI/CD and release governance
+
+`.github/workflows/ci.yml` performs:
+
+1. database migrations;
+2. TypeScript and ESLint checks;
+3. TypeScript and Python tests;
+4. production-integrity and worker-resilience checks;
+5. Playwright acceptance tests with a live worker;
+6. Trivy security scanning;
+7. application and ML container builds;
+8. Helm linting and rendering;
+9. production-secret validation;
+10. exact-Git-SHA deployment verification;
+11. application, worker, ML, and async-workflow smoke tests;
+12. release metadata capture;
+13. automatic rollback on failed verification.
+
+Branch ownership is defined in `.github/CODEOWNERS`. Apply the protected-branch policy using `scripts/configure-branch-protection.sh` after GitHub Actions is authorized and the required check exists. See `docs/BRANCH_PROTECTION.md`.
+
+## Current status — July 24, 2026
+
+- Current protected target: `main` at pre-hardening commit `5e6480dfd7684ff53488213c70d42fddb7e84ad6`.
+- PR #31 reported 445 passing tests and added the initial workflow, durable-job, and ML boundaries.
+- The production-hardening branch adds monitored worker deployments, restart-safe retries, complete workflow adapters, ML governance and training, production configuration gates, real linting, production-critical E2E coverage, release verification, rollback, and branch-governance assets.
+- The authoritative post-change test count and passing status must come from GitHub Actions after the account-level Actions authorization problem is corrected.
+- Real production secret values, deployment endpoints, health URLs, and the dedicated smoke account must be configured in the GitHub `production` Environment.
+- Branch protection must be applied after the `Build, test, secure` check appears successfully.
+
+Until those account and environment controls are activated, the repository is implementation-ready but not production-authorized.
+
+## Database migrations
+
+```bash
+# Edit shared/schema.ts
+npm run db:generate
+# Review the generated SQL
+npm run db:migrate
+```
+
+Use `db:push` only for disposable local prototyping. Shared environments must use reviewed, versioned migrations.
+
+## Mobile application
 
 ```bash
 cd mobile
-npm install
+npm ci --ignore-scripts
 npm start
-npm run ios
-npm run android
 npm run lint
 npm test
 ```
 
-See `mobile/README.md` and the docs in `mobile/docs/` for mobile-specific guidance.
-
-## Current Status & Known Gaps
-
-Verified as of May 2026 on `claude/analyze-app-documentation-hAa9E`:
-
-- Type check, vitest suite (52 tests), production-integrity scanner, and build all pass cleanly. No merge-conflict markers remain in tracked files.
-- The mobile app's stack navigator mounts every screen in `mobile/src/screens/` (Home, Formation, Resources, Funding, Settings as tabs; Chat, Checklist, Compliance, Documents, Partners, StepDetail, CompetitorDetail as stack routes). Dark mode is wired through `useThemePreference` and persisted via `StorageService`.
-- Mobile document generation runs natively against `/api/documents/generate`; the "Open in web" link is a fallback, not the primary path.
-- `mobile/src/shared/api.ts` reads `EXPO_PUBLIC_API_URL` / `EXPO_PUBLIC_WEB_URL` first, falling back to `app.json` `extra` values. EAS profiles in `mobile/eas.json` set these per environment.
-- Stripe checkout, billing portal, and webhooks (`checkout.session.completed`, `customer.subscription.created/updated/deleted`, `invoice.payment_failed`) are implemented and covered by tests. Verify with live Stripe keys in a staging environment before a public launch.
-
-## Developer Notes
-
-- `shared/schema.ts` is the source of truth for shared database models and contracts.
-- `shared/design-tokens.ts` is the source of truth for visual tokens
-  (brand palette, semantic colors, spacing, radii, icon sizes). Mirror any
-  change there into the Tailwind `@theme` block in `client/src/index.css`.
-- Backend routes are wired in `server/routes.ts`.
-- Frontend API helpers are centralized in `client/src/lib/api.ts`.
-- `packages/*` is an npm workspace declared in the root `package.json`.
-  `mobile/` is **not** a workspace — it is isolated to avoid hoisting
-  `@react-navigation` dependencies against the web's React 19 types.
-  Mobile consumes `@ventureguide/shared-ui` via a `"file:"` reference.
-  You must install it separately:
-
-  ```bash
-  cd mobile && npm install
-  ```
-
-  Some Expo native modules have postinstall scripts that require a full
-  RN dev environment — pass `--ignore-scripts` when running
-  `npm install` from CI or sandboxed environments without a configured
-  Android/iOS toolchain.
-
-### Shared UI (`@ventureguide/shared-ui`)
-
-Cross-platform primitives — `Box`, `Stack`, `Text`, `Button`, `Card`,
-plus a `SharedUIThemeProvider` — written against React Native APIs.
-Mobile imports them directly; the web app aliases `react-native` →
-`react-native-web` in `vite.config.ts`, so the same JSX renders in the
-browser. Visual values come from `shared/design-tokens.ts` via the
-`tokens.ts` bridge, so a 16 px `spacing.md` is identical on both
-platforms.
-
-A living showcase is at `/ui-kit` on the web. The mobile `HomeScreen`'s
-primary CTA is wired through the shared `Button` to keep both platforms
-honest about visual parity.
-
-When adding a new shared component:
-1. Implement it in `packages/shared-ui/src/<Name>.tsx` using RN
-   primitives (`View`, `Text`, `Pressable`, `StyleSheet`).
-2. Export it from `packages/shared-ui/src/index.ts`.
-3. Run `npm --workspace @ventureguide/shared-ui run check` to verify
-   it builds against the package's stricter standalone tsconfig.
-
-### Database Migrations
-
-Versioned SQL migrations live under `migrations/` and are applied at server
-startup via `server/lib/migrations.ts`. The recommended workflow is:
-
-```bash
-# 1. Edit shared/schema.ts
-# 2. Generate a new versioned migration file
-npm run db:generate
-# 3. Review the generated SQL under migrations/
-# 4. Apply it
-npm run db:migrate
-```
-
-`npm run db:push` is retained for local prototyping but should not be used
-to apply changes to a shared environment — use `db:generate + db:migrate`
-so every change is reviewable, committable, and rollbackable.
-
-## CI / Scheduled Workflows
-
-| Workflow | File | Trigger |
-| --- | --- | --- |
-| Type-check, lint, scanner, tests, build, Docker image | `.github/workflows/ci.yml` | push / PR to `main` |
-| Mobile type-check, lint, tests | `.github/workflows/mobile-ci.yml` | PRs touching `mobile/**` |
-| Funding / compliance / resource refresh agents | `.github/workflows/content-refresh.yml` | weekly cron + manual dispatch |
-
-The content-refresh workflow runs `scripts/run-content-refresh.ts`, which
-exits 0 cleanly when `OPENAI_API_KEY` is unset (useful for CI dry runs) and
-exits non-zero only when an agent actually fails.
+Mobile consumes `@ventureguide/shared-ui` through a local file reference and remains isolated from the root workspace to avoid React Native dependency hoisting conflicts.

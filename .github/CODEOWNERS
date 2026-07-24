@@ -1,0 +1,19 @@
+# Default ownership
+* @drjimmylampkin-cmd
+
+# Release, security, and infrastructure surfaces
+/.github/ @drjimmylampkin-cmd
+/infra/ @drjimmylampkin-cmd
+/helm/ @drjimmylampkin-cmd
+/Dockerfile @drjimmylampkin-cmd
+/ml_service/Dockerfile @drjimmylampkin-cmd
+
+# Authentication, billing, data, orchestration, and ML
+/server/auth.ts @drjimmylampkin-cmd
+/server/middleware/ @drjimmylampkin-cmd
+/server/routes/stripe.ts @drjimmylampkin-cmd
+/server/workers/ @drjimmylampkin-cmd
+/server/orchestration/ @drjimmylampkin-cmd
+/shared/schema.ts @drjimmylampkin-cmd
+/migrations/ @drjimmylampkin-cmd
+/ml_service/ @drjimmylampkin-cmd

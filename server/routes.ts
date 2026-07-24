@@ -79,8 +79,11 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express,
 ): Promise<Server> {
+  const releaseSha = process.env.RELEASE_SHA ?? process.env.GITHUB_SHA ?? "development";
+
   // ── API versioning: /api/v1/* is an alias for /api/* ──────────────────────
-  app.use((req: Request, _res: Response, next: NextFunction) => {
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    res.setHeader("X-VentureGuide-Release", releaseSha);
     if (req.path.startsWith("/api/v1/")) {
       req.url = req.url.replace("/api/v1/", "/api/");
     }
@@ -90,8 +93,6 @@ export async function registerRoutes(
   app.use("/api", apiLimiter);
 
   // ── Health ─────────────────────────────────────────────────────────────────
-  // Public-facing liveness only. Detailed dependency-configuration state is
-  // available behind admin auth via /api/ready and the metrics endpoint.
   app.get("/api/health", async (_req: Request, res: Response) => {
     const { checkHealth: checkRedisHealth } = await import("./lib/redis");
     const redisHealth = await checkRedisHealth();
@@ -99,6 +100,7 @@ export async function registerRoutes(
       status: "ok",
       timestamp: new Date().toISOString(),
       uptime: process.uptime(),
+      releaseSha,
       dependencies: {
         databaseConfigured: hasDatabaseConfig(),
         openaiConfigured: hasOpenAIConfig(),
@@ -114,12 +116,14 @@ export async function registerRoutes(
       res.json({
         status: "ready",
         db: "ok",
+        releaseSha,
         timestamp: new Date().toISOString(),
       });
     } catch {
       res.status(503).json({
         status: "degraded",
         db: "error",
+        releaseSha,
         timestamp: new Date().toISOString(),
       });
     }
@@ -133,10 +137,6 @@ export async function registerRoutes(
     },
   );
 
-  // Prometheus / OpenMetrics text-format scrape endpoint. Kept separate
-  // from /api/metrics so existing tools that read the JSON snapshot
-  // don't break, and so a scrape misconfiguration can't reveal the
-  // JSON internals.
   app.get(
     "/api/metrics.prom",
     requireAdminOrDeveloper,
@@ -204,9 +204,6 @@ export async function registerRoutes(
   registerLicenseRoutes(app);
   registerBusinessPlanRoutes(app);
 
-  // ── AI surface ────────────────────────────────────────────────────────────
-  // Lighter limiter on read/status routes; heavier limiter on agent runs
-  // and pipeline executions that fan out to multiple LLM calls.
   app.use("/api/ai", aiRouteLimiter);
   app.use("/api/ai/agents", aiHeavyRouteLimiter);
   registerAiRoutes(app);
@@ -215,18 +212,12 @@ export async function registerRoutes(
   registerAdminAiRoutes(app);
   registerMlRoutes(app);
 
-  // ── Legacy /api/agents/* compatibility for the existing web client ────────
   registerAgentCompatRoutes(app);
-
-  // ── Unified click/action tracking surface ─────────────────────────────────
   registerActionRoutes(app);
   registerAdminActionRoutes(app);
   registerAdminActionRollupRoutes(app);
-
-  // ── Macroprocessing workflow engine ───────────────────────────────────────
   registerWorkflowRoutes(app);
 
-  // ── Route contract manifest (admin/developer) ─────────────────────────────
   app.get(
     "/api/admin/route-contracts",
     requireAdminOrDeveloper,
@@ -239,7 +230,6 @@ export async function registerRoutes(
     },
   );
 
-  // ── Capability health (admin/developer) ───────────────────────────────────
   app.get(
     "/api/admin/capabilities",
     requireAdminOrDeveloper,
@@ -255,7 +245,6 @@ export async function registerRoutes(
     },
   );
 
-  // ── API Docs (Swagger UI) ──────────────────────────────────────────────────
   app.use(
     "/docs",
     swaggerUi.serve,

@@ -1,0 +1,51 @@
+{
+  "schema_version": "1.0.0",
+  "purpose": "funding_readiness",
+  "features": {
+    "monthlyRevenue": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100000000,
+      "required": false,
+      "description": "Average monthly gross business revenue in USD."
+    },
+    "fundingNeed": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100000000,
+      "required": false,
+      "description": "Requested funding amount in USD."
+    },
+    "creditScoreRange": {
+      "type": "string",
+      "allowed": ["poor", "fair", "good", "excellent", "unknown"],
+      "required": false
+    },
+    "businessStage": {
+      "type": "string",
+      "allowed": ["idea", "pre-revenue", "operating", "growth", "scaling", "unknown"],
+      "required": false
+    },
+    "yearsOperating": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 200,
+      "required": false
+    },
+    "industry": {
+      "type": "string",
+      "required": false
+    },
+    "ownerDemographicGroup": {
+      "type": "string",
+      "required": false,
+      "sensitive": true,
+      "description": "Optional audit-only attribute. It is excluded from scoring and used only for fairness evaluation."
+    }
+  },
+  "scoring_exclusions": ["ownerDemographicGroup"],
+  "retention": {
+    "raw_features": "Do not persist raw sensitive features in prediction audit logs.",
+    "input_hash": "Persist SHA-256 input hashes for traceability."
+  }
+}

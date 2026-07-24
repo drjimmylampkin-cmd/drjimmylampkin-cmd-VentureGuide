@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../db";
 import { jobs } from "@shared/schema";
 import { captureException, captureMessage } from "../lib/observability";
@@ -7,14 +7,15 @@ import { refreshResourcesFromVerifiedCandidates } from "../engines/resources/res
 import { workflowNameSchema } from "../orchestration/workflow-types";
 import { runWorkflowSync } from "../orchestration/workflow-engine";
 
-type JobRow = typeof jobs.$inferSelect;
-
+export type JobRow = typeof jobs.$inferSelect;
 export type JobHandler = (job: JobRow) => Promise<Record<string, unknown>>;
+
+const defaultTimeoutMs = Number(process.env.WORKER_JOB_TIMEOUT_MS ?? 5 * 60_000);
+const defaultConcurrency = Number(process.env.WORKER_CONCURRENCY ?? 4);
 
 async function runWorkflowJob(job: JobRow): Promise<Record<string, unknown>> {
   const workflow = String(job.type).replace("workflow.", "");
   const parsedWorkflow = workflowNameSchema.parse(workflow);
-
   const payload = (job.payload ?? {}) as {
     input?: Record<string, unknown>;
     shadowMl?: boolean;
@@ -25,7 +26,6 @@ async function runWorkflowJob(job: JobRow): Promise<Record<string, unknown>> {
     input: payload.input ?? {},
     shadowMl: payload.shadowMl ?? true,
   });
-
   return result as unknown as Record<string, unknown>;
 }
 
@@ -54,93 +54,148 @@ const handlers: Record<string, JobHandler> = {
   "workflow.ml_scoring": runWorkflowJob,
 };
 
-/**
- * Register or replace a handler for a job type. Exposed so feature
- * modules can plug in their own work without editing this file.
- */
+/** Register or replace a durable job handler. */
 export function registerJobHandler(type: string, handler: JobHandler): void {
   handlers[type] = handler;
 }
 
-/**
- * Pull one batch of queued jobs and execute them. Safe to invoke from
- * either the web server (legacy path) or a dedicated worker process.
- */
-export async function runDueJobsOnce(limit = 10): Promise<number> {
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) return promise;
+
+  return new Promise<T>((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      reject(new Error(`${label} exceeded timeout of ${timeoutMs}ms`));
+    }, timeoutMs);
+    timeout.unref();
+
+    promise.then(
+      (value) => {
+        clearTimeout(timeout);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timeout);
+        reject(error);
+      },
+    );
+  });
+}
+
+async function claimJobs(limit: number, allowedTypes?: string[]): Promise<JobRow[]> {
+  const whereClause =
+    allowedTypes && allowedTypes.length > 0
+      ? and(eq(jobs.status, "queued"), inArray(jobs.type, allowedTypes))
+      : eq(jobs.status, "queued");
+
   const queued = await db
     .select()
     .from(jobs)
-    .where(eq(jobs.status, "queued"))
+    .where(whereClause)
     .orderBy(asc(jobs.createdAt))
     .limit(Math.max(1, limit));
 
-  if (queued.length === 0) return 0;
-
+  const claimed: JobRow[] = [];
   for (const job of queued) {
-    // Best-effort optimistic claim: only flip queued→running if still queued.
-    const claimed = await db
+    const [row] = await db
       .update(jobs)
       .set({
         status: "running",
         attempts: sql`${jobs.attempts} + 1`,
+        error: null,
         updatedAt: new Date(),
       })
       .where(and(eq(jobs.id, job.id), eq(jobs.status, "queued")))
-      .returning({ id: jobs.id });
-
-    if (claimed.length === 0) {
-      continue;
-    }
-
-    const handler = handlers[job.type];
-    if (!handler) {
-      await db
-        .update(jobs)
-        .set({
-          status: "failed",
-          error: `No handler registered for job type: ${job.type}`,
-          updatedAt: new Date(),
-        })
-        .where(eq(jobs.id, job.id));
-      captureMessage(
-        "warn",
-        "worker.no_handler",
-        `No handler registered for job type: ${job.type}`,
-      );
-      continue;
-    }
-
-    try {
-      const result = await handler(job);
-      await db
-        .update(jobs)
-        .set({
-          status: "completed",
-          result,
-          error: null,
-          updatedAt: new Date(),
-        })
-        .where(eq(jobs.id, job.id));
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      const nextStatus =
-        job.attempts + 1 >= job.maxAttempts ? "failed" : "queued";
-      await db
-        .update(jobs)
-        .set({
-          status: nextStatus,
-          error: message,
-          updatedAt: new Date(),
-        })
-        .where(eq(jobs.id, job.id));
-      captureException(error, "worker.job_failed", {
-        jobId: job.id,
-        jobType: job.type,
-        attempts: job.attempts + 1,
-        nextStatus,
-      });
-    }
+      .returning();
+    if (row) claimed.push(row);
   }
 
-  return queued.length;
+  return claimed;
+}
+
+async function processClaimedJob(job: JobRow, timeoutMs: number): Promise<void> {
+  const handler = handlers[job.type];
+  if (!handler) {
+    await db
+      .update(jobs)
+      .set({
+        status: "failed",
+        error: `No handler registered for job type: ${job.type}`,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(jobs.id, job.id), eq(jobs.status, "running")));
+    captureMessage(
+      "warn",
+      "worker.no_handler",
+      `No handler registered for job type: ${job.type}`,
+    );
+    return;
+  }
+
+  try {
+    const result = await withTimeout(
+      handler(job),
+      timeoutMs,
+      `Job ${job.id} (${job.type})`,
+    );
+
+    await db
+      .update(jobs)
+      .set({
+        status: "completed",
+        result,
+        error: null,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(jobs.id, job.id), eq(jobs.status, "running")));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const nextStatus = job.attempts >= job.maxAttempts ? "failed" : "queued";
+    await db
+      .update(jobs)
+      .set({
+        status: nextStatus,
+        error: message,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(jobs.id, job.id), eq(jobs.status, "running")));
+    captureException(error, "worker.job_failed", {
+      jobId: job.id,
+      jobType: job.type,
+      attempts: job.attempts,
+      maxAttempts: job.maxAttempts,
+      nextStatus,
+    });
+  }
+}
+
+/**
+ * Claim and execute one durable-job batch. Claims are conditional, so multiple
+ * replicas can poll safely without processing the same queued row twice.
+ */
+export async function runDueJobsOnce(
+  limit = 10,
+  options: {
+    concurrency?: number;
+    timeoutMs?: number;
+    allowedTypes?: string[];
+  } = {},
+): Promise<number> {
+  const claimed = await claimJobs(limit, options.allowedTypes);
+  if (claimed.length === 0) return 0;
+
+  const concurrency = Math.max(
+    1,
+    Math.min(options.concurrency ?? defaultConcurrency, claimed.length),
+  );
+  const timeoutMs = options.timeoutMs ?? defaultTimeoutMs;
+
+  for (let offset = 0; offset < claimed.length; offset += concurrency) {
+    await Promise.all(
+      claimed
+        .slice(offset, offset + concurrency)
+        .map((job) => processClaimedJob(job, timeoutMs)),
+    );
+  }
+
+  return claimed.length;
 }

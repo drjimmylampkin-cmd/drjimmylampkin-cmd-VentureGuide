@@ -50,6 +50,7 @@ autoscaling:
 env:
   NODE_ENV: production
   PORT: "5000"
+  RELEASE_SHA: ""
 
 secretName: ventureguide-secrets
 
@@ -66,3 +67,65 @@ readinessProbe:
     port: 5000
   initialDelaySeconds: 10
   periodSeconds: 10
+
+workers:
+  enabled: true
+  durable:
+    replicas: 2
+    command: ["npm", "run", "worker"]
+    healthPort: 9000
+    env:
+      WORKER_POLL_INTERVAL_MS: "2000"
+      WORKER_BATCH_SIZE: "20"
+      WORKER_CONCURRENCY: "4"
+      WORKER_JOB_TIMEOUT_MS: "300000"
+      WORKER_STALE_AFTER_MS: "900000"
+      WORKER_BACKLOG_ALERT_SECONDS: "300"
+      WORKER_ALLOWED_TYPES: "workflow.business_launch,workflow.funding_readiness,workflow.compliance_review,compliance.reminders"
+  ai:
+    replicas: 1
+    command: ["npm", "run", "worker:ai"]
+    healthPort: 9001
+    env:
+      AI_WORKER_POLL_INTERVAL_MS: "3000"
+      AI_WORKER_BATCH_SIZE: "5"
+      AI_WORKER_CONCURRENCY: "2"
+      AI_WORKER_JOB_TIMEOUT_MS: "600000"
+      AI_WORKER_ALLOWED_TYPES: "funding.refresh,resources.refresh,content.refresh,workflow.ml_scoring,workflow.document_package"
+  actions:
+    replicas: 1
+    command: ["npm", "run", "worker:actions"]
+    healthPort: 9002
+    env:
+      ACTION_ROLLUP_INTERVAL_MS: "300000"
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "192Mi"
+    limits:
+      cpu: "750m"
+      memory: "768Mi"
+
+ml:
+  enabled: true
+  # A single replica is used with the default ReadWriteOnce audit volume.
+  # Scale only after moving audit/feedback storage to a multi-writer or external store.
+  replicas: 1
+  image:
+    repository: ventureguide/ml
+    pullPolicy: IfNotPresent
+    tag: ""
+  port: 8000
+  modelVersion: heuristic-shadow-v1
+  uvicornWorkers: "2"
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+  persistence:
+    enabled: true
+    size: 2Gi
+    storageClassName: ""
