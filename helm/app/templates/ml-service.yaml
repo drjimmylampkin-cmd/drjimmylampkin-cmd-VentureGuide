@@ -1,0 +1,113 @@
+{{- if .Values.ml.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "ventureguide.fullname" . }}-ml
+  labels:
+    app: {{ include "ventureguide.name" . }}
+    app.kubernetes.io/component: ml
+spec:
+  replicas: {{ .Values.ml.replicas }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: {{ include "ventureguide.name" . }}
+      app.kubernetes.io/component: ml
+  template:
+    metadata:
+      labels:
+        app: {{ include "ventureguide.name" . }}
+        app.kubernetes.io/component: ml
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+      containers:
+        - name: ml
+          image: "{{ .Values.ml.image.repository }}:{{ .Values.ml.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.ml.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.ml.port }}
+          env:
+            - name: PORT
+              value: {{ .Values.ml.port | quote }}
+            - name: MODEL_VERSION
+              value: {{ .Values.ml.modelVersion | quote }}
+            - name: UVICORN_WORKERS
+              value: {{ .Values.ml.uvicornWorkers | quote }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.secretName }}
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            {{- toYaml .Values.ml.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop:
+                - ALL
+          {{- if .Values.ml.persistence.enabled }}
+          volumeMounts:
+            - name: audit-data
+              mountPath: /var/lib/ventureguide-ml
+          {{- end }}
+      {{- if .Values.ml.persistence.enabled }}
+      volumes:
+        - name: audit-data
+          persistentVolumeClaim:
+            claimName: {{ include "ventureguide.fullname" . }}-ml
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "ventureguide.fullname" . }}-ml
+  labels:
+    app: {{ include "ventureguide.name" . }}
+    app.kubernetes.io/component: ml
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ include "ventureguide.name" . }}
+    app.kubernetes.io/component: ml
+  ports:
+    - name: http
+      port: {{ .Values.ml.port }}
+      targetPort: http
+{{- if .Values.ml.persistence.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "ventureguide.fullname" . }}-ml
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- if .Values.ml.persistence.storageClassName }}
+  storageClassName: {{ .Values.ml.persistence.storageClassName | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.ml.persistence.size }}
+{{- end }}
+{{- end }}
