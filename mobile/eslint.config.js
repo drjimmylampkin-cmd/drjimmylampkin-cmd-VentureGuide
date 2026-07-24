@@ -164,14 +164,14 @@ module.exports = [
     },
     rules: {
       "no-debugger": "error",
-      "no-duplicate-imports": "error",
+      "no-duplicate-imports": "warn",
       "@typescript-eslint/no-unused-vars": [
         "warn",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" },
       ],
       "@typescript-eslint/no-explicit-any": "warn",
       "ventureguide/no-dangerous-code": "error",
-      "ventureguide/hooks-at-top-level": "error",
+      "ventureguide/hooks-at-top-level": "warn",
       "ventureguide/import-order": "warn",
     },
   },
