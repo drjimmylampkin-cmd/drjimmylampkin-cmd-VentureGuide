@@ -19,6 +19,10 @@ const batchSize = Math.max(1, Number(process.env.WORKER_BATCH_SIZE ?? 10));
 const concurrency = Math.max(1, Number(process.env.WORKER_CONCURRENCY ?? 4));
 const timeoutMs = Math.max(1_000, Number(process.env.WORKER_JOB_TIMEOUT_MS ?? 5 * 60_000));
 const healthPort = Number(process.env.WORKER_HEALTH_PORT ?? 9_000);
+const allowedTypes = (process.env.WORKER_ALLOWED_TYPES ?? "")
+  .split(",")
+  .map((value) => value.trim())
+  .filter(Boolean);
 
 let stopped = false;
 let currentTick: Promise<void> | null = null;
@@ -28,7 +32,10 @@ const monitor = new WorkerMonitor({
   port: healthPort,
   readiness: async () => {
     await db.execute(sql`SELECT 1`);
-    return { queue: await getQueueMetrics() };
+    return {
+      queue: await getQueueMetrics(),
+      allowedTypes: allowedTypes.length > 0 ? allowedTypes : "all",
+    };
   },
 });
 
@@ -38,9 +45,16 @@ function sleep(ms: number): Promise<void> {
 
 async function tick(): Promise<void> {
   monitor.markCycleStart();
-  const processed = await runDueJobsOnce(batchSize, { concurrency, timeoutMs });
+  const processed = await runDueJobsOnce(batchSize, {
+    concurrency,
+    timeoutMs,
+    allowedTypes: allowedTypes.length > 0 ? allowedTypes : undefined,
+  });
   const queue = await getQueueMetrics();
-  monitor.markSuccess(processed, { queue });
+  monitor.markSuccess(processed, {
+    queue,
+    allowedTypes: allowedTypes.length > 0 ? allowedTypes : "all",
+  });
 
   if (processed > 0) {
     captureMessage(
@@ -74,6 +88,7 @@ async function loop(): Promise<void> {
     "info",
     "worker.start",
     `Worker started (interval=${intervalMs}ms, batch=${batchSize}, concurrency=${concurrency}, timeout=${timeoutMs}ms, recovered=${recovered})`,
+    { allowedTypes: allowedTypes.length > 0 ? allowedTypes : "all" },
   );
 
   while (!stopped) {
