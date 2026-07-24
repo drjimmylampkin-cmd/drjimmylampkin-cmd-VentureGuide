@@ -11,6 +11,8 @@ if (!username || !password) {
   throw new Error("SMOKE_ADMIN_USERNAME and SMOKE_ADMIN_PASSWORD are required");
 }
 
+const origin = new URL(baseUrl).origin;
+
 function url(path: string): string {
   return new URL(path, baseUrl).toString();
 }
@@ -26,7 +28,7 @@ async function parseJson(response: Response): Promise<any> {
 
 const login = await fetch(url("/api/auth/login"), {
   method: "POST",
-  headers: { "Content-Type": "application/json" },
+  headers: { "Content-Type": "application/json", Origin: origin },
   body: JSON.stringify({ username, password }),
 });
 if (!login.ok) {
@@ -40,6 +42,7 @@ const workflowResponse = await fetch(url("/api/workflows/run"), {
   headers: {
     "Content-Type": "application/json",
     Cookie: cookie,
+    Origin: origin,
   },
   body: JSON.stringify({
     workflow: "business_launch",
