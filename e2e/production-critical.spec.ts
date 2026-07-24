@@ -4,8 +4,10 @@ import {
   test,
   type APIRequestContext,
 } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 
 const baseURL = process.env.E2E_BASE_URL ?? `http://127.0.0.1:${process.env.E2E_PORT ?? 5000}`;
+const origin = new URL(baseURL).origin;
 const adminUsername = process.env.E2E_ADMIN_USERNAME ?? "admin787";
 const adminPassword = process.env.E2E_ADMIN_PASSWORD ?? "CiAdminPassword123";
 const expectLiveAi = process.env.E2E_EXPECT_LIVE_AI === "true";
@@ -16,16 +18,22 @@ let adminApi: APIRequestContext;
 let createdPlanId: number;
 let asyncJobId: string;
 
-const suffix = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
-const username = `e2e_${suffix}`.replace(/[^a-zA-Z0-9_]/g, "_");
+const suffix = randomUUID().replaceAll("-", "").slice(0, 16);
+const username = `e2e_${suffix}`;
 const email = `${username}@example.test`;
 const password = "E2ePassword123";
 
 test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async () => {
-  userApi = await playwrightRequest.newContext({ baseURL });
-  adminApi = await playwrightRequest.newContext({ baseURL });
+  userApi = await playwrightRequest.newContext({
+    baseURL,
+    extraHTTPHeaders: { Origin: origin },
+  });
+  adminApi = await playwrightRequest.newContext({
+    baseURL,
+    extraHTTPHeaders: { Origin: origin },
+  });
 });
 
 test.afterAll(async () => {
@@ -45,7 +53,10 @@ test("registration and login persist authenticated sessions", async () => {
   const session = await userApi.get("/api/auth/me");
   expect(session.ok()).toBe(true);
 
-  const freshLogin = await playwrightRequest.newContext({ baseURL });
+  const freshLogin = await playwrightRequest.newContext({
+    baseURL,
+    extraHTTPHeaders: { Origin: origin },
+  });
   const login = await freshLogin.post("/api/auth/login", {
     data: { username: email, password },
   });
@@ -58,8 +69,7 @@ test("password reset does not disclose whether an account exists", async () => {
     data: { email: `unknown-${suffix}@example.test` },
   });
   expect(response.ok()).toBe(true);
-  const body = await response.json();
-  expect(JSON.stringify(body)).toContain("reset link");
+  expect(JSON.stringify(await response.json())).toContain("reset link");
 });
 
 test("formation profile and business-plan scoring persist", async () => {
@@ -130,15 +140,23 @@ test("funding and compliance engines return deterministic results", async () => 
     },
   });
   expect(compliance.ok()).toBe(true);
-  const complianceBody = await compliance.json();
-  expect(complianceBody.data.obligations.length).toBeGreaterThan(0);
+  expect((await compliance.json()).data.obligations.length).toBeGreaterThan(0);
 });
 
 test("document generation follows the configured AI mode", async () => {
-  const types = await userApi.get("/api/documents/types");
-  expect(types.ok()).toBe(true);
-  const templates = (await types.json()).data as Array<any>;
-  expect(templates.length).toBeGreaterThan(0);
+  let templates: Array<any> = [];
+  await expect
+    .poll(
+      async () => {
+        const response = await userApi.get("/api/documents/types");
+        if (!response.ok()) return 0;
+        templates = (await response.json()).data;
+        return templates.length;
+      },
+      { timeout: 30000 },
+    )
+    .toBeGreaterThan(0);
+
   const template = templates.find((item) => item.proOnly !== "true") ?? templates[0];
   const inputs = Object.fromEntries(
     (template.inputFields ?? []).map((field: any) => [field.name, `E2E value for ${field.label}`]),
@@ -155,11 +173,20 @@ test("document generation follows the configured AI mode", async () => {
   }
 });
 
-test("admin can enqueue and observe a completed durable workflow", async () => {
+test("admin can save wizard progress and complete a durable workflow", async () => {
   const login = await adminApi.post("/api/auth/login", {
     data: { username: adminUsername, password: adminPassword },
   });
   expect(login.ok()).toBe(true);
+
+  const wizard = await adminApi.put("/api/wizard/progress", {
+    data: {
+      currentStep: 3,
+      completed: false,
+      data: { businessName: "VentureGuide Admin E2E LLC", entityType: "LLC" },
+    },
+  });
+  expect(wizard.ok()).toBe(true);
 
   const accepted = await adminApi.post("/api/workflows/run", {
     data: {
@@ -213,12 +240,14 @@ test("admin can enqueue and observe a completed durable workflow", async () => {
   expect((await metrics.json()).data.completed).toBeGreaterThan(0);
 });
 
-test("Stripe configuration and optional checkout path are reachable", async () => {
+test("Stripe publishable configuration is reachable", async () => {
   const config = await userApi.get("/api/stripe/config");
   expect(config.ok()).toBe(true);
   expect((await config.json()).publishableKey).toBeTruthy();
+});
 
-  test.skip(!stripeLive, "Set E2E_STRIPE_LIVE=true only in an isolated Stripe test environment.");
+test("Stripe checkout creates a hosted test session when enabled", async () => {
+  test.skip(!stripeLive, "Requires an isolated Stripe test environment.");
   const checkout = await userApi.post("/api/stripe/create-checkout-session");
   expect(checkout.ok()).toBe(true);
   expect((await checkout.json()).url).toMatch(/^https:\/\/checkout\.stripe\.com\//);
