@@ -1,5 +1,5 @@
 {
-  "name": "rest-express",
+  "name": "ventureguide-platform",
   "version": "1.0.0",
   "type": "module",
   "license": "MIT",
@@ -12,12 +12,15 @@
     "build": "tsx script/build.ts",
     "start": "NODE_ENV=production node dist/index.cjs",
     "check": "tsc",
-    "lint": "npm run check",
+    "lint": "npm --prefix mobile ci --ignore-scripts --no-audit --no-fund && node mobile/node_modules/eslint/bin/eslint.js --config mobile/eslint.config.js client server shared scripts tests e2e",
+    "lint:strict": "npm run lint -- --max-warnings=0",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:ml": "cd ml_service && python -m unittest -v test_model.py",
     "e2e": "playwright test",
     "e2e:ui": "playwright test --ui",
     "e2e:install": "playwright install --with-deps chromium",
+    "e2e:production": "playwright test e2e/production-critical.spec.ts",
     "db:push": "drizzle-kit push",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
@@ -26,7 +29,7 @@
     "quality:routes": "tsx scripts/check-production-integrity.ts --routes",
     "quality:all": "tsx scripts/check-production-integrity.ts",
     "quality:contracts": "vitest run tests/route-contracts.test.ts",
-    "quality:production": "npm run check && npm test && npm run quality:all && npm run build",
+    "quality:production": "npm run check && npm run lint && npm test && npm run test:ml && npm run quality:all && npm run build",
     "verify:production-gates": "tsx scripts/verify-production-gates.ts",
     "worker": "NODE_ENV=production tsx server/workers/index.ts",
     "worker:dev": "NODE_ENV=development tsx server/workers/index.ts",
@@ -34,7 +37,9 @@
     "worker:ai:dev": "NODE_ENV=development tsx server/workers/ai-worker.ts",
     "worker:actions": "NODE_ENV=production tsx server/workers/action-rollup-worker.ts",
     "worker:actions:dev": "NODE_ENV=development tsx server/workers/action-rollup-worker.ts",
-    "smoke:production": "tsx scripts/production-smoke-test.ts"
+    "smoke:production": "tsx scripts/production-smoke-test.ts",
+    "smoke:async-workflow": "tsx scripts/async-workflow-smoke-test.ts",
+    "smoke:worker-resilience": "tsx scripts/worker-resilience-smoke.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
