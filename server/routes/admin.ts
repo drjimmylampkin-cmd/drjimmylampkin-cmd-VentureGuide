@@ -28,6 +28,11 @@ import {
   replayJob,
 } from "../services/job-operations.service";
 
+const JOB_METRICS_PATH = "/api/admin/jobs/metrics";
+const JOB_DEAD_LETTER_PATH = "/api/admin/jobs/dead-letter";
+const JOB_REPLAY_PATH = "/api/admin/jobs/:jobId/replay";
+const JOB_CANCEL_PATH = "/api/admin/jobs/:jobId/cancel";
+
 async function requireAdmin(req: Request, res: Response): Promise<boolean> {
   const userId = getSessionUserId(req);
   if (!userId) {
@@ -58,12 +63,12 @@ export function registerAdminRoutes(app: Express): void {
     res.json({ data: await listJobs(100), metrics: await getQueueMetrics() });
   });
 
-  app.get("/api/admin/jobs/metrics", async (req: Request, res: Response) => {
+  app.get(JOB_METRICS_PATH, async (req: Request, res: Response) => {
     if (!(await requireAdmin(req, res))) return;
     res.json({ data: await getQueueMetrics(), timestamp: new Date().toISOString() });
   });
 
-  app.get("/api/admin/jobs/dead-letter", async (req: Request, res: Response) => {
+  app.get(JOB_DEAD_LETTER_PATH, async (req: Request, res: Response) => {
     if (!(await requireAdmin(req, res))) return;
     const limit = Math.max(1, Math.min(Number(req.query.limit ?? 100), 500));
     res.json({ data: await listDeadLetterJobs(limit) });
@@ -88,9 +93,9 @@ export function registerAdminRoutes(app: Express): void {
   };
 
   app.post("/api/admin/jobs/:jobId/retry", replayHandler);
-  app.post("/api/admin/jobs/:jobId/replay", replayHandler);
+  app.post(JOB_REPLAY_PATH, replayHandler);
 
-  app.post("/api/admin/jobs/:jobId/cancel", async (req: Request, res: Response) => {
+  app.post(JOB_CANCEL_PATH, async (req: Request, res: Response) => {
     if (!(await requireAdmin(req, res))) return;
     const job = await cancelJob(req.params.jobId);
     if (!job) {
