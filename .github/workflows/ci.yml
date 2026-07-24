@@ -5,10 +5,26 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+
+concurrency:
+  group: ventureguide-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "20"
+  PYTHON_VERSION: "3.12"
 
 jobs:
   build-test-secure:
+    name: Build, test, secure
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     services:
       postgres:
@@ -24,81 +40,322 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
 
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ventureguide
+      REDIS_URL: redis://localhost:6379
       NODE_ENV: test
-      SESSION_SECRET: ci-test-secret-not-for-production
+      PORT: "5000"
+      SESSION_SECRET: ci-test-secret-not-for-production-12345678901234567890
+      ALLOWED_ORIGINS: http://127.0.0.1:5000,http://localhost:5000
+      DEFAULT_USERS_PASSWORD: CiAdminPassword123
+      OPENAI_API_KEY: sk-ci-disabled-not-a-real-key
+      STRIPE_SECRET_KEY: sk_test_ci_disabled
+      STRIPE_PUBLISHABLE_KEY: pk_test_ci_disabled
+      STRIPE_WEBHOOK_SECRET: whsec_ci_disabled
+      STRIPE_PRO_PRICE_ID: price_ci_disabled
+      VITE_STRIPE_PUBLIC_KEY: pk_test_ci_disabled
+      PASSWORD_RESET_BASE_URL: http://127.0.0.1:5000
+      WORKER_HEALTH_PORT: "9000"
+      WORKER_POLL_INTERVAL_MS: "250"
+      WORKER_ALLOWED_TYPES: workflow.business_launch,workflow.funding_readiness,workflow.compliance_review,compliance.reminders
+      RELEASE_SHA: ${{ github.sha }}
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
 
-      - name: Install dependencies
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: ml_service/requirements.txt
+
+      - name: Install application dependencies
         run: npm ci
+
+      - name: Install ML dependencies
+        run: pip install --requirement ml_service/requirements.txt
+
+      - name: Apply versioned database migrations
+        run: npm run db:migrate
 
       - name: TypeScript type-check
         run: npm run check
 
-      - name: Lint
+      - name: ESLint static analysis
         run: npm run lint
+
+      - name: Unit and integration tests
+        run: npm test
+
+      - name: ML governance tests
+        run: npm run test:ml
 
       - name: Production-integrity scan
         run: npm run quality:all
 
-      - name: Run tests
-        run: npm test
+      - name: Durable worker resilience test
+        run: npm run smoke:worker-resilience
 
-      - name: Security scan (Trivy)
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Start durable worker for E2E
+        run: |
+          npm run worker > /tmp/ventureguide-worker.log 2>&1 &
+          echo $! > /tmp/ventureguide-worker.pid
+          for attempt in {1..60}; do
+            if curl --fail --silent http://127.0.0.1:9000/ready >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/ventureguide-worker.log
+          exit 1
+
+      - name: Production-critical E2E tests
+        env:
+          E2E_ADMIN_USERNAME: admin787
+          E2E_ADMIN_PASSWORD: CiAdminPassword123
+          E2E_EXPECT_LIVE_AI: "false"
+          E2E_STRIPE_LIVE: "false"
+        run: npm run e2e:production
+
+      - name: Stop and inspect worker
+        if: always()
+        run: |
+          if [ -f /tmp/ventureguide-worker.pid ]; then
+            kill -TERM "$(cat /tmp/ventureguide-worker.pid)" || true
+          fi
+          cat /tmp/ventureguide-worker.log || true
+
+      - name: Security scan
         uses: aquasecurity/trivy-action@0.28.0
         with:
           scan-type: fs
           severity: CRITICAL,HIGH
           ignore-unfixed: true
+          exit-code: "1"
+          format: sarif
+          output: trivy-results.sarif
+
+      - name: Upload security results
+        if: always() && hashFiles('trivy-results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-results.sarif
 
       - name: Build application
         run: npm run build
 
-      - name: Build Docker image
-        run: docker build -t ventureguide:${{ github.sha }} .
+      - name: Build application container
+        run: docker build --tag ventureguide/app:${{ github.sha }} .
 
-  deploy:
-    needs: build-test-secure
+      - name: Build ML container
+        run: docker build --tag ventureguide/ml:${{ github.sha }} ml_service
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+
+      - name: Render and lint deployment manifests
+        run: |
+          helm lint helm/app
+          helm template ventureguide helm/app \
+            --set image.tag=${{ github.sha }} \
+            --set ml.image.tag=${{ github.sha }} \
+            --set env.RELEASE_SHA=${{ github.sha }} \
+            > /tmp/ventureguide-manifests.yaml
+          test -s /tmp/ventureguide-manifests.yaml
+
+      - name: Upload test and deployment artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-${{ github.sha }}
+          if-no-files-found: ignore
+          path: |
+            playwright-report
+            test-results
+            trivy-results.sarif
+            /tmp/ventureguide-manifests.yaml
+
+  production-configuration:
+    name: Validate production configuration
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    timeout-minutes: 10
     environment: production
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Validate deploy secrets
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      - name: Verify production configuration
+        env:
+          NODE_ENV: production
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          ALLOWED_ORIGINS: ${{ secrets.ALLOWED_ORIGINS }}
+          REDIS_URL: ${{ secrets.REDIS_URL }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_PUBLISHABLE_KEY: ${{ secrets.STRIPE_PUBLISHABLE_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          STRIPE_PRO_PRICE_ID: ${{ secrets.STRIPE_PRO_PRICE_ID }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          PASSWORD_RESET_WEBHOOK_URL: ${{ secrets.PASSWORD_RESET_WEBHOOK_URL }}
+          PASSWORD_RESET_BASE_URL: ${{ secrets.PASSWORD_RESET_BASE_URL }}
+          EMAIL_DELIVERY_WEBHOOK_URL: ${{ secrets.EMAIL_DELIVERY_WEBHOOK_URL }}
+          OBSERVABILITY_WEBHOOK_URL: ${{ secrets.OBSERVABILITY_WEBHOOK_URL }}
+          ML_SERVICE_URL: ${{ secrets.ML_SERVICE_URL }}
+          ML_SERVICE_TOKEN: ${{ secrets.ML_SERVICE_TOKEN }}
+          MODEL_VERSION: ${{ vars.MODEL_VERSION || 'heuristic-shadow-v1' }}
+          LOG_FORMAT: json
+          RELEASE_SHA: ${{ github.sha }}
+        run: npm run verify:production-gates
+
+      - name: Validate deployment integration secrets
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+          ROLLBACK_HOST: ${{ secrets.ROLLBACK_HOST }}
+          ROLLBACK_TOKEN: ${{ secrets.ROLLBACK_TOKEN }}
+          PRODUCTION_BASE_URL: ${{ secrets.PRODUCTION_BASE_URL }}
+          PRODUCTION_WORKER_URLS: ${{ secrets.PRODUCTION_WORKER_URLS }}
+          PRODUCTION_ML_URL: ${{ secrets.PRODUCTION_ML_URL }}
+          SMOKE_ADMIN_USERNAME: ${{ secrets.SMOKE_ADMIN_USERNAME }}
+          SMOKE_ADMIN_PASSWORD: ${{ secrets.SMOKE_ADMIN_PASSWORD }}
         run: |
-          test -n "$DEPLOY_HOST" || { echo "DEPLOY_HOST is missing"; exit 1; }
-          test -n "$DEPLOY_TOKEN" || { echo "DEPLOY_TOKEN is missing"; exit 1; }
+          for name in DEPLOY_HOST DEPLOY_TOKEN ROLLBACK_HOST ROLLBACK_TOKEN PRODUCTION_BASE_URL PRODUCTION_WORKER_URLS PRODUCTION_ML_URL SMOKE_ADMIN_USERNAME SMOKE_ADMIN_PASSWORD; do
+            test -n "${!name}" || { echo "$name is missing"; exit 1; }
+          done
+
+  deploy:
+    name: Deploy and verify production
+    needs: [build-test-secure, production-configuration]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
 
       - name: Trigger production deployment
+        id: deploy
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
-          IMAGE_TAG: ${{ github.sha }}
+          RELEASE_SHA: ${{ github.sha }}
         run: |
-          status=$(curl -s -o /tmp/deploy-response.txt -w "%{http_code}" \
-            -X POST "$DEPLOY_HOST" \
-            -H "Authorization: Bearer ${DEPLOY_TOKEN}" \
-            -H "Content-Type: application/json" \
-            -d "{\"imageTag\":\"${IMAGE_TAG}\"}")
-
-          cat /tmp/deploy-response.txt
-
+          status=$(curl --silent --show-error --output /tmp/deploy-response.json --write-out "%{http_code}" \
+            --request POST "$DEPLOY_HOST" \
+            --header "Authorization: Bearer ${DEPLOY_TOKEN}" \
+            --header "Content-Type: application/json" \
+            --data "{\"releaseSha\":\"${RELEASE_SHA}\",\"appImageTag\":\"${RELEASE_SHA}\",\"mlImageTag\":\"${RELEASE_SHA}\"}")
+          cat /tmp/deploy-response.json
           if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
-            echo "Deploy failed with HTTP $status"
+            echo "Deployment trigger failed with HTTP $status"
+            exit 1
+          fi
+
+      - name: Wait for exact release
+        env:
+          PRODUCTION_BASE_URL: ${{ secrets.PRODUCTION_BASE_URL }}
+          EXPECTED_RELEASE_SHA: ${{ github.sha }}
+        run: |
+          for attempt in {1..90}; do
+            current=$(curl --silent --fail "${PRODUCTION_BASE_URL%/}/api/ready" | node -e 'let data="";process.stdin.on("data",c=>data+=c);process.stdin.on("end",()=>{try{console.log(JSON.parse(data).releaseSha||"")}catch{console.log("")}})') || true
+            if [ "$current" = "$EXPECTED_RELEASE_SHA" ]; then
+              echo "Release $EXPECTED_RELEASE_SHA is ready"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Release $EXPECTED_RELEASE_SHA did not become ready"
+          exit 1
+
+      - name: Verify application, workers, ML, and release metadata
+        env:
+          SMOKE_BASE_URL: ${{ secrets.PRODUCTION_BASE_URL }}
+          EXPECTED_RELEASE_SHA: ${{ github.sha }}
+          SMOKE_ADMIN_USERNAME: ${{ secrets.SMOKE_ADMIN_USERNAME }}
+          SMOKE_ADMIN_PASSWORD: ${{ secrets.SMOKE_ADMIN_PASSWORD }}
+          SMOKE_WORKER_URLS: ${{ secrets.PRODUCTION_WORKER_URLS }}
+          SMOKE_ML_URL: ${{ secrets.PRODUCTION_ML_URL }}
+          SMOKE_ML_TOKEN: ${{ secrets.ML_SERVICE_TOKEN }}
+        run: npm run smoke:production
+
+      - name: Verify asynchronous macroprocessing
+        env:
+          SMOKE_BASE_URL: ${{ secrets.PRODUCTION_BASE_URL }}
+          SMOKE_ADMIN_USERNAME: ${{ secrets.SMOKE_ADMIN_USERNAME }}
+          SMOKE_ADMIN_PASSWORD: ${{ secrets.SMOKE_ADMIN_PASSWORD }}
+        run: npm run smoke:async-workflow
+
+      - name: Record release metadata
+        run: |
+          mkdir -p release-metadata
+          cat > release-metadata/release.json <<JSON
+          {
+            "releaseSha": "${{ github.sha }}",
+            "previousSha": "${{ github.event.before }}",
+            "workflowRunId": "${{ github.run_id }}",
+            "repository": "${{ github.repository }}",
+            "deployedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          JSON
+
+      - name: Upload release metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-release-${{ github.sha }}
+          path: release-metadata/release.json
+
+      - name: Roll back failed deployment
+        if: failure() && steps.deploy.outcome == 'success'
+        env:
+          ROLLBACK_HOST: ${{ secrets.ROLLBACK_HOST }}
+          ROLLBACK_TOKEN: ${{ secrets.ROLLBACK_TOKEN }}
+          PREVIOUS_SHA: ${{ github.event.before }}
+          FAILED_SHA: ${{ github.sha }}
+        run: |
+          status=$(curl --silent --show-error --output /tmp/rollback-response.json --write-out "%{http_code}" \
+            --request POST "$ROLLBACK_HOST" \
+            --header "Authorization: Bearer ${ROLLBACK_TOKEN}" \
+            --header "Content-Type: application/json" \
+            --data "{\"releaseSha\":\"${PREVIOUS_SHA}\",\"failedReleaseSha\":\"${FAILED_SHA}\"}")
+          cat /tmp/rollback-response.json
+          if [ "$status" -lt 200 ] || [ "$status" -ge 300 ]; then
+            echo "Rollback failed with HTTP $status"
             exit 1
           fi
