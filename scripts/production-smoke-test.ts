@@ -12,6 +12,7 @@ const mlUrl = process.env.SMOKE_ML_URL;
 const mlToken = process.env.SMOKE_ML_TOKEN;
 
 if (!baseUrl) throw new Error("SMOKE_BASE_URL is required");
+const origin = new URL(baseUrl).origin;
 
 function url(path: string): string {
   return new URL(path, baseUrl).toString();
@@ -59,7 +60,7 @@ let cookie: string | undefined;
 if (adminUsername && adminPassword) {
   const login = await fetch(url("/api/auth/login"), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", Origin: origin },
     body: JSON.stringify({ username: adminUsername, password: adminPassword }),
   });
   if (!login.ok) throw new Error(`Admin login failed with HTTP ${login.status}`);
