@@ -108,7 +108,9 @@ workers:
 
 ml:
   enabled: true
-  replicas: 2
+  # A single replica is used with the default ReadWriteOnce audit volume.
+  # Scale only after moving audit/feedback storage to a multi-writer or external store.
+  replicas: 1
   image:
     repository: ventureguide/ml
     pullPolicy: IfNotPresent
