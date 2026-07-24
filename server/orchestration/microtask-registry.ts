@@ -4,8 +4,16 @@ import type {
 } from "./workflow-types";
 import { captureException } from "../lib/observability";
 
+export interface MicroTaskExecutionContext {
+  signal?: AbortSignal;
+  jobId?: string;
+  workflowRunId?: string;
+  idempotencyKey?: string;
+}
+
 export type MicroTaskHandler = (
   input: Record<string, unknown>,
+  context: MicroTaskExecutionContext,
 ) => Promise<unknown>;
 
 const handlers = new Map<MicroTaskName, MicroTaskHandler>();
@@ -24,6 +32,7 @@ export function listMicroTasks(): string[] {
 export async function runMicroTask(
   task: MicroTaskName,
   input: Record<string, unknown>,
+  context: MicroTaskExecutionContext = {},
 ): Promise<MicroTaskResult> {
   const startedAt = Date.now();
   const handler = handlers.get(task);
@@ -38,8 +47,27 @@ export async function runMicroTask(
     };
   }
 
+  if (context.signal?.aborted) {
+    return {
+      task,
+      ok: false,
+      error: "Microtask cancelled before execution",
+      durationMs: Date.now() - startedAt,
+      warnings: ["cancelled"],
+    };
+  }
+
   try {
-    const data = await handler(input);
+    const data = await handler(input, context);
+    if (context.signal?.aborted) {
+      return {
+        task,
+        ok: false,
+        error: "Microtask cancelled during execution",
+        durationMs: Date.now() - startedAt,
+        warnings: ["cancelled"],
+      };
+    }
     return {
       task,
       ok: true,
@@ -48,14 +76,18 @@ export async function runMicroTask(
       warnings: [],
     };
   } catch (error) {
-    captureException(error, "microtask.failed", { task });
+    captureException(error, "microtask.failed", {
+      task,
+      jobId: context.jobId,
+      workflowRunId: context.workflowRunId,
+    });
 
     return {
       task,
       ok: false,
       error: error instanceof Error ? error.message : String(error),
       durationMs: Date.now() - startedAt,
-      warnings: ["task_failed"],
+      warnings: [context.signal?.aborted ? "cancelled" : "task_failed"],
     };
   }
 }
