@@ -1,0 +1,40 @@
+{
+  "registry_version": "1.0.0",
+  "champion": "heuristic-shadow-v1",
+  "challenger": "heuristic-challenger-v2",
+  "models": {
+    "heuristic-shadow-v1": {
+      "stage": "champion",
+      "artifact": "builtin://heuristic-v1",
+      "feature_schema_version": "1.0.0",
+      "trained_at": null,
+      "metrics": {
+        "status": "baseline_only"
+      }
+    },
+    "heuristic-challenger-v2": {
+      "stage": "challenger",
+      "artifact": "builtin://heuristic-v2",
+      "feature_schema_version": "1.0.0",
+      "trained_at": null,
+      "metrics": {
+        "status": "shadow_only"
+      }
+    }
+  },
+  "drift_baseline": {
+    "monthlyRevenue": { "minimum": 0, "maximum": 250000 },
+    "fundingNeed": { "minimum": 0, "maximum": 500000 },
+    "yearsOperating": { "minimum": 0, "maximum": 25 }
+  },
+  "promotion_criteria": {
+    "minimum_evaluation_rows": 500,
+    "minimum_auc": 0.75,
+    "minimum_f1": 0.7,
+    "maximum_group_positive_rate_gap": 0.1,
+    "maximum_population_stability_index": 0.2,
+    "minimum_shadow_days": 30,
+    "requires_human_approval": true,
+    "requires_rollback_artifact": true
+  }
+}
