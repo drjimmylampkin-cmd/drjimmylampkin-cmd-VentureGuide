@@ -72,16 +72,20 @@ test("password reset does not disclose whether an account exists", async () => {
   expect(JSON.stringify(await response.json())).toContain("reset link");
 });
 
-test("formation profile and business-plan scoring persist", async () => {
-  const formation = await userApi.put("/api/formation/profile", {
+test("formation plan and business-plan scoring persist", async () => {
+  const formation = await userApi.post("/api/formation/plan", {
     data: {
       businessName: "VentureGuide E2E LLC",
+      stateAbbr: "NV",
       entityType: "LLC",
-      selectedState: { abbr: "NV", name: "Nevada" },
       industry: "Professional Services",
+      owners: [{ name: "E2E Owner", ownershipPercent: 100 }],
     },
   });
-  expect([200, 201]).toContain(formation.status());
+  expect(formation.status()).toBe(201);
+  const formationBody = await formation.json();
+  expect(formationBody.data.plan.stateAbbr).toBe("NV");
+  expect(formationBody.data.savedPackage.id).toBeGreaterThan(0);
 
   const planData = {
     problem: "Small businesses struggle to coordinate formation and compliance work.",
