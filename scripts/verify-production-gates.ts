@@ -37,11 +37,11 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-function value(name: (typeof required)[number]): string {
+function value(name: string): string {
   return process.env[name]?.trim() ?? "";
 }
 
-function assertUrl(name: (typeof required)[number], protocols: string[]): URL {
+function assertUrl(name: string, protocols: string[]): URL {
   let parsed: URL;
   try {
     parsed = new URL(value(name));
