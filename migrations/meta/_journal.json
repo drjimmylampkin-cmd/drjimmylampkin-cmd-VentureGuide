@@ -85,6 +85,13 @@
       "when": 1780531200000,
       "tag": "0010_enterprise_buildout",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1784937600000,
+      "tag": "0011_production_hardening_phase2",
+      "breakpoints": true
     }
   ]
 }
