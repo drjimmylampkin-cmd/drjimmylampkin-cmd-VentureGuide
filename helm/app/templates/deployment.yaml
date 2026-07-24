@@ -4,6 +4,7 @@ metadata:
   name: {{ include "ventureguide.fullname" . }}
   labels:
     app: {{ include "ventureguide.name" . }}
+    app.kubernetes.io/component: web
 spec:
   replicas: {{ .Values.replicaCount }}
   {{- if .Values.strategy }}
@@ -13,10 +14,14 @@ spec:
   selector:
     matchLabels:
       app: {{ include "ventureguide.name" . }}
+      app.kubernetes.io/component: web
   template:
     metadata:
       labels:
         app: {{ include "ventureguide.name" . }}
+        app.kubernetes.io/component: web
+      annotations:
+        ventureguide.io/release-sha: {{ .Values.env.RELEASE_SHA | quote }}
     spec:
       securityContext:
         runAsNonRoot: true
@@ -30,10 +35,16 @@ spec:
             - containerPort: 5000
               protocol: TCP
           env:
-            - name: NODE_ENV
-              value: {{ .Values.env.NODE_ENV | quote }}
-            - name: PORT
-              value: {{ .Values.env.PORT | quote }}
+            {{- range $key, $value := .Values.env }}
+            - name: {{ $key }}
+              value: {{ $value | quote }}
+            {{- end }}
+            {{- if .Values.ml.enabled }}
+            - name: ML_SERVICE_URL
+              value: "http://{{ include "ventureguide.fullname" . }}-ml:{{ .Values.ml.port }}"
+            - name: MODEL_VERSION
+              value: {{ .Values.ml.modelVersion | quote }}
+            {{- end }}
           envFrom:
             - secretRef:
                 name: {{ .Values.secretName }}
