@@ -67,6 +67,19 @@ export function ChatWidget() {
   }, [location]);
 
   useEffect(() => {
+    const shouldOpen =
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("assistant") === "open";
+
+    if (!shouldOpen) return;
+
+    setIsOpen(true);
+    setShowProactive(false);
+    const focusTimer = setTimeout(() => inputRef.current?.focus(), 100);
+    return () => clearTimeout(focusTimer);
+  }, [location]);
+
+  useEffect(() => {
     if (idleTimerRef.current) {
       clearTimeout(idleTimerRef.current);
     }
