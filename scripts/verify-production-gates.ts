@@ -3,6 +3,8 @@
 const required = [
   "DATABASE_URL",
   "SESSION_SECRET",
+  "AUTH_TOKEN_PEPPER",
+  "MFA_ENCRYPTION_KEY",
   "ALLOWED_ORIGINS",
   "REDIS_URL",
   "STRIPE_SECRET_KEY",
@@ -18,6 +20,14 @@ const required = [
   "ML_SERVICE_TOKEN",
   "MODEL_VERSION",
   "RELEASE_SHA",
+] as const;
+
+const booleanVariables = [
+  "MFA_ENFORCE_PRIVILEGED",
+  "FEATURE_LIVE_FILINGS",
+  "FEATURE_PRODUCTION_ML",
+  "FEATURE_AUTONOMOUS_AGENTS",
+  "FEATURE_COMPLEX_ORGANIZATIONS",
 ] as const;
 
 const placeholderFragments = [
@@ -57,14 +67,10 @@ function assertUrl(name: string, protocols: string[]): URL {
   return parsed;
 }
 
-if (process.env.NODE_ENV !== "production") {
-  fail("NODE_ENV must be production.");
-}
+if (process.env.NODE_ENV !== "production") fail("NODE_ENV must be production.");
 
 const missing = required.filter((name) => !value(name));
-if (missing.length > 0) {
-  fail(`missing required variables: ${missing.join(", ")}`);
-}
+if (missing.length > 0) fail(`missing required variables: ${missing.join(", ")}`);
 
 for (const name of required) {
   const current = value(name).toLowerCase();
@@ -73,8 +79,28 @@ for (const name of required) {
   }
 }
 
+for (const name of booleanVariables) {
+  if (!value(name)) fail(`${name} must be explicitly set to true or false.`);
+  if (!["true", "false"].includes(value(name))) fail(`${name} must be true or false.`);
+}
+
 if (value("SESSION_SECRET").length < 48) {
   fail("SESSION_SECRET must contain at least 48 characters.");
+}
+if (value("AUTH_TOKEN_PEPPER").length < 32) {
+  fail("AUTH_TOKEN_PEPPER must contain at least 32 random characters.");
+}
+if (value("MFA_ENCRYPTION_KEY").length < 32) {
+  fail("MFA_ENCRYPTION_KEY must contain at least 32 random characters.");
+}
+if (value("MFA_ENFORCE_PRIVILEGED") !== "true") {
+  fail("MFA_ENFORCE_PRIVILEGED must be true in production.");
+}
+if (value("RUN_MIGRATIONS_IN_APP") === "true") {
+  fail("RUN_MIGRATIONS_IN_APP must not be enabled in production.");
+}
+if (value("DEFAULT_USERS_PASSWORD")) {
+  fail("DEFAULT_USERS_PASSWORD must not be configured in production.");
 }
 
 const origins = value("ALLOWED_ORIGINS")
@@ -129,6 +155,16 @@ if (value("LOG_FORMAT") && value("LOG_FORMAT") !== "json") {
   fail("LOG_FORMAT must be json in production when explicitly set.");
 }
 
+if (value("FEATURE_PRODUCTION_ML") === "true") {
+  if (!value("MODEL_ARTIFACT_PATH")) fail("MODEL_ARTIFACT_PATH is required for production ML.");
+  if (!/^[0-9a-f]{64}$/i.test(value("MODEL_ARTIFACT_SHA256"))) {
+    fail("MODEL_ARTIFACT_SHA256 must be a full SHA-256 digest for production ML.");
+  }
+  if (value("MODEL_ARTIFACT_SIGNING_KEY").length < 32) {
+    fail("MODEL_ARTIFACT_SIGNING_KEY is required for signed production ML artifacts.");
+  }
+}
+
 const webhookValues = [
   value("PASSWORD_RESET_WEBHOOK_URL"),
   value("EMAIL_DELIVERY_WEBHOOK_URL"),
@@ -141,9 +177,14 @@ if (new Set(webhookValues).size !== webhookValues.length) {
 console.log(
   JSON.stringify({
     ok: true,
-    checked: required.length,
+    checked: required.length + booleanVariables.length,
     origins: origins.length,
     modelVersion: value("MODEL_VERSION"),
     releaseSha: value("RELEASE_SHA"),
+    features: Object.fromEntries(
+      booleanVariables
+        .filter((name) => name.startsWith("FEATURE_"))
+        .map((name) => [name, value(name) === "true"]),
+    ),
   }),
 );
