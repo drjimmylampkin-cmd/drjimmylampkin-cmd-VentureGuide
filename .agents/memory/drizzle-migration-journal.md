@@ -34,14 +34,22 @@ so applying their SQL directly via executeSql is safe and re-runnable.
 **Do NOT use `drizzle-kit push`** here — it prompts interactively on rename
 ambiguity (e.g. session→action_events) and risks data loss.
 
-## Count-based startup verifier makes the orphan fatal
-The startup flow now counts `drizzle.__drizzle_migrations` rows against journal
-entries and refuses to boot when behind ("Database schema is behind the
-application release"). Because `migrate()` compares only max(created_at), an
-orphaned historical row is invisible to it — the count check throws while
-migrate() applies nothing.
-**Repair:** confirm the migration's objects already exist in the DB, then
-insert the missing bookkeeping row: `INSERT INTO drizzle.__drizzle_migrations
-(hash, created_at) VALUES (sha256-hex-of-file, journal-when)`. Drizzle's hash
-is the plain sha256 of the .sql file. The production DB likely carries the
-same orphan and needs the same repair before the next deploy.
+## Hash-based startup verification and guarded repair
+Web and worker startup compares the sha256 hash of every journaled SQL file with
+the rows in `drizzle.__drizzle_migrations`. A simple row count is insufficient:
+an unrelated or duplicate row could hide a real historical gap.
+
+Because `migrate()` compares only max(created_at), an orphaned historical row is
+invisible to it — the hash check throws while migrate() applies nothing. Do not
+insert the row manually. Use the dry-run-first command documented in
+`docs/ops/MIGRATION_HISTORY_REPAIR.md`:
+
+```bash
+npm run db:migrations:repair -- --tag=0009_stripe_events
+npm run db:migrations:repair -- --tag=0009_stripe_events --apply
+```
+
+The command supports only the reviewed `0009_stripe_events` repair. It takes an
+advisory transaction lock, rejects any other historical gap or timestamp
+conflict, and verifies the table, columns, primary key, and index before adding
+the exact migration hash and journal timestamp.
