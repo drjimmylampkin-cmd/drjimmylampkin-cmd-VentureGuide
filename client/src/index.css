@@ -11,18 +11,18 @@
   --radius-2xl: 2rem;
 
   /* Brand Palette: Sleek Tech Blue & Deep Slate */
-  --color-brand-50: 240 249 255;
-  --color-brand-100: 224 242 254;
-  --color-brand-200: 186 230 253;
-  --color-brand-300: 125 211 252;
-  --color-brand-400: 56 189 248;
-  --color-brand-500: 14 165 233;
-  --color-brand-600: 2 132 199; /* Primary Action */
-  --color-brand-700: 3 105 161;
-  --color-brand-800: 7 89 133;
-  --color-brand-900: 12 74 110;
+  --color-brand-50: rgb(240 249 255);
+  --color-brand-100: rgb(224 242 254);
+  --color-brand-200: rgb(186 230 253);
+  --color-brand-300: rgb(125 211 252);
+  --color-brand-400: rgb(56 189 248);
+  --color-brand-500: rgb(14 165 233);
+  --color-brand-600: rgb(2 132 199); /* Primary Action */
+  --color-brand-700: rgb(3 105 161);
+  --color-brand-800: rgb(7 89 133);
+  --color-brand-900: rgb(12 74 110);
 
-  --color-success-500: 16 185 129;
+  --color-success-500: rgb(16 185 129);
 
   /* Semantic color tokens — mirror shared/design-tokens.ts */
   --color-success: hsl(160 84% 39%);
