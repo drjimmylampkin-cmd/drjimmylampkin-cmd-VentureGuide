@@ -56,6 +56,11 @@ export interface EventMap {
     userAgent?: string;
     kind?: string;
   };
+  "monitor.localHealthAlert": {
+    endpoint: string;
+    status: string;
+    consecutiveFailures: number;
+  };
 }
 
 // ─── Typed EventEmitter ───────────────────────────────────────────────────────

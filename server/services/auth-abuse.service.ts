@@ -17,7 +17,7 @@ async function redisOrThrow() {
   return redis;
 }
 
-function loginKeys(identifier: string, ip: string): string[] {
+function loginKeys(identifier: string, ip: string | undefined): string[] {
   return [
     `auth:login:account:${opaqueKey(identifier)}`,
     `auth:login:ip:${opaqueKey(ip || "unknown")}`,
@@ -26,7 +26,7 @@ function loginKeys(identifier: string, ip: string): string[] {
 
 export async function getLoginProtectionState(input: {
   identifier: string;
-  ip: string;
+  ip: string | undefined;
 }): Promise<{
   locked: boolean;
   retryAfterSeconds: number;
@@ -63,7 +63,7 @@ export async function getLoginProtectionState(input: {
 
 export async function recordFailedLogin(input: {
   identifier: string;
-  ip: string;
+  ip: string | undefined;
 }): Promise<{
   locked: boolean;
   retryAfterSeconds: number;
@@ -95,7 +95,7 @@ export async function recordFailedLogin(input: {
 
 export async function clearFailedLogins(input: {
   identifier: string;
-  ip: string;
+  ip: string | undefined;
 }): Promise<void> {
   const redis = await redisOrThrow();
   if (!redis) return;
@@ -105,7 +105,7 @@ export async function clearFailedLogins(input: {
 export async function consumeAuthActionLimit(input: {
   action: "password_reset" | "verification" | "mfa";
   identifier: string;
-  ip: string;
+  ip: string | undefined;
   max: number;
   windowSeconds: number;
 }): Promise<{
@@ -118,7 +118,7 @@ export async function consumeAuthActionLimit(input: {
     return { allowed: true, retryAfterSeconds: 0, remaining: Math.max(0, input.max - 1) };
   }
 
-  const key = `auth:${input.action}:${opaqueKey(`${input.identifier}:${input.ip}`)}`;
+  const key = `auth:${input.action}:${opaqueKey(`${input.identifier}:${input.ip || "unknown"}`)}`;
   const result = (await redis.eval(
     `
       local value = redis.call('INCR', KEYS[1])
