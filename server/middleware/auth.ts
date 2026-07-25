@@ -5,12 +5,14 @@ import { eq } from "drizzle-orm";
 import type { UserRole } from "@shared/schema";
 import { mfaRequiredForRole } from "../services/mfa.service";
 
+type SecurityRole = UserRole | "deployment_smoke";
+
 function getSessionUserId(req: Request): string | null {
   return (req.session as { userId?: string } | undefined)?.userId ?? null;
 }
 
 interface SessionUserSecurity {
-  role: UserRole;
+  role: SecurityRole;
   emailVerified: boolean;
 }
 
@@ -22,7 +24,7 @@ async function loadSessionSecurity(userId: string): Promise<SessionUserSecurity 
     .limit(1);
   return row
     ? {
-        role: row.role as UserRole,
+        role: row.role as SecurityRole,
         emailVerified: row.emailVerified === "true",
       }
     : null;
@@ -75,10 +77,10 @@ export async function requireVerifiedEmail(
 /**
  * Reject requests whose authenticated user is not in the allowed role set.
  * Roles are loaded from PostgreSQL on every privileged request so downgrades
- * take effect immediately. Privileged roles must also present an MFA-verified
- * session when production enforcement is enabled.
+ * take effect immediately. Administrator and developer roles must also present
+ * an MFA-verified session when production enforcement is enabled.
  */
-export function requireRole(allowed: ReadonlyArray<UserRole>) {
+export function requireRole(allowed: ReadonlyArray<SecurityRole>) {
   return async (
     req: Request,
     res: Response,
@@ -97,6 +99,13 @@ export function requireRole(allowed: ReadonlyArray<UserRole>) {
       }
       if (!allowed.includes(security.role)) {
         res.status(403).json({ error: "Insufficient permissions" });
+        return;
+      }
+      if (!security.emailVerified) {
+        res.status(403).json({
+          error: "Email verification is required for privileged access",
+          code: "EMAIL_VERIFICATION_REQUIRED",
+        });
         return;
       }
       if (mfaRequiredForRole(security.role) && req.session.mfaVerified !== true) {
@@ -148,5 +157,16 @@ export async function requireSensitiveAccess(
   }
 }
 
-/** Staff-only middleware. */
+/** Full administrative/content management access. */
 export const requireAdminOrDeveloper = requireRole(["admin", "developer"]);
+
+/**
+ * Limited release-verification access. A deployment_smoke account can inspect
+ * health, jobs, workflow checkpoints, and outbox state, but is not accepted by
+ * administrator-only user, billing, content, or role-management endpoints.
+ */
+export const requireOperationsAccess = requireRole([
+  "admin",
+  "developer",
+  "deployment_smoke",
+]);
