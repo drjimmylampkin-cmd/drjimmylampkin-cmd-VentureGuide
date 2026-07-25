@@ -1,0 +1,15 @@
+{{- if .Values.podDisruptionBudget.enabled }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "ventureguide.fullname" . }}
+  labels:
+    app: {{ include "ventureguide.name" . }}
+    app.kubernetes.io/component: web
+spec:
+  minAvailable: {{ .Values.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      app: {{ include "ventureguide.name" . }}
+      app.kubernetes.io/component: web
+{{- end }}

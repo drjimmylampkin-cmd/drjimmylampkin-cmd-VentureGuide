@@ -1,0 +1,111 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "ventureguide.fullname" . }}-default-deny-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app: {{ include "ventureguide.name" . }}
+  policyTypes:
+    - Ingress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "ventureguide.fullname" . }}-web-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app: {{ include "ventureguide.name" . }}
+      app.kubernetes.io/component: web
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            {{- toYaml .Values.networkPolicy.allowIngressNamespaceSelector | nindent 12 }}
+      ports:
+        - protocol: TCP
+          port: 5000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "ventureguide.fullname" . }}-worker-health-ingress
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app
+        operator: In
+        values: [{{ include "ventureguide.name" . | quote }}]
+      - key: app.kubernetes.io/component
+        operator: In
+        values: ["worker-durable", "worker-ai", "worker-actions", "worker-outbox"]
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: {{ include "ventureguide.name" . }}
+              app.kubernetes.io/component: web
+      ports:
+        - protocol: TCP
+          port: 9000
+        - protocol: TCP
+          port: 9001
+        - protocol: TCP
+          port: 9002
+        - protocol: TCP
+          port: 9003
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "ventureguide.fullname" . }}-ml-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app: {{ include "ventureguide.name" . }}
+      app.kubernetes.io/component: ml
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: {{ include "ventureguide.name" . }}
+              app.kubernetes.io/component: web
+        - podSelector:
+            matchLabels:
+              app: {{ include "ventureguide.name" . }}
+              app.kubernetes.io/component: worker-ai
+      ports:
+        - protocol: TCP
+          port: {{ .Values.ml.port }}
+{{- if .Values.networkPolicy.enableRestrictiveEgress }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "ventureguide.fullname" . }}-dns-egress-only
+spec:
+  podSelector:
+    matchLabels:
+      app: {{ include "ventureguide.name" . }}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+{{- end }}
+{{- end }}

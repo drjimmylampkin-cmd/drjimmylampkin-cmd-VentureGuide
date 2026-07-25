@@ -6,6 +6,10 @@ import { db } from "./db";
 import { sql } from "drizzle-orm";
 import { openApiSpec } from "./openapi";
 import { registerAuthRoutes } from "./routes/auth";
+import { registerHardenedAuthRoutes } from "./routes/auth-hardening";
+import { registerSecureRegistration } from "./routes/secure-registration";
+import { registerAdminInvitationRoutes } from "./routes/admin-invitation";
+import { registerOrganizationRoutes } from "./routes/organizations";
 import { registerConversationRoutes } from "./routes/conversations";
 import { registerFundingRoutes } from "./routes/funding";
 import { registerResourceRoutes } from "./routes/resources";
@@ -20,11 +24,16 @@ import { registerStripeRoutes } from "./routes/stripe";
 import { registerChecklistRoutes } from "./routes/checklist";
 import { getMetricsSnapshot } from "./observability";
 import { renderPrometheusMetrics } from "./lib/metrics";
-import { getJob, listJobs, resumePendingJobs } from "./jobQueue";
+import { getJob, listJobs } from "./jobQueue";
 import { captureClientError } from "./lib/observability";
-import { requireAdminOrDeveloper } from "./middleware/auth";
+import {
+  requireAdminOrDeveloper,
+  requireOperationsAccess,
+} from "./middleware/auth";
+import { featureStatus, requireFeature } from "./middleware/feature-flags";
 import { registerMobileRoutes } from "./routes/mobile";
 import { registerAdminRoutes } from "./routes/admin";
+import { registerAdminOperationsRoutes } from "./routes/admin-operations";
 import { registerImageRoutes } from "./replit_integrations/image";
 import { registerFormationRoutes } from "./routes/formation";
 import { registerFormationFilingRoutes } from "./routes/formation-filings";
@@ -81,7 +90,6 @@ export async function registerRoutes(
 ): Promise<Server> {
   const releaseSha = process.env.RELEASE_SHA ?? process.env.GITHUB_SHA ?? "development";
 
-  // ── API versioning: /api/v1/* is an alias for /api/* ──────────────────────
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader("X-VentureGuide-Release", releaseSha);
     if (req.path.startsWith("/api/v1/")) {
@@ -92,7 +100,6 @@ export async function registerRoutes(
 
   app.use("/api", apiLimiter);
 
-  // ── Health ─────────────────────────────────────────────────────────────────
   app.get("/api/health", async (_req: Request, res: Response) => {
     const { checkHealth: checkRedisHealth } = await import("./lib/redis");
     const redisHealth = await checkRedisHealth();
@@ -101,6 +108,7 @@ export async function registerRoutes(
       timestamp: new Date().toISOString(),
       uptime: process.uptime(),
       releaseSha,
+      features: featureStatus(),
       dependencies: {
         databaseConfigured: hasDatabaseConfig(),
         openaiConfigured: hasOpenAIConfig(),
@@ -109,7 +117,6 @@ export async function registerRoutes(
     });
   });
 
-  // ── Readiness (DB connectivity check) ─────────────────────────────────────
   app.get("/api/ready", async (_req: Request, res: Response) => {
     try {
       await db.execute(sql`SELECT 1`);
@@ -117,6 +124,7 @@ export async function registerRoutes(
         status: "ready",
         db: "ok",
         releaseSha,
+        features: featureStatus(),
         timestamp: new Date().toISOString(),
       });
     } catch {
@@ -124,6 +132,7 @@ export async function registerRoutes(
         status: "degraded",
         db: "error",
         releaseSha,
+        features: featureStatus(),
         timestamp: new Date().toISOString(),
       });
     }
@@ -131,7 +140,7 @@ export async function registerRoutes(
 
   app.get(
     "/api/metrics",
-    requireAdminOrDeveloper,
+    requireOperationsAccess,
     (_req: Request, res: Response) => {
       res.json(getMetricsSnapshot());
     },
@@ -139,18 +148,16 @@ export async function registerRoutes(
 
   app.get(
     "/api/metrics.prom",
-    requireAdminOrDeveloper,
+    requireOperationsAccess,
     (_req: Request, res: Response) => {
       res.type("text/plain; version=0.0.4; charset=utf-8");
       res.send(renderPrometheusMetrics());
     },
   );
 
-  void resumePendingJobs();
-
   app.get(
     "/api/jobs",
-    requireAdminOrDeveloper,
+    requireOperationsAccess,
     async (_req: Request, res: Response) => {
       res.json({ data: await listJobs(100) });
     },
@@ -158,7 +165,7 @@ export async function registerRoutes(
 
   app.get(
     "/api/jobs/:jobId",
-    requireAdminOrDeveloper,
+    requireOperationsAccess,
     async (req: Request, res: Response) => {
       const job = await getJob(req.params.jobId);
       if (!job) {
@@ -182,7 +189,16 @@ export async function registerRoutes(
   app.post("/api/auth/login", authLimiter);
   app.post("/api/auth/register", authLimiter);
   app.post("/api/auth/forgot-password", passwordResetLimiter);
+
+  // Secure handlers are registered before compatibility routes. Express stops
+  // after these handlers send a response, so legacy login, registration,
+  // reset, and verification implementations cannot bypass the hardened paths.
+  registerSecureRegistration(app);
+  registerHardenedAuthRoutes(app);
+  registerAdminInvitationRoutes(app);
   registerAuthRoutes(app);
+
+  registerOrganizationRoutes(app);
   registerConversationRoutes(app);
   registerFundingRoutes(app);
   registerResourceRoutes(app);
@@ -197,15 +213,20 @@ export async function registerRoutes(
   registerChecklistRoutes(app);
   registerMobileRoutes(app);
   registerAdminRoutes(app);
+  registerAdminOperationsRoutes(app);
   registerImageRoutes(app);
   registerFormationRoutes(app);
+
+  // Live government filing submission remains fail-closed until an operator
+  // enables it after provider, legal, idempotency, and rollback verification.
+  app.use("/api/formation/filings", requireFeature("liveFilings"));
   registerFormationFilingRoutes(app);
   registerComplianceRequirementRoutes(app);
   registerLicenseRoutes(app);
   registerBusinessPlanRoutes(app);
 
   app.use("/api/ai", aiRouteLimiter);
-  app.use("/api/ai/agents", aiHeavyRouteLimiter);
+  app.use("/api/ai/agents", aiHeavyRouteLimiter, requireFeature("autonomousAgents"));
   registerAiRoutes(app);
   registerAiTutorRoutes(app);
   registerAiAgentRoutes(app);

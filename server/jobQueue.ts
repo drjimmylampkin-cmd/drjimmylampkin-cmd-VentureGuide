@@ -2,10 +2,16 @@ import { randomUUID } from "crypto";
 import { db } from "./db";
 import { jobs } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
-import { captureException } from "./lib/observability";
+import { captureException, captureMessage } from "./lib/observability";
 import { publish } from "./lib/redis";
 
-export type JobStatus = "queued" | "running" | "completed" | "failed";
+export type JobStatus =
+  | "queued"
+  | "running"
+  | "completed"
+  | "completed_with_warnings"
+  | "failed"
+  | "cancelled";
 export type JobType =
   | "content_generation"
   | "video_processing"
@@ -59,11 +65,9 @@ export async function listJobs(limit = 50): Promise<JobRecord[]> {
 }
 
 /**
- * @deprecated Use `enqueueDurableJob()` from `server/services/durable-job.service.ts`
- * instead. Closure-based jobs cannot be replayed after the server process
- * restarts, because the in-process handler reference is lost. The standalone
- * worker (`server/workers/job-runner.ts`) selects handlers by `job.type`, which
- * survives restarts.
+ * @deprecated Use `enqueueDurableJob()` from `server/services/durable-job.service.ts`.
+ * This compatibility path executes in-process and must not be used for filing,
+ * billing, email, document, workflow, or other replay-sensitive side effects.
  */
 export async function enqueueJob<TPayload extends Record<string, unknown>, TResult>(
   type: JobType,
@@ -71,6 +75,12 @@ export async function enqueueJob<TPayload extends Record<string, unknown>, TResu
   handler: (payload: TPayload) => Promise<TResult>,
   maxAttempts = 3,
 ): Promise<JobRecord<TPayload, TResult>> {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      `Legacy closure-based job type ${type} is disabled in production; register a durable worker handler instead.`,
+    );
+  }
+
   const id = randomUUID();
   const now = new Date();
 
@@ -89,7 +99,6 @@ export async function enqueueJob<TPayload extends Record<string, unknown>, TResu
     .returning();
 
   void runJob(row.id, payload, handler, maxAttempts);
-
   return rowToRecord(row) as JobRecord<TPayload, TResult>;
 }
 
@@ -140,17 +149,14 @@ async function runJob<TPayload extends Record<string, unknown>, TResult>(
   }
 }
 
+/**
+ * @deprecated Web replicas no longer recover or fail running jobs. The durable
+ * worker lease-recovery routine owns that lifecycle.
+ */
 export async function resumePendingJobs(): Promise<void> {
-  // Jobs stuck in "running" at startup were interrupted by a crash. Their handler
-  // closures are no longer available (they were registered in-process by the caller
-  // of enqueueJob), so there is no way to replay them after restart. Mark them
-  // failed so callers can inspect the job status and re-submit if needed.
-  await db
-    .update(jobs)
-    .set({
-      status: "failed",
-      error: "Job interrupted by server restart — please re-submit.",
-      updatedAt: new Date(),
-    })
-    .where(eq(jobs.status, "running"));
+  captureMessage(
+    "info",
+    "jobQueue.resume_disabled",
+    "Web-process job recovery is disabled; standalone workers own leases.",
+  );
 }

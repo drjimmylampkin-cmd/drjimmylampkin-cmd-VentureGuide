@@ -12,6 +12,8 @@ const optionalUrl = z.preprocess(
   z.string().url().optional(),
 );
 
+const optionalBooleanString = z.enum(["true", "false"]).optional();
+
 const portNumber = z.preprocess((value) => {
   if (typeof value === "string" && value.trim() !== "") {
     const n = Number(value);
@@ -27,6 +29,9 @@ const envSchema = z.object({
   PORT: portNumber,
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   SESSION_SECRET: optionalString,
+  AUTH_TOKEN_PEPPER: optionalString,
+  MFA_ENCRYPTION_KEY: optionalString,
+  MFA_ENFORCE_PRIVILEGED: optionalBooleanString,
   ALLOWED_ORIGINS: optionalString,
   REPLIT_DEPLOYMENT: z.enum(["0", "1"]).optional(),
   REPLIT_DOMAINS: optionalString,
@@ -53,6 +58,15 @@ const envSchema = z.object({
   ML_SERVICE_URL: optionalUrl,
   ML_SERVICE_TOKEN: optionalString,
   MODEL_VERSION: optionalString,
+  MODEL_ARTIFACT_PATH: optionalString,
+  MODEL_ARTIFACT_SHA256: optionalString,
+  RUN_MIGRATIONS_IN_APP: optionalBooleanString,
+  FEATURE_LIVE_FILINGS: optionalBooleanString,
+  FEATURE_PRODUCTION_ML: optionalBooleanString,
+  FEATURE_AUTONOMOUS_AGENTS: optionalBooleanString,
+  FEATURE_COMPLEX_ORGANIZATIONS: optionalBooleanString,
+  OTEL_EXPORTER_OTLP_ENDPOINT: optionalUrl,
+  OTEL_SERVICE_NAME: optionalString,
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
@@ -64,18 +78,28 @@ if (!parsedEnv.success) {
   throw new Error(`Invalid environment configuration: ${message}`);
 }
 
-if (
-  parsedEnv.data.NODE_ENV === "production" &&
-  !parsedEnv.data.SESSION_SECRET
-) {
-  throw new Error(
-    "SESSION_SECRET environment variable is required in production",
-  );
+if (parsedEnv.data.NODE_ENV === "production") {
+  const required: Array<[string, string | undefined, number]> = [
+    ["SESSION_SECRET", parsedEnv.data.SESSION_SECRET, 48],
+    ["AUTH_TOKEN_PEPPER", parsedEnv.data.AUTH_TOKEN_PEPPER, 32],
+    ["MFA_ENCRYPTION_KEY", parsedEnv.data.MFA_ENCRYPTION_KEY, 32],
+  ];
+  for (const [name, value, minimum] of required) {
+    if (!value || value.length < minimum) {
+      throw new Error(`${name} must be configured with at least ${minimum} characters in production`);
+    }
+  }
+  if (!parsedEnv.data.REDIS_URL) {
+    throw new Error("REDIS_URL is required in production for distributed authentication protection");
+  }
+  if (parsedEnv.data.DEFAULT_USERS_PASSWORD) {
+    throw new Error("DEFAULT_USERS_PASSWORD must not be configured in production; use bootstrap:admin");
+  }
+  if (parsedEnv.data.RUN_MIGRATIONS_IN_APP === "true") {
+    throw new Error("RUN_MIGRATIONS_IN_APP must not be enabled in production; use the migration job");
+  }
 }
 
-// If Stripe is wired up via env, the webhook secret must be set too —
-// otherwise the webhook route falls back to JSON.parse on the raw body
-// and accepts spoofed events. (See server/routes/stripe.ts.)
 if (
   parsedEnv.data.NODE_ENV === "production" &&
   parsedEnv.data.STRIPE_SECRET_KEY &&
@@ -114,15 +138,34 @@ export function getAllowedOrigins(): string[] {
     .filter((entry) => entry.length > 0);
 }
 
+export function isFeatureEnabled(
+  feature:
+    | "liveFilings"
+    | "productionMl"
+    | "autonomousAgents"
+    | "complexOrganizations",
+): boolean {
+  const key = {
+    liveFilings: runtimeEnv.FEATURE_LIVE_FILINGS,
+    productionMl: runtimeEnv.FEATURE_PRODUCTION_ML,
+    autonomousAgents: runtimeEnv.FEATURE_AUTONOMOUS_AGENTS,
+    complexOrganizations: runtimeEnv.FEATURE_COMPLEX_ORGANIZATIONS,
+  }[feature];
+  return key === "true";
+}
+
 export function getEnvironmentWarnings(): string[] {
   const warnings: string[] = [];
 
   if (!runtimeEnv.SESSION_SECRET && runtimeEnv.NODE_ENV !== "production") {
-    warnings.push(
-      "SESSION_SECRET is not set — using a weak default. Set a strong secret before deploying.",
-    );
+    warnings.push("SESSION_SECRET is not set — using an ephemeral development secret.");
   }
-
+  if (!runtimeEnv.AUTH_TOKEN_PEPPER && runtimeEnv.NODE_ENV !== "production") {
+    warnings.push("AUTH_TOKEN_PEPPER is not set — development token hashing uses SESSION_SECRET.");
+  }
+  if (!runtimeEnv.MFA_ENCRYPTION_KEY && runtimeEnv.NODE_ENV !== "production") {
+    warnings.push("MFA_ENCRYPTION_KEY is not set — development MFA encryption uses SESSION_SECRET.");
+  }
   if (
     runtimeEnv.STRIPE_SECRET_KEY &&
     !runtimeEnv.STRIPE_WEBHOOK_SECRET &&
@@ -132,30 +175,25 @@ export function getEnvironmentWarnings(): string[] {
       "STRIPE_WEBHOOK_SECRET is not set — webhook signatures are not verified. Set it before deploying.",
     );
   }
-
   if (!runtimeEnv.OBSERVABILITY_WEBHOOK_URL) {
     warnings.push(
       "OBSERVABILITY_WEBHOOK_URL is not set; only local structured logs will be captured.",
     );
   }
-
   if (!runtimeEnv.PASSWORD_RESET_WEBHOOK_URL) {
     warnings.push(
-      "PASSWORD_RESET_WEBHOOK_URL is not set; password resets will fall back to admin review instead of email delivery.",
+      "PASSWORD_RESET_WEBHOOK_URL is not set; password resets will queue for admin review.",
     );
   }
-
   if (!getOpenAIApiKey()) {
     warnings.push(
-      "OPENAI_API_KEY is not set; AI features (document generation, agent refresh) will be unavailable.",
+      "OPENAI_API_KEY is not set; AI features will be unavailable.",
     );
   }
-
   if (runtimeEnv.REPLIT_DEPLOYMENT === "1" && !runtimeEnv.REPLIT_DOMAINS) {
     warnings.push(
       "REPLIT_DOMAINS is not set; managed Stripe webhook registration may be skipped.",
     );
   }
-
   return warnings;
 }

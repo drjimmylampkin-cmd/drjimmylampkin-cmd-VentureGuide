@@ -22,14 +22,22 @@ spec:
       labels:
         app: {{ include "ventureguide.name" . }}
         app.kubernetes.io/component: ml
+      annotations:
+        ventureguide.io/release-sha: {{ .Values.env.RELEASE_SHA | quote }}
+        ventureguide.io/model-artifact-sha256: {{ .Values.ml.artifactSha256 | quote }}
     spec:
+      serviceAccountName: {{ include "ventureguide.serviceAccountName" (list . "ml") }}
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
+        runAsGroup: 10001
         fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: ml
-          image: "{{ .Values.ml.image.repository }}:{{ .Values.ml.image.tag | default .Chart.AppVersion }}"
+          image: {{ include "ventureguide.mlImage" . | quote }}
           imagePullPolicy: {{ .Values.ml.image.pullPolicy }}
           ports:
             - name: http
@@ -40,42 +48,71 @@ spec:
             - name: MODEL_VERSION
               value: {{ .Values.ml.modelVersion | quote }}
             - name: UVICORN_WORKERS
-              value: {{ .Values.ml.uvicornWorkers | quote }}
+              value: "1"
+            - name: FEATURE_PRODUCTION_ML
+              value: {{ .Values.env.FEATURE_PRODUCTION_ML | quote }}
+            - name: MODEL_ARTIFACT_PATH
+              value: {{ .Values.ml.artifactPath | quote }}
+            - name: MODEL_ARTIFACT_SHA256
+              value: {{ .Values.ml.artifactSha256 | quote }}
+            - name: CHALLENGER_ARTIFACT_PATH
+              value: {{ .Values.ml.challengerArtifactPath | quote }}
+            - name: CHALLENGER_ARTIFACT_SHA256
+              value: {{ .Values.ml.challengerArtifactSha256 | quote }}
+            - name: ML_AUDIT_REQUIRED
+              value: "true"
           envFrom:
             - secretRef:
-                name: {{ .Values.secretName }}
+                name: {{ .Values.secrets.ml }}
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 24
           livenessProbe:
             httpGet:
               path: /health
               port: http
-            initialDelaySeconds: 10
             periodSeconds: 20
             timeoutSeconds: 5
+            failureThreshold: 3
           readinessProbe:
             httpGet:
               path: /ready
               port: http
-            initialDelaySeconds: 10
             periodSeconds: 10
             timeoutSeconds: 5
+            failureThreshold: 3
           resources:
             {{- toYaml .Values.ml.resources | nindent 12 }}
           securityContext:
             allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop:
                 - ALL
-          {{- if .Values.ml.persistence.enabled }}
           volumeMounts:
-            - name: audit-data
-              mountPath: /var/lib/ventureguide-ml
-          {{- end }}
-      {{- if .Values.ml.persistence.enabled }}
+            - name: tmp
+              mountPath: /tmp
+            {{- if .Values.ml.modelArtifacts.persistentVolumeClaim }}
+            - name: model-artifacts
+              mountPath: {{ .Values.ml.modelArtifacts.mountPath }}
+              readOnly: true
+            {{- end }}
       volumes:
-        - name: audit-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 128Mi
+        {{- if .Values.ml.modelArtifacts.persistentVolumeClaim }}
+        - name: model-artifacts
           persistentVolumeClaim:
-            claimName: {{ include "ventureguide.fullname" . }}-ml
+            claimName: {{ .Values.ml.modelArtifacts.persistentVolumeClaim }}
+        {{- end }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
       {{- end }}
 ---
 apiVersion: v1
@@ -94,20 +131,4 @@ spec:
     - name: http
       port: {{ .Values.ml.port }}
       targetPort: http
-{{- if .Values.ml.persistence.enabled }}
----
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: {{ include "ventureguide.fullname" . }}-ml
-spec:
-  accessModes:
-    - ReadWriteOnce
-  {{- if .Values.ml.persistence.storageClassName }}
-  storageClassName: {{ .Values.ml.persistence.storageClassName | quote }}
-  {{- end }}
-  resources:
-    requests:
-      storage: {{ .Values.ml.persistence.size }}
-{{- end }}
 {{- end }}

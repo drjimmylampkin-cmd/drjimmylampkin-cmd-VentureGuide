@@ -1,9 +1,12 @@
 replicaCount: 2
 
 image:
-  repository: ventureguide/app
+  repository: ghcr.io/drjimmylampkin-cmd/ventureguide-app
   pullPolicy: IfNotPresent
   tag: ""
+  digest: ""
+
+imagePullSecrets: []
 
 service:
   type: ClusterIP
@@ -37,9 +40,11 @@ resources:
   requests:
     cpu: "250m"
     memory: "256Mi"
+    ephemeral-storage: "128Mi"
   limits:
     cpu: "1000m"
     memory: "1Gi"
+    ephemeral-storage: "1Gi"
 
 autoscaling:
   enabled: true
@@ -47,12 +52,63 @@ autoscaling:
   maxReplicas: 10
   targetCPUUtilizationPercentage: 70
 
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+
+topologySpread:
+  enabled: true
+  maxSkew: 1
+  topologyKey: kubernetes.io/hostname
+
+serviceAccounts:
+  web:
+    create: true
+    name: ""
+  worker:
+    create: true
+    name: ""
+  ml:
+    create: true
+    name: ""
+  migration:
+    create: true
+    name: ""
+
+secrets:
+  web: ventureguide-web-secrets
+  durableWorker: ventureguide-durable-worker-secrets
+  aiWorker: ventureguide-ai-worker-secrets
+  actionsWorker: ventureguide-actions-worker-secrets
+  outboxWorker: ventureguide-outbox-worker-secrets
+  ml: ventureguide-ml-secrets
+  migration: ventureguide-migration-secrets
+
+migration:
+  enabled: true
+  backoffLimit: 1
+  activeDeadlineSeconds: 600
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+      ephemeral-storage: "64Mi"
+    limits:
+      cpu: "500m"
+      memory: "512Mi"
+      ephemeral-storage: "256Mi"
+
 env:
   NODE_ENV: production
   PORT: "5000"
   RELEASE_SHA: ""
-
-secretName: ventureguide-secrets
+  RUN_MIGRATIONS_IN_APP: "false"
+  MFA_ENFORCE_PRIVILEGED: "true"
+  FEATURE_LIVE_FILINGS: "false"
+  FEATURE_PRODUCTION_ML: "false"
+  FEATURE_AUTONOMOUS_AGENTS: "false"
+  FEATURE_COMPLEX_ORGANIZATIONS: "false"
+  LOG_FORMAT: json
 
 livenessProbe:
   httpGet:
@@ -60,6 +116,8 @@ livenessProbe:
     port: 5000
   initialDelaySeconds: 15
   periodSeconds: 20
+  timeoutSeconds: 5
+  failureThreshold: 3
 
 readinessProbe:
   httpGet:
@@ -67,65 +125,122 @@ readinessProbe:
     port: 5000
   initialDelaySeconds: 10
   periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+startupProbe:
+  httpGet:
+    path: /api/health
+    port: 5000
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 30
 
 workers:
   enabled: true
+  serviceEnabled: true
   durable:
     replicas: 2
     command: ["npm", "run", "worker"]
     healthPort: 9000
+    secretName: ventureguide-durable-worker-secrets
     env:
       WORKER_POLL_INTERVAL_MS: "2000"
       WORKER_BATCH_SIZE: "20"
       WORKER_CONCURRENCY: "4"
       WORKER_JOB_TIMEOUT_MS: "300000"
-      WORKER_STALE_AFTER_MS: "900000"
+      WORKER_LEASE_MS: "90000"
+      WORKER_RETRY_BASE_MS: "2000"
+      WORKER_RETRY_MAX_MS: "900000"
       WORKER_BACKLOG_ALERT_SECONDS: "300"
       WORKER_ALLOWED_TYPES: "workflow.business_launch,workflow.funding_readiness,workflow.compliance_review,compliance.reminders"
   ai:
     replicas: 1
     command: ["npm", "run", "worker:ai"]
     healthPort: 9001
+    secretName: ventureguide-ai-worker-secrets
     env:
       AI_WORKER_POLL_INTERVAL_MS: "3000"
       AI_WORKER_BATCH_SIZE: "5"
       AI_WORKER_CONCURRENCY: "2"
       AI_WORKER_JOB_TIMEOUT_MS: "600000"
+      AI_WORKER_LEASE_MS: "120000"
       AI_WORKER_ALLOWED_TYPES: "funding.refresh,resources.refresh,content.refresh,workflow.ml_scoring,workflow.document_package"
   actions:
     replicas: 1
     command: ["npm", "run", "worker:actions"]
     healthPort: 9002
+    secretName: ventureguide-actions-worker-secrets
     env:
       ACTION_ROLLUP_INTERVAL_MS: "300000"
+  outbox:
+    replicas: 1
+    command: ["npm", "run", "worker:outbox"]
+    healthPort: 9003
+    secretName: ventureguide-outbox-worker-secrets
+    env:
+      OUTBOX_POLL_INTERVAL_MS: "2000"
+      OUTBOX_BATCH_SIZE: "10"
+      OUTBOX_CONCURRENCY: "4"
+      OUTBOX_DELIVERY_TIMEOUT_MS: "15000"
+      OUTBOX_RETRY_BASE_MS: "5000"
+      OUTBOX_RETRY_MAX_MS: "3600000"
   resources:
     requests:
       cpu: "100m"
       memory: "192Mi"
+      ephemeral-storage: "64Mi"
     limits:
       cpu: "750m"
       memory: "768Mi"
+      ephemeral-storage: "512Mi"
+
+workerAutoscaling:
+  kedaEnabled: false
+  durable:
+    minReplicaCount: 1
+    maxReplicaCount: 10
+    queueLength: "20"
+  outbox:
+    minReplicaCount: 1
+    maxReplicaCount: 5
+    queueLength: "20"
 
 ml:
   enabled: true
-  # A single replica is used with the default ReadWriteOnce audit volume.
-  # Scale only after moving audit/feedback storage to a multi-writer or external store.
   replicas: 1
   image:
-    repository: ventureguide/ml
+    repository: ghcr.io/drjimmylampkin-cmd/ventureguide-ml
     pullPolicy: IfNotPresent
     tag: ""
+    digest: ""
   port: 8000
   modelVersion: heuristic-shadow-v1
-  uvicornWorkers: "2"
+  artifactPath: ""
+  artifactSha256: ""
+  challengerArtifactPath: ""
+  challengerArtifactSha256: ""
   resources:
     requests:
       cpu: "100m"
       memory: "128Mi"
+      ephemeral-storage: "64Mi"
     limits:
       cpu: "500m"
       memory: "512Mi"
-  persistence:
-    enabled: true
-    size: 2Gi
-    storageClassName: ""
+      ephemeral-storage: "256Mi"
+  modelArtifacts:
+    persistentVolumeClaim: ""
+    mountPath: /app/model-artifacts
+
+networkPolicy:
+  enabled: true
+  allowIngressNamespaceSelector: {}
+  enableRestrictiveEgress: false
+
+externalSecrets:
+  enabled: false
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: ventureguide-secret-store

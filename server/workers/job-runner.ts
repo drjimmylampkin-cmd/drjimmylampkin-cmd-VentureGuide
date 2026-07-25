@@ -1,19 +1,42 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
-import { db } from "../db";
-import { jobs } from "@shared/schema";
 import { captureException, captureMessage } from "../lib/observability";
 import { refreshFundingOptionsFromVerifiedCandidates } from "../engines/funding/funding-refresh-engine";
 import { refreshResourcesFromVerifiedCandidates } from "../engines/resources/resource-refresh-engine";
 import { workflowNameSchema } from "../orchestration/workflow-types";
 import { runWorkflowSync } from "../orchestration/workflow-engine";
+import {
+  cancelLeasedJob,
+  claimDueJobs,
+  completeLeasedJob,
+  failLeasedJob,
+  isJobCancellationRequested,
+  recoverExpiredJobLeases,
+  releaseWorkerLeases,
+  renewJobLease,
+  type LeasedJob,
+} from "../services/job-lease.service";
 
-export type JobRow = typeof jobs.$inferSelect;
-export type JobHandler = (job: JobRow) => Promise<Record<string, unknown>>;
+export type JobRow = LeasedJob;
+
+export interface JobExecutionContext {
+  signal: AbortSignal;
+  jobId: string;
+  workflowRunId: string;
+  idempotencyKey: string;
+}
+
+export type JobHandler = (
+  job: JobRow,
+  context: JobExecutionContext,
+) => Promise<Record<string, unknown>>;
 
 const defaultTimeoutMs = Number(process.env.WORKER_JOB_TIMEOUT_MS ?? 5 * 60_000);
 const defaultConcurrency = Number(process.env.WORKER_CONCURRENCY ?? 4);
+const defaultLeaseMs = Number(process.env.WORKER_LEASE_MS ?? 90_000);
 
-async function runWorkflowJob(job: JobRow): Promise<Record<string, unknown>> {
+async function runWorkflowJob(
+  job: JobRow,
+  context: JobExecutionContext,
+): Promise<Record<string, unknown>> {
   const workflow = String(job.type).replace("workflow.", "");
   const parsedWorkflow = workflowNameSchema.parse(workflow);
   const payload = (job.payload ?? {}) as {
@@ -25,7 +48,23 @@ async function runWorkflowJob(job: JobRow): Promise<Record<string, unknown>> {
     workflow: parsedWorkflow,
     input: payload.input ?? {},
     shadowMl: payload.shadowMl ?? true,
+    signal: context.signal,
+    jobId: job.id,
+    workflowRunId: context.workflowRunId,
+    idempotencyKey: context.idempotencyKey,
   });
+
+  if (!result.ok) {
+    const failedTasks = result.results
+      .filter((task) => !task.ok && task.task !== "ml.predict")
+      .map((task) => `${task.task}: ${task.error ?? "failed"}`);
+    throw new Error(
+      failedTasks.length
+        ? `Workflow ${parsedWorkflow} failed: ${failedTasks.join("; ")}`
+        : `Workflow ${parsedWorkflow} failed`,
+    );
+  }
+
   return result as unknown as Record<string, unknown>;
 }
 
@@ -43,9 +82,10 @@ const handlers: Record<string, JobHandler> = {
     const resources = await refreshResourcesFromVerifiedCandidates();
     return { funding, resources } as unknown as Record<string, unknown>;
   },
-  "compliance.reminders": async () => ({
+  "compliance.reminders": async (_job, context) => ({
     checked: true,
     at: new Date().toISOString(),
+    idempotencyKey: context.idempotencyKey,
   }),
   "workflow.business_launch": runWorkflowJob,
   "workflow.funding_readiness": runWorkflowJob,
@@ -59,70 +99,29 @@ export function registerJobHandler(type: string, handler: JobHandler): void {
   handlers[type] = handler;
 }
 
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> {
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) return promise;
-
-  return new Promise<T>((resolve, reject) => {
-    const timeout = setTimeout(() => {
-      reject(new Error(`${label} exceeded timeout of ${timeoutMs}ms`));
-    }, timeoutMs);
-    timeout.unref();
-
-    promise.then(
-      (value) => {
-        clearTimeout(timeout);
-        resolve(value);
-      },
-      (error) => {
-        clearTimeout(timeout);
-        reject(error);
-      },
-    );
-  });
+function cancellationError(reason: unknown): Error {
+  const error = new Error(
+    typeof reason === "string" ? reason : "Job execution was cancelled",
+  );
+  error.name = "AbortError";
+  return error;
 }
 
-async function claimJobs(limit: number, allowedTypes?: string[]): Promise<JobRow[]> {
-  const whereClause =
-    allowedTypes && allowedTypes.length > 0
-      ? and(eq(jobs.status, "queued"), inArray(jobs.type, allowedTypes))
-      : eq(jobs.status, "queued");
-
-  const queued = await db
-    .select()
-    .from(jobs)
-    .where(whereClause)
-    .orderBy(asc(jobs.createdAt))
-    .limit(Math.max(1, limit));
-
-  const claimed: JobRow[] = [];
-  for (const job of queued) {
-    const [row] = await db
-      .update(jobs)
-      .set({
-        status: "running",
-        attempts: sql`${jobs.attempts} + 1`,
-        error: null,
-        updatedAt: new Date(),
-      })
-      .where(and(eq(jobs.id, job.id), eq(jobs.status, "queued")))
-      .returning();
-    if (row) claimed.push(row);
-  }
-
-  return claimed;
-}
-
-async function processClaimedJob(job: JobRow, timeoutMs: number): Promise<void> {
+async function processClaimedJob(input: {
+  job: JobRow;
+  timeoutMs: number;
+  leaseMs: number;
+  workerInstanceId: string;
+}): Promise<void> {
+  const { job, timeoutMs, leaseMs, workerInstanceId } = input;
   const handler = handlers[job.type];
   if (!handler) {
-    await db
-      .update(jobs)
-      .set({
-        status: "failed",
-        error: `No handler registered for job type: ${job.type}`,
-        updatedAt: new Date(),
-      })
-      .where(and(eq(jobs.id, job.id), eq(jobs.status, "running")));
+    await failLeasedJob({
+      job,
+      workerInstanceId,
+      error: `No handler registered for job type: ${job.type}`,
+      forceDeadLetter: true,
+    });
     captureMessage(
       "warn",
       "worker.no_handler",
@@ -131,33 +130,107 @@ async function processClaimedJob(job: JobRow, timeoutMs: number): Promise<void> 
     return;
   }
 
-  try {
-    const result = await withTimeout(
-      handler(job),
-      timeoutMs,
-      `Job ${job.id} (${job.type})`,
-    );
+  const controller = new AbortController();
+  const workflowRunId = job.workflowRunId ?? job.id;
+  const idempotencyKey = job.idempotencyKey ?? `job:${job.id}`;
+  const heartbeatMs = Math.max(1_000, Math.floor(leaseMs / 3));
+  let heartbeatInFlight = false;
 
-    await db
-      .update(jobs)
-      .set({
-        status: "completed",
-        result,
-        error: null,
-        updatedAt: new Date(),
-      })
-      .where(and(eq(jobs.id, job.id), eq(jobs.status, "running")));
+  const heartbeat = setInterval(async () => {
+    if (heartbeatInFlight || controller.signal.aborted) return;
+    heartbeatInFlight = true;
+    try {
+      const cancellationRequested = await isJobCancellationRequested({
+        jobId: job.id,
+        workerInstanceId,
+      });
+      if (cancellationRequested) {
+        controller.abort("Cancellation requested");
+        return;
+      }
+      const renewed = await renewJobLease({
+        jobId: job.id,
+        workerInstanceId,
+        leaseMs,
+      });
+      if (!renewed) {
+        controller.abort("Job lease was lost");
+      }
+    } catch (error) {
+      captureException(error, "worker.heartbeat_failed", {
+        jobId: job.id,
+        workerInstanceId,
+      });
+      controller.abort("Job heartbeat failed");
+    } finally {
+      heartbeatInFlight = false;
+    }
+  }, heartbeatMs);
+  heartbeat.unref();
+
+  const timeout = setTimeout(() => {
+    controller.abort(`Job exceeded timeout of ${timeoutMs}ms`);
+  }, Math.max(1_000, timeoutMs));
+  timeout.unref();
+
+  try {
+    const handlerPromise = handler(job, {
+      signal: controller.signal,
+      jobId: job.id,
+      workflowRunId,
+      idempotencyKey,
+    });
+
+    const abortPromise = new Promise<never>((_resolve, reject) => {
+      controller.signal.addEventListener(
+        "abort",
+        () => reject(cancellationError(controller.signal.reason)),
+        { once: true },
+      );
+    });
+
+    const result = await Promise.race([handlerPromise, abortPromise]);
+    if (controller.signal.aborted) {
+      throw cancellationError(controller.signal.reason);
+    }
+
+    const warnings = Array.isArray(result.warnings)
+      ? result.warnings.filter((warning): warning is string => typeof warning === "string")
+      : [];
+    const completed = await completeLeasedJob({
+      jobId: job.id,
+      workerInstanceId,
+      result,
+      warnings,
+    });
+    if (!completed) {
+      throw new Error(`Could not complete job ${job.id}; lease was no longer owned`);
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    const nextStatus = job.attempts >= job.maxAttempts ? "failed" : "queued";
-    await db
-      .update(jobs)
-      .set({
-        status: nextStatus,
-        error: message,
-        updatedAt: new Date(),
-      })
-      .where(and(eq(jobs.id, job.id), eq(jobs.status, "running")));
+    const cancellationRequested = await isJobCancellationRequested({
+      jobId: job.id,
+      workerInstanceId,
+    }).catch(() => false);
+
+    if (cancellationRequested || controller.signal.reason === "Cancellation requested") {
+      await cancelLeasedJob({
+        jobId: job.id,
+        workerInstanceId,
+        reason: message,
+      });
+      captureMessage("info", "worker.job_cancelled", `Job ${job.id} cancelled`, {
+        jobId: job.id,
+        jobType: job.type,
+      });
+      return;
+    }
+
+    const nextStatus = await failLeasedJob({
+      job,
+      workerInstanceId,
+      error: message,
+    });
     captureException(error, "worker.job_failed", {
       jobId: job.id,
       jobType: job.type,
@@ -165,22 +238,43 @@ async function processClaimedJob(job: JobRow, timeoutMs: number): Promise<void> 
       maxAttempts: job.maxAttempts,
       nextStatus,
     });
+  } finally {
+    clearInterval(heartbeat);
+    clearTimeout(timeout);
   }
 }
 
 /**
- * Claim and execute one durable-job batch. Claims are conditional, so multiple
- * replicas can poll safely without processing the same queued row twice.
+ * Claim and execute one durable-job batch using PostgreSQL SKIP LOCKED leases.
+ * Multiple replicas can safely poll without processing the same queued row.
  */
 export async function runDueJobsOnce(
   limit = 10,
   options: {
     concurrency?: number;
     timeoutMs?: number;
+    leaseMs?: number;
     allowedTypes?: string[];
+    workerInstanceId?: string;
   } = {},
 ): Promise<number> {
-  const claimed = await claimJobs(limit, options.allowedTypes);
+  const workerInstanceId =
+    options.workerInstanceId ??
+    process.env.WORKER_INSTANCE_ID ??
+    process.env.HOSTNAME ??
+    `worker-${process.pid}`;
+  const leaseMs = Math.max(
+    10_000,
+    options.leaseMs ?? defaultLeaseMs,
+    Math.min(options.timeoutMs ?? defaultTimeoutMs, 30_000),
+  );
+
+  const claimed = await claimDueJobs({
+    limit,
+    workerInstanceId,
+    leaseMs,
+    allowedTypes: options.allowedTypes,
+  });
   if (claimed.length === 0) return 0;
 
   const concurrency = Math.max(
@@ -193,9 +287,13 @@ export async function runDueJobsOnce(
     await Promise.all(
       claimed
         .slice(offset, offset + concurrency)
-        .map((job) => processClaimedJob(job, timeoutMs)),
+        .map((job) =>
+          processClaimedJob({ job, timeoutMs, leaseMs, workerInstanceId }),
+        ),
     );
   }
 
   return claimed.length;
 }
+
+export { recoverExpiredJobLeases, releaseWorkerLeases };

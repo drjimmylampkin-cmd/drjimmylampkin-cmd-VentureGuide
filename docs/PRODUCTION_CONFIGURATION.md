@@ -1,74 +1,186 @@
 # Production configuration
 
-Production values belong in the GitHub `production` Environment and the runtime secret manager. Never commit real values to `.env`, Helm values, workflow files, build logs, or deployment payload responses.
+Production values belong in the protected GitHub `production` Environment and a cloud secret manager. Never commit real values to `.env`, Helm values, workflow files, logs, images, migration artifacts, or deployment responses.
 
-## Required runtime secrets
+## Core runtime values
 
-| Secret | Purpose | Validation |
+| Value | Purpose | Requirement |
 | --- | --- | --- |
-| `DATABASE_URL` | PostgreSQL application and worker database | PostgreSQL URL, non-loopback |
-| `SESSION_SECRET` | Session signing and encryption | At least 48 characters |
-| `ALLOWED_ORIGINS` | Exact web origins | Comma-separated HTTPS origins |
-| `REDIS_URL` | Cache and distributed rate limiting | `redis://` or `rediss://` |
-| `STRIPE_SECRET_KEY` | Stripe server API | Stripe secret-key prefix |
-| `STRIPE_PUBLISHABLE_KEY` | Browser Stripe initialization | Stripe publishable-key prefix |
-| `STRIPE_WEBHOOK_SECRET` | Webhook signature validation | `whsec_` prefix |
-| `STRIPE_PRO_PRICE_ID` | Pro subscription price | `price_` prefix |
-| `OPENAI_API_KEY` | Live AI generation | OpenAI secret-key prefix |
-| `PASSWORD_RESET_WEBHOOK_URL` | Password-reset delivery | Dedicated HTTPS endpoint |
-| `PASSWORD_RESET_BASE_URL` | Reset-link origin | Production HTTPS application URL |
-| `EMAIL_DELIVERY_WEBHOOK_URL` | Operational email delivery | Dedicated HTTPS endpoint |
-| `OBSERVABILITY_WEBHOOK_URL` | Error and backlog alerts | Dedicated HTTPS endpoint |
-| `ML_SERVICE_URL` | Internal or private ML service URL | Reachable from web and AI workers |
-| `ML_SERVICE_TOKEN` | ML bearer authentication | At least 32 random characters |
+| `DATABASE_URL` | PostgreSQL application, worker, outbox, and ML audit database | private non-loopback PostgreSQL URL |
+| `SESSION_SECRET` | session signing | at least 48 independent random characters |
+| `AUTH_TOKEN_PEPPER` | one-way reset/verification/challenge token hashing | at least 32 independent random characters |
+| `MFA_ENCRYPTION_KEY` | TOTP secret encryption | at least 32 independent random characters |
+| `MFA_ENFORCE_PRIVILEGED` | privileged MFA policy | `true` |
+| `ALLOWED_ORIGINS` | exact browser origins | comma-separated HTTPS origins |
+| `REDIS_URL` | distributed auth controls, cache, and coordination | private `redis://` or `rediss://` URL |
+| `LOG_FORMAT` | structured logs | `json` |
+| `RELEASE_SHA` | release identity | exact Git commit SHA |
+| `RUN_MIGRATIONS_IN_APP` | application migration ownership | absent or `false` |
 
-Set the Environment variable `MODEL_VERSION=heuristic-shadow-v1` until the promotion policy authorizes another champion.
+`DEFAULT_USERS_PASSWORD` must be absent in production. Use `npm run bootstrap:admin` once.
 
-## Required deployment secrets
+## Stripe and AI
 
-- `DEPLOY_HOST` and `DEPLOY_TOKEN`
-- `ROLLBACK_HOST` and `ROLLBACK_TOKEN`
-- `PRODUCTION_BASE_URL`
-- `PRODUCTION_WORKER_URLS`, a comma-separated list of externally reachable health endpoints
-- `PRODUCTION_ML_URL`
-- `SMOKE_ADMIN_USERNAME` and `SMOKE_ADMIN_PASSWORD` for a dedicated, audited smoke-test administrator
+| Secret | Purpose |
+| --- | --- |
+| `STRIPE_SECRET_KEY` | Stripe server API |
+| `STRIPE_PUBLISHABLE_KEY` | browser Stripe initialization |
+| `STRIPE_WEBHOOK_SECRET` | webhook signature verification |
+| `STRIPE_PRO_PRICE_ID` | approved subscription price |
+| `OPENAI_API_KEY` | approved AI generation |
 
-The smoke account must not be a personal administrator. Restrict it to the minimum permissions required for workflow and job verification, rotate it on a fixed schedule, and alert on interactive use outside deployment windows.
+Stripe keys and price IDs must belong to the same production account. The webhook secret must match the production endpoint.
 
-## Runtime secret mapping
+## Delivery and observability
 
-Create or update the Kubernetes secret referenced by `helm/app/values.yaml`:
+Use separately scoped HTTPS endpoints:
 
-```bash
-kubectl -n ventureguide create secret generic ventureguide-secrets \
-  --from-literal=DATABASE_URL="$DATABASE_URL" \
-  --from-literal=SESSION_SECRET="$SESSION_SECRET" \
-  --from-literal=ALLOWED_ORIGINS="$ALLOWED_ORIGINS" \
-  --from-literal=REDIS_URL="$REDIS_URL" \
-  --from-literal=STRIPE_SECRET_KEY="$STRIPE_SECRET_KEY" \
-  --from-literal=STRIPE_PUBLISHABLE_KEY="$STRIPE_PUBLISHABLE_KEY" \
-  --from-literal=STRIPE_WEBHOOK_SECRET="$STRIPE_WEBHOOK_SECRET" \
-  --from-literal=STRIPE_PRO_PRICE_ID="$STRIPE_PRO_PRICE_ID" \
-  --from-literal=OPENAI_API_KEY="$OPENAI_API_KEY" \
-  --from-literal=PASSWORD_RESET_WEBHOOK_URL="$PASSWORD_RESET_WEBHOOK_URL" \
-  --from-literal=PASSWORD_RESET_BASE_URL="$PASSWORD_RESET_BASE_URL" \
-  --from-literal=EMAIL_DELIVERY_WEBHOOK_URL="$EMAIL_DELIVERY_WEBHOOK_URL" \
-  --from-literal=OBSERVABILITY_WEBHOOK_URL="$OBSERVABILITY_WEBHOOK_URL" \
-  --from-literal=ML_SERVICE_TOKEN="$ML_SERVICE_TOKEN" \
-  --dry-run=client -o yaml | kubectl apply -f -
+- `PASSWORD_RESET_WEBHOOK_URL`
+- `EMAIL_DELIVERY_WEBHOOK_URL`
+- `OBSERVABILITY_WEBHOOK_URL`
+- `PASSWORD_RESET_BASE_URL`
+
+Password reset and verification events are stored in the transactional outbox. The outbox worker requires only the database and delivery credentials it uses.
+
+## ML service
+
+| Value | Purpose |
+| --- | --- |
+| `ML_SERVICE_URL` | private ML service address |
+| `ML_SERVICE_TOKEN` | service bearer authentication |
+| `MODEL_VERSION` | expected runtime version |
+| `MODEL_ARTIFACT_PATH` | mounted champion artifact path |
+| `MODEL_ARTIFACT_SHA256` | exact champion artifact digest |
+| `MODEL_ARTIFACT_SIGNING_KEY` | artifact signature verification |
+| `CHALLENGER_ARTIFACT_PATH` | optional mounted challenger artifact |
+| `CHALLENGER_ARTIFACT_SHA256` | optional challenger digest |
+| `ML_AUDIT_REQUIRED` | fail prediction when audit persistence fails | `true` in production |
+
+Production ML may be enabled only after the artifact is registered and approved as the PostgreSQL champion. The service remains advisory-only.
+
+## Controlled launch variables
+
+Set all explicitly:
+
+```text
+FEATURE_LIVE_FILINGS=false
+FEATURE_PRODUCTION_ML=false
+FEATURE_AUTONOMOUS_AGENTS=false
+FEATURE_COMPLEX_ORGANIZATIONS=false
 ```
 
-Prefer an External Secrets operator or cloud secret-store integration over long-lived manually created Kubernetes secrets.
+Activation follows `FEATURE_ACTIVATION_POLICY.md` and requires a separate reviewed release.
+
+## Deployment and registry
+
+Required protected values:
+
+- `DEPLOY_HOST`
+- `ROLLBACK_HOST`
+- `DEPLOY_OIDC_AUDIENCE` when workload identity is supported
+- `DEPLOY_TOKEN` only as a separately reviewed fallback
+- `ROLLBACK_TOKEN`
+- `PRODUCTION_BASE_URL`
+- `PRODUCTION_WORKER_URLS`
+- `PRODUCTION_ML_URL`
+- `SMOKE_ACCOUNT_USERNAME`
+- `SMOKE_ACCOUNT_PASSWORD`
+
+GitHub Actions publishes application and ML images to GHCR, resolves immutable digests, creates SBOM/provenance, signs digests with Cosign, and sends only digest-pinned image references to the deployment service.
+
+## Component-specific Kubernetes secrets
+
+The default chart references:
+
+- `ventureguide-web-secrets`
+- `ventureguide-durable-worker-secrets`
+- `ventureguide-ai-worker-secrets`
+- `ventureguide-actions-worker-secrets`
+- `ventureguide-outbox-worker-secrets`
+- `ventureguide-ml-secrets`
+- `ventureguide-migration-secrets`
+
+Do not give every workload every secret.
+
+### Web/API
+
+Minimum typical values:
+
+- database, session, token pepper, MFA key, Redis
+- allowed origins
+- Stripe, OpenAI, ML service token
+- approved feature settings
+
+### Durable worker
+
+- database
+- observability endpoint where alerts are enabled
+- only provider credentials needed by registered durable handlers
+
+### AI worker
+
+- database, Redis, OpenAI, ML token
+- observability endpoint
+
+### Analytics worker
+
+- database only, plus observability if enabled
+
+### Outbox worker
+
+- database
+- reset/email delivery endpoints
+- observability endpoint
+
+### ML service
+
+- database
+- ML service token
+- artifact signing key
+- no Stripe or general application session secret
+
+### Migration Job
+
+- database only
+
+Prefer External Secrets or an equivalent cloud secret-store controller. Rotate values independently and restart only the affected workload.
+
+## Identity activation
+
+### Initial administrator
+
+```bash
+BOOTSTRAP_ADMIN_USERNAME=... \
+BOOTSTRAP_ADMIN_EMAIL=... \
+BOOTSTRAP_BASE_URL=https://ventureguide.example.com \
+npm run bootstrap:admin
+```
+
+The bootstrap is advisory-locked, refuses existing privileged users, creates one invitation, and becomes permanently disabled. Accept the invitation and enroll MFA.
+
+### Deployment-smoke account
+
+```bash
+SMOKE_ACCOUNT_EMAIL=deployment-smoke@example.com \
+npm run provision:deployment-smoke
+```
+
+Store its generated password in the protected GitHub Environment. It is machine-only and has read-only release/operations permissions. Rotate it on a fixed schedule and alert on interactive use outside deployment windows.
 
 ## Verification sequence
 
-1. Add values to the GitHub `production` Environment.
-2. Require an Environment reviewer for deployment.
+1. Restore GitHub Actions authorization and run the diagnostic workflow.
+2. Populate protected Environment secrets and variables.
 3. Run `NODE_ENV=production npm run verify:production-gates` with the production environment loaded.
-4. Confirm the deployment workflow reports the exact Git SHA from `/api/ready`.
-5. Confirm all worker `/ready` endpoints and the ML `/ready` endpoint return HTTP 200.
-6. Confirm the async workflow smoke test reaches `completed`.
-7. Confirm the release metadata artifact contains the deployed and previous SHAs.
-8. Rotate any value exposed during setup and record the rotation in the operations log.
+4. Confirm CodeQL, dependency review, coverage, Trivy, image, and Helm checks pass.
+5. Confirm GHCR contains both immutable digests and Cosign signatures.
+6. Confirm the migration Job completes and emits its audit artifact.
+7. Confirm `/api/ready` reports the exact Git SHA.
+8. Confirm every enabled worker reports a fresh heartbeat and `/ready` returns 200.
+9. Confirm ML `/ready` reports the expected artifact digest and champion stage when production ML is enabled.
+10. Confirm the transactional outbox has no unresolved delivery failures.
+11. Confirm the async workflow reaches `completed` with successful checkpoints.
+12. Confirm release metadata contains the Git SHA and both image digests.
+13. Perform rollback and backup-restoration exercises before public launch.
 
-The workflow never prints secret values; it reports only missing names and safe metadata.
+The production gate prints only missing names and safe metadata; it never prints secret values.

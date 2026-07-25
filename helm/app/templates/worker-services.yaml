@@ -1,0 +1,23 @@
+{{- if and .Values.workers.enabled .Values.workers.serviceEnabled }}
+{{- range $name := list "durable" "ai" "actions" "outbox" }}
+{{- $worker := index $.Values.workers $name }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "ventureguide.fullname" $ }}-worker-{{ $name }}
+  labels:
+    app: {{ include "ventureguide.name" $ }}
+    app.kubernetes.io/component: worker-{{ $name }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ include "ventureguide.name" $ }}
+    app.kubernetes.io/component: worker-{{ $name }}
+  ports:
+    - name: health
+      port: {{ $worker.healthPort }}
+      targetPort: health
+      protocol: TCP
+{{- end }}
+{{- end }}

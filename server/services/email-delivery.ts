@@ -1,7 +1,7 @@
+import { sql } from "drizzle-orm";
 import { db } from "../db";
 import { notificationEvents } from "@shared/schema";
 import { runtimeEnv } from "../env";
-import { eq } from "drizzle-orm";
 
 export type EmailType =
   | "email_verification"
@@ -32,51 +32,56 @@ export async function deliverEmail(input: EmailDeliveryInput): Promise<{
       : runtimeEnv.EMAIL_DELIVERY_WEBHOOK_URL?.trim() ||
         runtimeEnv.PASSWORD_RESET_WEBHOOK_URL?.trim();
 
-  const [event] = await db
-    .insert(notificationEvents)
-    .values({
-      userId: input.userId ?? null,
-      email: input.email,
-      type: input.type,
-      subject: input.subject,
-      status: webhookUrl ? "queued" : "queued",
-      provider: webhookUrl ? "webhook" : "admin-review",
-      metadata: input.metadata ?? null,
-    })
-    .returning();
+  return db.transaction(async (tx) => {
+    const [event] = await tx
+      .insert(notificationEvents)
+      .values({
+        userId: input.userId ?? null,
+        email: input.email,
+        type: input.type,
+        subject: input.subject,
+        status: "queued",
+        provider: webhookUrl ? "webhook-outbox" : "admin-review",
+        metadata: input.metadata ?? null,
+      })
+      .returning();
 
-  if (!webhookUrl) {
-    return { status: "queued", eventId: event.id, provider: "admin-review" };
-  }
-
-  try {
-    const response = await fetch(webhookUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(input.requestId ? { "X-Request-Id": input.requestId } : {}),
-      },
-      body: JSON.stringify(input),
-    });
-
-    if (!response.ok) {
-      throw new Error(`Email delivery failed with status ${response.status}`);
+    if (!webhookUrl) {
+      return { status: "queued" as const, eventId: event.id, provider: "admin-review" };
     }
 
-    await db
-      .update(notificationEvents)
-      .set({ status: "sent", sentAt: new Date() })
-      .where(eq(notificationEvents.id, event.id));
+    const payload = {
+      webhookUrl,
+      notificationEventId: event.id,
+      requestId: input.requestId,
+      email: {
+        userId: input.userId ?? null,
+        email: input.email,
+        type: input.type,
+        subject: input.subject,
+        text: input.text,
+        html: input.html,
+        metadata: input.metadata ?? {},
+      },
+    };
 
-    return { status: "sent", eventId: event.id, provider: "webhook" };
-  } catch (error) {
-    await db
-      .update(notificationEvents)
-      .set({
-        status: "failed",
-        error: error instanceof Error ? error.message : String(error),
-      })
-      .where(eq(notificationEvents.id, event.id));
-    throw error;
-  }
+    await tx.execute(sql`
+      INSERT INTO outbox_events (
+        aggregate_type,
+        aggregate_id,
+        event_type,
+        idempotency_key,
+        payload
+      ) VALUES (
+        'notification_event',
+        ${String(event.id)},
+        'email.deliver',
+        ${`email:${event.id}`},
+        ${JSON.stringify(payload)}::jsonb
+      )
+      ON CONFLICT (idempotency_key) DO NOTHING
+    `);
+
+    return { status: "queued" as const, eventId: event.id, provider: "webhook-outbox" };
+  });
 }

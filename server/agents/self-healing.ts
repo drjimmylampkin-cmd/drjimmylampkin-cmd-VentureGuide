@@ -1,7 +1,6 @@
-import { EventEmitter } from "events";
+import { EventEmitter } from "node:events";
 import { eventBus } from "../lib/event-bus";
 import { runtimeEnv } from "../env";
-import { log } from "../index";
 
 interface CheckResult {
   endpoint: string;
@@ -12,30 +11,34 @@ interface CheckResult {
   checkedAt: string;
 }
 
-interface AgentState {
+interface MonitorState {
   consecutiveFailures: number;
-  lastStatus: "healthy" | "degraded" | "down";
+  lastStatus: CheckResult["status"];
   lastCheckedAt: string | null;
 }
 
-const ENDPOINTS = [
-  { name: "liveness", path: "/api/health" },
-  { name: "readiness", path: "/api/ready" },
-];
-
+const ENDPOINTS = ["/api/health", "/api/ready"] as const;
 const POLL_INTERVAL_MS = 30_000;
 const FAILURE_THRESHOLD = 3;
 
-class SelfHealingAgent extends EventEmitter {
+/**
+ * Development-only local health monitor.
+ *
+ * Production process recovery is intentionally owned by Kubernetes probes,
+ * workload controllers, external uptime monitoring, SLO alerts, and the
+ * deployment rollback path. This monitor never changes code, infrastructure,
+ * permissions, billing, compliance state, or provider data.
+ */
+class LocalHealthMonitor extends EventEmitter {
   private intervalId: ReturnType<typeof setInterval> | null = null;
-  private state: Map<string, AgentState> = new Map();
-  private baseUrl: string;
+  private initialTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly state = new Map<string, MonitorState>();
+  private readonly baseUrl = `http://127.0.0.1:${runtimeEnv.PORT}`;
 
   constructor() {
     super();
-    this.baseUrl = `http://localhost:${runtimeEnv.PORT}`;
-    for (const ep of ENDPOINTS) {
-      this.state.set(ep.path, {
+    for (const endpoint of ENDPOINTS) {
+      this.state.set(endpoint, {
         consecutiveFailures: 0,
         lastStatus: "healthy",
         lastCheckedAt: null,
@@ -43,105 +46,77 @@ class SelfHealingAgent extends EventEmitter {
     }
   }
 
-  private async checkEndpoint(path: string): Promise<CheckResult> {
-    const url = `${this.baseUrl}${path}`;
-    const start = Date.now();
+  private async check(endpoint: string): Promise<CheckResult> {
+    const started = performance.now();
     const checkedAt = new Date().toISOString();
-
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 5_000);
-
-      const res = await fetch(url, {
-        signal: controller.signal,
-        headers: { "X-Request-Id": "self-healing-agent" },
+      const response = await fetch(`${this.baseUrl}${endpoint}`, {
+        headers: { "X-Request-Id": "local-health-monitor" },
+        signal: AbortSignal.timeout(5_000),
       });
-      clearTimeout(timeout);
-
-      const latencyMs = Date.now() - start;
-      const status = res.ok ? "healthy" : "degraded";
-
-      return { endpoint: path, status, latencyMs, statusCode: res.status, checkedAt };
-    } catch (err) {
       return {
-        endpoint: path,
+        endpoint,
+        status: response.ok ? "healthy" : "degraded",
+        statusCode: response.status,
+        latencyMs: Math.round(performance.now() - started),
+        checkedAt,
+      };
+    } catch (error) {
+      return {
+        endpoint,
         status: "down",
-        latencyMs: Date.now() - start,
-        error: err instanceof Error ? err.message : String(err),
+        error: error instanceof Error ? error.message : String(error),
+        latencyMs: Math.round(performance.now() - started),
         checkedAt,
       };
     }
   }
 
-  private handleResult(result: CheckResult): void {
-    const state = this.state.get(result.endpoint)!;
-    state.lastCheckedAt = result.checkedAt;
+  private record(result: CheckResult): void {
+    const current = this.state.get(result.endpoint);
+    if (!current) return;
+    current.lastCheckedAt = result.checkedAt;
+    current.lastStatus = result.status;
+    current.consecutiveFailures =
+      result.status === "healthy" ? 0 : current.consecutiveFailures + 1;
 
-    if (result.status === "healthy") {
-      if (state.lastStatus !== "healthy" && state.consecutiveFailures > 0) {
-        log(`[self-healing] ${result.endpoint} recovered after ${state.consecutiveFailures} failure(s)`, "agent");
-        eventBus.emit("agent.refresh", { source: "self-healing", endpoint: result.endpoint, recovered: true });
-      }
-      state.consecutiveFailures = 0;
-      state.lastStatus = "healthy";
-      return;
-    }
-
-    state.consecutiveFailures++;
-    state.lastStatus = result.status;
-
-    log(
-      `[self-healing] ${result.endpoint} is ${result.status} ` +
-        `(failures: ${state.consecutiveFailures}, latency: ${result.latencyMs}ms` +
-        (result.error ? `, error: ${result.error}` : "") +
-        `)`,
-      "agent"
-    );
-
-    this.emit("degraded", result);
-
-    if (state.consecutiveFailures >= FAILURE_THRESHOLD) {
-      log(
-        `[self-healing] ${result.endpoint} crossed failure threshold (${FAILURE_THRESHOLD}). ` +
-          `Emitting alert.`,
-        "agent"
-      );
-      this.emit("alert", { ...result, consecutiveFailures: state.consecutiveFailures });
-      eventBus.emit("agent.refresh", {
-        source: "self-healing",
+    if (current.consecutiveFailures >= FAILURE_THRESHOLD) {
+      this.emit("alert", { ...result, consecutiveFailures: current.consecutiveFailures });
+      eventBus.emit("monitor.localHealthAlert", {
         endpoint: result.endpoint,
-        alert: true,
-        consecutiveFailures: state.consecutiveFailures,
+        status: result.status,
+        consecutiveFailures: current.consecutiveFailures,
       });
     }
   }
 
-  private async runChecks(): Promise<void> {
-    const results = await Promise.all(ENDPOINTS.map(ep => this.checkEndpoint(ep.path)));
-    for (const result of results) {
-      this.handleResult(result);
-    }
+  private async run(): Promise<void> {
+    const results = await Promise.all(ENDPOINTS.map((endpoint) => this.check(endpoint)));
+    for (const result of results) this.record(result);
   }
 
   start(): void {
-    if (this.intervalId) return;
-    log("[self-healing] agent started", "agent");
-    // Run an initial check after a short delay to let the server fully initialise
-    setTimeout(() => this.runChecks(), 5_000);
-    this.intervalId = setInterval(() => this.runChecks(), POLL_INTERVAL_MS);
+    if (runtimeEnv.NODE_ENV === "production" || this.intervalId) return;
+    this.initialTimer = setTimeout(() => void this.run(), 5_000);
+    this.initialTimer.unref();
+    this.intervalId = setInterval(() => void this.run(), POLL_INTERVAL_MS);
+    this.intervalId.unref();
   }
 
   stop(): void {
-    if (this.intervalId) {
-      clearInterval(this.intervalId);
-      this.intervalId = null;
-      log("[self-healing] agent stopped", "agent");
-    }
+    if (this.initialTimer) clearTimeout(this.initialTimer);
+    if (this.intervalId) clearInterval(this.intervalId);
+    this.initialTimer = null;
+    this.intervalId = null;
   }
 
-  getState(): Record<string, AgentState> {
+  getState(): Record<string, MonitorState> {
     return Object.fromEntries(this.state.entries());
   }
 }
 
-export const selfHealingAgent = new SelfHealingAgent();
+export const localHealthMonitor = new LocalHealthMonitor();
+
+// Compatibility export for existing startup imports. The implementation is a
+// development-only monitor and performs no autonomous remediation.
+export const selfHealingAgent = localHealthMonitor;

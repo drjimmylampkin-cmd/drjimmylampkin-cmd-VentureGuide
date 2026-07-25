@@ -1,9 +1,6 @@
-import { randomBytes } from "crypto";
-import { db } from "../db";
-import { users } from "@shared/schema";
-import { eq } from "drizzle-orm";
 import { deliverEmail } from "./email-delivery";
 import { runtimeEnv } from "../env";
+import { issueSecurityToken } from "./security-token.service";
 
 function normalizeBaseUrl(origin?: string): string {
   const fallback = origin?.trim() || "http://localhost:5000";
@@ -25,34 +22,34 @@ export async function issueEmailVerification({
   origin?: string;
   requestId?: string;
 }): Promise<{ token: string; verificationUrl: string; delivery: "email" | "admin-review" }> {
-  const token = randomBytes(32).toString("hex");
-  const expiry = new Date(Date.now() + 24 * 60 * 60 * 1000);
-  const verificationUrl = buildEmailVerificationUrl(token, origin);
+  const issued = await issueSecurityToken({
+    userId,
+    purpose: "email_verification",
+    expiresInMs: 24 * 60 * 60_000,
+    metadata: { email },
+  });
+  const verificationUrl = buildEmailVerificationUrl(issued.token, origin);
 
-  await db
-    .update(users)
-    .set({
-      emailVerificationToken: token,
-      emailVerificationExpiry: expiry,
-      emailVerified: "false",
-    })
-    .where(eq(users.id, userId));
-
-  const result = await deliverEmail({
+  await deliverEmail({
     userId,
     email,
     type: "email_verification",
     subject: "Verify your VentureGuide email",
     text: `Verify your VentureGuide email: ${verificationUrl}`,
-    metadata: { verificationUrl },
+    metadata: {
+      verificationUrl,
+      tokenId: issued.tokenId,
+      expiresAt: issued.expiresAt.toISOString(),
+    },
     requestId,
   });
 
   return {
-    token,
+    token: issued.token,
     verificationUrl,
-    delivery: result.status === "sent" && (runtimeEnv.EMAIL_DELIVERY_WEBHOOK_URL || runtimeEnv.PASSWORD_RESET_WEBHOOK_URL)
-      ? "email"
-      : "admin-review",
+    delivery:
+      runtimeEnv.EMAIL_DELIVERY_WEBHOOK_URL || runtimeEnv.PASSWORD_RESET_WEBHOOK_URL
+        ? "email"
+        : "admin-review",
   };
 }

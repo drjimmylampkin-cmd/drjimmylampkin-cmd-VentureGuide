@@ -44,6 +44,7 @@ export interface MicroTaskResult<T = unknown> {
 
 export interface WorkflowRunResult {
   workflow: WorkflowName;
+  workflowRunId?: string;
   ok: boolean;
   mode: "sync" | "async";
   jobId?: string;

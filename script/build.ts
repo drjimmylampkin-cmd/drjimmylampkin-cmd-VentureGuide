@@ -3,7 +3,7 @@ import { build as viteBuild } from "vite";
 import { readFile, rm } from "fs/promises";
 
 // Server dependencies bundled to reduce runtime filesystem lookups and ensure
-// worker images do not depend on development-only TypeScript executors.
+// production images do not depend on development-only TypeScript executors.
 const allowlist = [
   "@google/generative-ai",
   "axios",
@@ -38,7 +38,7 @@ async function buildAll() {
   console.log("building client...");
   await viteBuild();
 
-  console.log("building server and workers...");
+  console.log("building server, workers, and operational entrypoints...");
   const pkg = JSON.parse(await readFile("package.json", "utf-8"));
   const allDeps = [
     ...Object.keys(pkg.dependencies || {}),
@@ -52,6 +52,10 @@ async function buildAll() {
       worker: "server/workers/index.ts",
       "worker-ai": "server/workers/ai-worker.ts",
       "worker-actions": "server/workers/action-rollup-worker.ts",
+      "worker-outbox": "server/workers/outbox-worker.ts",
+      migrate: "scripts/run-production-migrations.ts",
+      "bootstrap-admin": "scripts/bootstrap-admin.ts",
+      "provision-deployment-smoke": "scripts/provision-deployment-smoke.ts",
     },
     platform: "node",
     bundle: true,

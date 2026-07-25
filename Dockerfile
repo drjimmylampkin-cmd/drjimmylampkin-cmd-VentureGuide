@@ -1,47 +1,32 @@
-# ─────────────────────────────────────────────────────────────────────────────
-# VentureGuide Production Dockerfile
-# Multi-stage: builder → runner
-# Final image is ~180MB (node:20-alpine + compiled dist)
-# ─────────────────────────────────────────────────────────────────────────────
+# VentureGuide production image
+# Multi-stage build with compiled web, API, workers, migrations, and bootstrap tools.
 
-# ── Stage 1: Build ────────────────────────────────────────────────────────────
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 
 WORKDIR /app
-
-# Install deps first (layer-cached unless package.json changes)
 COPY package*.json ./
-RUN npm ci --prefer-offline
-
-# Copy source
+RUN npm ci --prefer-offline --ignore-scripts
 COPY . .
-
-# Build (outputs dist/index.cjs + client bundle)
 RUN npm run build
 
-# ── Stage 2: Runtime ──────────────────────────────────────────────────────────
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 
-# Non-root user (SOC 2)
 RUN addgroup --system --gid 1001 nodejs \
- && adduser  --system --uid 1001 appuser
+ && adduser --system --uid 1001 appuser \
+ && mkdir -p /app /tmp/ventureguide \
+ && chown -R appuser:nodejs /app /tmp/ventureguide
 
 WORKDIR /app
-
-# Copy only production artifacts
-COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/package*.json ./
-# Drizzle migrations are applied at startup; the SQL files must be present
-# in the runtime image since esbuild does not bundle them.
-COPY --from=builder /app/migrations ./migrations
-
-# Install production deps only
-RUN npm ci --omit=dev --prefer-offline
+COPY --from=builder --chown=appuser:nodejs /app/dist ./dist
+COPY --from=builder --chown=appuser:nodejs /app/package*.json ./
+COPY --from=builder --chown=appuser:nodejs /app/migrations ./migrations
+RUN npm ci --omit=dev --prefer-offline --ignore-scripts \
+ && npm cache clean --force
 
 USER appuser
-
-EXPOSE 5000
-
-ENV NODE_ENV=production
+EXPOSE 5000 9000 9001 9002 9003
+ENV NODE_ENV=production \
+    HOME=/tmp/ventureguide \
+    TMPDIR=/tmp/ventureguide
 
 CMD ["node", "dist/index.cjs"]
