@@ -1,6 +1,9 @@
 import type { Express, Request, Response } from "express";
 import { pool } from "../db";
-import { requireAdminOrDeveloper } from "../middleware/auth";
+import {
+  requireAdminOrDeveloper,
+  requireOperationsAccess,
+} from "../middleware/auth";
 import {
   getQueueMetrics,
   listDeadLetterJobs,
@@ -24,7 +27,7 @@ function boundedInt(value: unknown, fallback: number, min: number, max: number):
 export function registerAdminOperationsRoutes(app: Express): void {
   app.get(
     "/api/admin/operations/summary",
-    requireAdminOrDeveloper,
+    requireOperationsAccess,
     async (_req: Request, res: Response) => {
       const [queue, outbox, workers] = await Promise.all([
         getQueueMetrics(),
@@ -54,7 +57,7 @@ export function registerAdminOperationsRoutes(app: Express): void {
 
   app.get(
     "/api/admin/operations/workers",
-    requireAdminOrDeveloper,
+    requireOperationsAccess,
     async (req: Request, res: Response) => {
       const maxAgeSeconds = boundedInt(req.query.maxAgeSeconds, 300, 30, 3600);
       res.json({
@@ -67,7 +70,7 @@ export function registerAdminOperationsRoutes(app: Express): void {
 
   app.get(
     "/api/admin/workflows/:workflowRunId/checkpoints",
-    requireAdminOrDeveloper,
+    requireOperationsAccess,
     async (req: Request, res: Response) => {
       res.json({
         ok: true,
@@ -81,7 +84,7 @@ export function registerAdminOperationsRoutes(app: Express): void {
 
   app.get(
     "/api/admin/outbox",
-    requireAdminOrDeveloper,
+    requireOperationsAccess,
     async (req: Request, res: Response) => {
       const status = typeof req.query.status === "string" ? req.query.status : undefined;
       const limit = boundedInt(req.query.limit, 100, 1, 500);
@@ -162,7 +165,7 @@ export function registerAdminOperationsRoutes(app: Express): void {
 
   app.get(
     "/api/admin/jobs/dead-letter/v2",
-    requireAdminOrDeveloper,
+    requireOperationsAccess,
     async (req: Request, res: Response) => {
       const limit = boundedInt(req.query.limit, 100, 1, 500);
       res.json({ ok: true, data: { items: await listDeadLetterJobs(limit) } });
