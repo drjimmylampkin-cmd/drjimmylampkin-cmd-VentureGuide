@@ -2,8 +2,8 @@
 
 const baseUrl = process.env.SMOKE_BASE_URL;
 const expectedRelease = process.env.EXPECTED_RELEASE_SHA;
-const adminUsername = process.env.SMOKE_ADMIN_USERNAME;
-const adminPassword = process.env.SMOKE_ADMIN_PASSWORD;
+const smokeUsername = process.env.SMOKE_ADMIN_USERNAME ?? process.env.SMOKE_ACCOUNT_USERNAME;
+const smokePassword = process.env.SMOKE_ADMIN_PASSWORD ?? process.env.SMOKE_ACCOUNT_PASSWORD;
 const workerUrls = (process.env.SMOKE_WORKER_URLS ?? "")
   .split(",")
   .map((value) => value.trim())
@@ -57,24 +57,33 @@ if (expectedRelease) {
 }
 
 let cookie: string | undefined;
-if (adminUsername && adminPassword) {
+if (smokeUsername && smokePassword) {
   const login = await fetch(url("/api/auth/login"), {
     method: "POST",
     headers: { "Content-Type": "application/json", Origin: origin },
-    body: JSON.stringify({ username: adminUsername, password: adminPassword }),
+    body: JSON.stringify({ username: smokeUsername, password: smokePassword }),
   });
-  if (!login.ok) throw new Error(`Admin login failed with HTTP ${login.status}`);
+  const loginBody = await json(login);
+  if (!login.ok || loginBody?.mfaRequired) {
+    throw new Error(
+      `Deployment-smoke login failed with HTTP ${login.status}: ${JSON.stringify(loginBody)}`,
+    );
+  }
   cookie = login.headers.get("set-cookie")?.split(";")[0];
-  if (!cookie) throw new Error("Admin login did not return a session cookie");
+  if (!cookie) throw new Error("Deployment-smoke login did not return a session cookie");
 
   for (const path of [
     "/api/metrics.prom",
-    "/api/admin/jobs",
-    "/api/admin/jobs/metrics",
+    "/api/jobs",
+    "/api/admin/operations/summary",
+    "/api/admin/operations/workers",
+    "/api/admin/outbox?limit=1",
     "/api/admin/ml/health",
   ]) {
     const response = await fetch(url(path), { headers: { Cookie: cookie } });
-    if (!response.ok) throw new Error(`${path} failed with HTTP ${response.status}`);
+    if (!response.ok) {
+      throw new Error(`${path} failed with HTTP ${response.status}: ${await response.text()}`);
+    }
     console.log(`OK ${path} ${response.status}`);
   }
 }
@@ -90,9 +99,12 @@ for (const workerUrl of workerUrls) {
 }
 
 if (mlUrl) {
+  let mlReady: any;
   for (const path of ["/health", "/ready"]) {
     const response = await fetch(new URL(path, mlUrl));
     if (!response.ok) throw new Error(`ML ${path} failed with HTTP ${response.status}`);
+    const payload = await json(response);
+    if (path === "/ready") mlReady = payload;
     console.log(`OK ML ${path} ${response.status}`);
   }
 
@@ -105,7 +117,9 @@ if (mlUrl) {
       },
       body: JSON.stringify({
         purpose: "funding_readiness",
+        request_id: `production-smoke-${expectedRelease ?? Date.now()}`,
         shadow: true,
+        context: { source: "production-smoke" },
         features: {
           monthlyRevenue: 25_000,
           fundingNeed: 40_000,
@@ -116,10 +130,24 @@ if (mlUrl) {
       }),
     });
     const payload = await json(prediction);
-    if (!prediction.ok || payload?.ok !== true || !payload?.challenger) {
+    if (
+      !prediction.ok ||
+      payload?.ok !== true ||
+      payload?.advisory_only !== true ||
+      typeof payload?.artifact_sha256 !== "string" ||
+      payload.artifact_sha256.length !== 64
+    ) {
       throw new Error(`ML prediction verification failed: ${JSON.stringify(payload)}`);
     }
-    console.log(`OK ML prediction ${payload.model_version}`);
+    if (
+      mlReady?.artifact_sha256 &&
+      payload.artifact_sha256 !== mlReady.artifact_sha256
+    ) {
+      throw new Error(
+        `ML artifact mismatch: ready=${mlReady.artifact_sha256}, prediction=${payload.artifact_sha256}`,
+      );
+    }
+    console.log(`OK ML prediction ${payload.model_version} ${payload.artifact_sha256}`);
   }
 }
 
@@ -127,7 +155,7 @@ console.log(
   JSON.stringify({
     ok: true,
     releaseSha: health.releaseSha,
-    adminVerified: Boolean(cookie),
+    operationsVerified: Boolean(cookie),
     workersVerified: workerUrls.length,
     mlVerified: Boolean(mlUrl),
   }),
