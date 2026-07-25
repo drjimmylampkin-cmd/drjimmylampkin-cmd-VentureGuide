@@ -1,5 +1,5 @@
 - [Replit package firewall & npm quirks](replit-package-firewall.md) — shell-quote is fully 403-blocked (vendored override); ENOTEMPTY rename bug on interrupted installs; legacy-peer-deps required; ETARGET = nonexistent version pin.
-- [Drizzle migration journal](drizzle-migration-journal.md) — migrate() applies by timestamp not per-hash; an orphaned journal row is fatal under the count-based startup verifier; repair by inserting the missing row.
+- [Drizzle migration journal](drizzle-migration-journal.md) — migrate() applies by timestamp not per-hash; startup verifies exact hashes; the known orphan has a schema-attested, dry-run-first repair command.
 - [Vite dev CSP & Replit proxy](vite-dev-csp-and-proxy.md) — nonce CSP blanks dev; trust proxy must be 1 even in dev; dev CORS must allow localhost — ES-module requests send Origin.
 - [Tailwind v4 theme tokens](tailwind-v4-theme-tokens.md) — @theme colors must be complete CSS colors; bare "R G B" triplets silently render transparent; conflict markers in @theme crash dev.
 - [Replit Git-pane sync](git-sync-and-replit-autopull.md) — workspace auto pull --rebase races agent git ops and can drop local picks as "empty"; check reflog when state shifts; gitsafe-backup keeps pre-sync tips.
