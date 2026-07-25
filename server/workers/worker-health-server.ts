@@ -1,4 +1,5 @@
 import { createServer, type Server } from "http";
+import { pool } from "../db";
 
 export interface WorkerSnapshot {
   worker: string;
@@ -31,6 +32,7 @@ export class WorkerMonitor {
   private readonly startedAt = new Date();
   private readonly instanceId: string;
   private server: Server | null = null;
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private state: WorkerSnapshot["status"] = "starting";
   private lastCycleAt: Date | null = null;
   private lastSuccessAt: Date | null = null;
@@ -48,17 +50,61 @@ export class WorkerMonitor {
       `${options.worker}-${process.pid}`;
   }
 
+  private async persistSnapshot(): Promise<void> {
+    const snapshot = this.snapshot();
+    try {
+      await pool.query(
+        `
+          INSERT INTO worker_heartbeats (
+            worker_name, instance_id, release_sha, status, active_jobs,
+            processed_total, failed_total, details, heartbeat_at, started_at
+          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, now(), $9)
+          ON CONFLICT (worker_name, instance_id)
+          DO UPDATE SET
+            release_sha = EXCLUDED.release_sha,
+            status = EXCLUDED.status,
+            active_jobs = EXCLUDED.active_jobs,
+            processed_total = EXCLUDED.processed_total,
+            failed_total = EXCLUDED.failed_total,
+            details = EXCLUDED.details,
+            heartbeat_at = now()
+        `,
+        [
+          snapshot.worker,
+          snapshot.instanceId,
+          process.env.RELEASE_SHA ?? process.env.GITHUB_SHA ?? null,
+          snapshot.status,
+          snapshot.activeJobs,
+          snapshot.processedTotal,
+          snapshot.failedTotal,
+          JSON.stringify(snapshot.details ?? {}),
+          this.startedAt,
+        ],
+      );
+    } catch {
+      // Health persistence must never crash a worker. Readiness still performs
+      // a direct database check and exposes failures through HTTP 503.
+    }
+  }
+
+  private schedulePersist(): void {
+    void this.persistSnapshot();
+  }
+
   markReady(): void {
     this.state = "ready";
+    this.schedulePersist();
   }
 
   markStopping(): void {
     this.state = "stopping";
+    this.schedulePersist();
   }
 
   markCycleStart(activeJobs = 0): void {
     this.lastCycleAt = new Date();
     this.activeJobs = activeJobs;
+    this.schedulePersist();
   }
 
   markSuccess(processed = 0, details?: Record<string, unknown>): void {
@@ -68,6 +114,7 @@ export class WorkerMonitor {
     this.activeJobs = 0;
     this.state = "ready";
     if (details) this.details = details;
+    this.schedulePersist();
   }
 
   markError(error: unknown, details?: Record<string, unknown>): void {
@@ -77,6 +124,7 @@ export class WorkerMonitor {
     this.activeJobs = 0;
     this.state = "degraded";
     if (details) this.details = details;
+    this.schedulePersist();
   }
 
   snapshot(extra?: Record<string, unknown>): WorkerSnapshot {
@@ -164,9 +212,20 @@ export class WorkerMonitor {
       this.server?.once("error", reject);
       this.server?.listen(this.options.port, "0.0.0.0", () => resolve());
     });
+
+    this.heartbeatTimer = setInterval(() => {
+      void this.persistSnapshot();
+    }, Math.max(5_000, Number(process.env.WORKER_HEARTBEAT_INTERVAL_MS ?? 15_000)));
+    this.heartbeatTimer.unref();
+    await this.persistSnapshot();
   }
 
   async stop(): Promise<void> {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+    await this.persistSnapshot();
     if (!this.server) return;
     const server = this.server;
     this.server = null;
