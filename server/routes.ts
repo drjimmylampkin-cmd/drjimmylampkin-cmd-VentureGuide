@@ -6,6 +6,10 @@ import { db } from "./db";
 import { sql } from "drizzle-orm";
 import { openApiSpec } from "./openapi";
 import { registerAuthRoutes } from "./routes/auth";
+import { registerHardenedAuthRoutes } from "./routes/auth-hardening";
+import { registerSecureRegistration } from "./routes/secure-registration";
+import { registerAdminInvitationRoutes } from "./routes/admin-invitation";
+import { registerOrganizationRoutes } from "./routes/organizations";
 import { registerConversationRoutes } from "./routes/conversations";
 import { registerFundingRoutes } from "./routes/funding";
 import { registerResourceRoutes } from "./routes/resources";
@@ -20,7 +24,7 @@ import { registerStripeRoutes } from "./routes/stripe";
 import { registerChecklistRoutes } from "./routes/checklist";
 import { getMetricsSnapshot } from "./observability";
 import { renderPrometheusMetrics } from "./lib/metrics";
-import { getJob, listJobs, resumePendingJobs } from "./jobQueue";
+import { getJob, listJobs } from "./jobQueue";
 import { captureClientError } from "./lib/observability";
 import { requireAdminOrDeveloper } from "./middleware/auth";
 import { registerMobileRoutes } from "./routes/mobile";
@@ -81,7 +85,6 @@ export async function registerRoutes(
 ): Promise<Server> {
   const releaseSha = process.env.RELEASE_SHA ?? process.env.GITHUB_SHA ?? "development";
 
-  // ── API versioning: /api/v1/* is an alias for /api/* ──────────────────────
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader("X-VentureGuide-Release", releaseSha);
     if (req.path.startsWith("/api/v1/")) {
@@ -92,7 +95,6 @@ export async function registerRoutes(
 
   app.use("/api", apiLimiter);
 
-  // ── Health ─────────────────────────────────────────────────────────────────
   app.get("/api/health", async (_req: Request, res: Response) => {
     const { checkHealth: checkRedisHealth } = await import("./lib/redis");
     const redisHealth = await checkRedisHealth();
@@ -109,7 +111,6 @@ export async function registerRoutes(
     });
   });
 
-  // ── Readiness (DB connectivity check) ─────────────────────────────────────
   app.get("/api/ready", async (_req: Request, res: Response) => {
     try {
       await db.execute(sql`SELECT 1`);
@@ -146,8 +147,6 @@ export async function registerRoutes(
     },
   );
 
-  void resumePendingJobs();
-
   app.get(
     "/api/jobs",
     requireAdminOrDeveloper,
@@ -182,7 +181,16 @@ export async function registerRoutes(
   app.post("/api/auth/login", authLimiter);
   app.post("/api/auth/register", authLimiter);
   app.post("/api/auth/forgot-password", passwordResetLimiter);
+
+  // Register hardened handlers first. Express stops at the first handler that
+  // sends a response; legacy handlers remain temporarily for unmigrated auth
+  // endpoints but cannot bypass secure login, registration, reset, or verify.
+  registerSecureRegistration(app);
+  registerHardenedAuthRoutes(app);
+  registerAdminInvitationRoutes(app);
   registerAuthRoutes(app);
+
+  registerOrganizationRoutes(app);
   registerConversationRoutes(app);
   registerFundingRoutes(app);
   registerResourceRoutes(app);
