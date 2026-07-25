@@ -1,5 +1,11 @@
 import type { Request, Response, NextFunction } from "express";
 import { recordHttpRequest } from "./lib/metrics";
+import {
+  parseTraceparent,
+  startSpan,
+  telemetrySnapshot,
+  type TraceContext,
+} from "./lib/telemetry";
 
 type StatusBucket = "2xx" | "3xx" | "4xx" | "5xx";
 
@@ -22,6 +28,14 @@ const metrics: MetricsState = {
   avgLatencyMs: 0,
 };
 
+declare global {
+  namespace Express {
+    interface Request {
+      traceContext?: TraceContext;
+    }
+  }
+}
+
 function getStatusBucket(status: number): StatusBucket {
   if (status >= 500) return "5xx";
   if (status >= 400) return "4xx";
@@ -29,31 +43,64 @@ function getStatusBucket(status: number): StatusBucket {
   return "2xx";
 }
 
-export function observabilityMiddleware(req: Request, res: Response, next: NextFunction): void {
+function routeTemplate(req: Request): string {
+  if (typeof req.route?.path === "string") return req.route.path;
+  return req.baseUrl ? `${req.baseUrl}${req.path}` : req.path;
+}
+
+export function observabilityMiddleware(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void {
   const start = performance.now();
+  const parent = parseTraceparent(req.get("traceparent"));
+  const span = startSpan({
+    name: `${req.method} ${req.path}`,
+    kind: "server",
+    parent,
+    attributes: {
+      "http.request.method": req.method,
+      "url.path": req.path,
+      "url.scheme": req.protocol,
+      "server.address": req.hostname,
+      "user_agent.original": req.get("user-agent") ?? "",
+      "ventureguide.request_id":
+        (req as Request & { requestId?: string }).requestId ?? "",
+      "ventureguide.release_sha": process.env.RELEASE_SHA ?? "development",
+    },
+  });
+  req.traceContext = span.context;
+  res.setHeader("traceparent", span.traceparent);
+  res.setHeader("X-Trace-Id", span.context.traceId);
 
   res.on("finish", () => {
     const durationMs = performance.now() - start;
     const bucket = getStatusBucket(res.statusCode);
+    const route = routeTemplate(req);
 
     metrics.totalRequests += 1;
     metrics.byStatusBucket[bucket] += 1;
-    metrics.avgLatencyMs = ((metrics.avgLatencyMs * (metrics.totalRequests - 1)) + durationMs) / metrics.totalRequests;
+    metrics.avgLatencyMs =
+      (metrics.avgLatencyMs * (metrics.totalRequests - 1) + durationMs) /
+      metrics.totalRequests;
 
-    // Per-route Prometheus counters. Use req.route.path (the parameterised
-    // template) when available so high-cardinality ids don't blow up the
-    // metric label set.
-    const route =
-      typeof req.route?.path === "string"
-        ? req.route.path
-        : req.baseUrl
-          ? `${req.baseUrl}${req.path}`
-          : req.path;
     recordHttpRequest({
       method: req.method,
       path: route,
       status: res.statusCode,
       latencyMs: durationMs,
+    });
+
+    span.end(res.statusCode >= 500 ? "error" : "ok", {
+      "http.route": route,
+      "http.response.status_code": res.statusCode,
+      "http.server.request.duration_ms": Number(durationMs.toFixed(3)),
+      "enduser.id": req.session?.userId ?? "",
+      "ventureguide.organization_id":
+        typeof req.headers["x-organization-id"] === "string"
+          ? req.headers["x-organization-id"]
+          : "",
     });
   });
 
@@ -65,5 +112,6 @@ export function getMetricsSnapshot() {
     ...metrics,
     avgLatencyMs: Number(metrics.avgLatencyMs.toFixed(2)),
     uptimeSeconds: Math.floor(process.uptime()),
+    telemetry: telemetrySnapshot(),
   };
 }
