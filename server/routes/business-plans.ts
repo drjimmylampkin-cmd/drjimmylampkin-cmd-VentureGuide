@@ -1,12 +1,15 @@
 import type { Express, Request, Response } from "express";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db";
 import { businessPlans } from "@shared/schema";
 import { asyncHandler } from "../lib/async-handler";
 import { sendError, sendOk } from "../lib/api-response";
 import { requireAuth } from "../middleware/auth";
-import { getSessionUserId } from "./auth";
+import {
+  requireTenantContext,
+  type TenantContext,
+} from "../middleware/tenant-context";
 import { captureException } from "../lib/observability";
 import {
   BusinessPlanScoreInputSchema,
@@ -32,38 +35,49 @@ function parseId(value: string): number | null {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
+function tenant(req: Request): TenantContext {
+  if (!req.tenantContext) throw new Error("Tenant context was not resolved");
+  return req.tenantContext;
+}
+
+function planScope(context: TenantContext, id?: number): SQL {
+  const base =
+    context.scope === "organization" && context.organizationId
+      ? eq(businessPlans.organizationId, context.organizationId)
+      : and(eq(businessPlans.userId, context.userId), isNull(businessPlans.organizationId));
+  return id === undefined ? base : and(eq(businessPlans.id, id), base);
+}
+
 export function registerBusinessPlanRoutes(app: Express): void {
   app.get(
     "/api/business-plans",
     requireAuth,
+    requireTenantContext(),
     asyncHandler(async (req: Request, res: Response) => {
-      const userId = getSessionUserId(req);
-      if (!userId) {
-        sendError(res, 401, "UNAUTHORIZED", "Authentication required.");
-        return;
-      }
-
+      const context = tenant(req);
       const rows = await db
         .select()
         .from(businessPlans)
-        .where(eq(businessPlans.userId, userId))
+        .where(planScope(context))
         .orderBy(desc(businessPlans.updatedAt))
         .limit(100);
 
-      sendOk(res, { items: rows });
+      sendOk(res, {
+        items: rows,
+        workspace: {
+          scope: context.scope,
+          organizationId: context.organizationId,
+          role: context.membershipRole,
+        },
+      });
     }),
   );
 
   app.get(
     "/api/business-plans/:id",
     requireAuth,
+    requireTenantContext(),
     asyncHandler(async (req: Request, res: Response) => {
-      const userId = getSessionUserId(req);
-      if (!userId) {
-        sendError(res, 401, "UNAUTHORIZED", "Authentication required.");
-        return;
-      }
-
       const id = parseId(req.params.id);
       if (id === null) {
         sendError(res, 400, "BAD_REQUEST", "Invalid plan id.");
@@ -73,7 +87,7 @@ export function registerBusinessPlanRoutes(app: Express): void {
       const [row] = await db
         .select()
         .from(businessPlans)
-        .where(and(eq(businessPlans.id, id), eq(businessPlans.userId, userId)))
+        .where(planScope(tenant(req), id))
         .limit(1);
 
       if (!row) {
@@ -88,13 +102,9 @@ export function registerBusinessPlanRoutes(app: Express): void {
   app.post(
     "/api/business-plans",
     requireAuth,
+    requireTenantContext({ write: true }),
     asyncHandler(async (req: Request, res: Response) => {
-      const userId = getSessionUserId(req);
-      if (!userId) {
-        sendError(res, 401, "UNAUTHORIZED", "Authentication required.");
-        return;
-      }
-
+      const context = tenant(req);
       const parsed = createPlanSchema.safeParse(req.body);
       if (!parsed.success) {
         sendError(
@@ -111,7 +121,8 @@ export function registerBusinessPlanRoutes(app: Express): void {
         const [plan] = await db
           .insert(businessPlans)
           .values({
-            userId,
+            userId: context.userId,
+            organizationId: context.organizationId,
             title: parsed.data.title,
             industry: parsed.data.industry ?? null,
             stage: parsed.data.stage ?? "idea",
@@ -121,7 +132,9 @@ export function registerBusinessPlanRoutes(app: Express): void {
 
         sendOk(res, { plan }, 201);
       } catch (error) {
-        captureException(error, "route.business-plans.create");
+        captureException(error, "route.business-plans.create", {
+          organizationId: context.organizationId,
+        });
         sendError(
           res,
           500,
@@ -135,13 +148,8 @@ export function registerBusinessPlanRoutes(app: Express): void {
   app.put(
     "/api/business-plans/:id",
     requireAuth,
+    requireTenantContext({ write: true }),
     asyncHandler(async (req: Request, res: Response) => {
-      const userId = getSessionUserId(req);
-      if (!userId) {
-        sendError(res, 401, "UNAUTHORIZED", "Authentication required.");
-        return;
-      }
-
       const id = parseId(req.params.id);
       if (id === null) {
         sendError(res, 400, "BAD_REQUEST", "Invalid plan id.");
@@ -177,7 +185,7 @@ export function registerBusinessPlanRoutes(app: Express): void {
             : {}),
           updatedAt: new Date(),
         })
-        .where(and(eq(businessPlans.id, id), eq(businessPlans.userId, userId)))
+        .where(planScope(tenant(req), id))
         .returning();
 
       if (!updated) {
@@ -192,13 +200,8 @@ export function registerBusinessPlanRoutes(app: Express): void {
   app.delete(
     "/api/business-plans/:id",
     requireAuth,
+    requireTenantContext({ write: true }),
     asyncHandler(async (req: Request, res: Response) => {
-      const userId = getSessionUserId(req);
-      if (!userId) {
-        sendError(res, 401, "UNAUTHORIZED", "Authentication required.");
-        return;
-      }
-
       const id = parseId(req.params.id);
       if (id === null) {
         sendError(res, 400, "BAD_REQUEST", "Invalid plan id.");
@@ -207,7 +210,7 @@ export function registerBusinessPlanRoutes(app: Express): void {
 
       const deleted = await db
         .delete(businessPlans)
-        .where(and(eq(businessPlans.id, id), eq(businessPlans.userId, userId)))
+        .where(planScope(tenant(req), id))
         .returning({ id: businessPlans.id });
 
       if (deleted.length === 0) {
@@ -222,13 +225,8 @@ export function registerBusinessPlanRoutes(app: Express): void {
   app.post(
     "/api/business-plans/:id/score",
     requireAuth,
+    requireTenantContext({ write: true }),
     asyncHandler(async (req: Request, res: Response) => {
-      const userId = getSessionUserId(req);
-      if (!userId) {
-        sendError(res, 401, "UNAUTHORIZED", "Authentication required.");
-        return;
-      }
-
       const id = parseId(req.params.id);
       if (id === null) {
         sendError(res, 400, "BAD_REQUEST", "Invalid plan id.");
@@ -238,7 +236,7 @@ export function registerBusinessPlanRoutes(app: Express): void {
       const [plan] = await db
         .select()
         .from(businessPlans)
-        .where(and(eq(businessPlans.id, id), eq(businessPlans.userId, userId)))
+        .where(planScope(tenant(req), id))
         .limit(1);
 
       if (!plan) {
@@ -246,8 +244,6 @@ export function registerBusinessPlanRoutes(app: Express): void {
         return;
       }
 
-      // Score from the stored plan data, allowing request-body fields to
-      // override on a per-call basis without first persisting them.
       const candidate = { ...(plan.planData ?? {}), ...(req.body ?? {}) };
       const parsed = BusinessPlanScoreInputSchema.safeParse(candidate);
       if (!parsed.success) {
@@ -262,7 +258,6 @@ export function registerBusinessPlanRoutes(app: Express): void {
       }
 
       const scored = scoreBusinessPlan(parsed.data);
-
       const [updated] = await db
         .update(businessPlans)
         .set({
@@ -270,7 +265,7 @@ export function registerBusinessPlanRoutes(app: Express): void {
           scoreBreakdown: scored.breakdown,
           updatedAt: new Date(),
         })
-        .where(and(eq(businessPlans.id, id), eq(businessPlans.userId, userId)))
+        .where(planScope(tenant(req), id))
         .returning();
 
       sendOk(res, { plan: updated, scoring: scored });
