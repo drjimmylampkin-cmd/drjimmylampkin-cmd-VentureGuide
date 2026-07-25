@@ -55,6 +55,7 @@ async function buildAll() {
       "worker-outbox": "server/workers/outbox-worker.ts",
       migrate: "scripts/run-production-migrations.ts",
       "bootstrap-admin": "scripts/bootstrap-admin.ts",
+      "provision-deployment-smoke": "scripts/provision-deployment-smoke.ts",
     },
     platform: "node",
     bundle: true,
