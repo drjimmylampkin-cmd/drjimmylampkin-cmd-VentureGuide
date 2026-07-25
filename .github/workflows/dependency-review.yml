@@ -1,0 +1,24 @@
+name: Dependency Review
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    name: Dependency review
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@4fc46b6443b7c42e96cbb779b754e8f87937fb7d # v4.8.2
+        with:
+          fail-on-severity: moderate
+          deny-licenses: GPL-3.0,AGPL-3.0
+          comment-summary-in-pr: always
