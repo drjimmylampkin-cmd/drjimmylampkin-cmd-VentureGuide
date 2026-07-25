@@ -34,6 +34,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   const navItems = [
     { name: "Start a Business", href: "/guide", pro: true },
+    { name: "Features", href: "/features", pro: false },
     { name: "Resources", href: "/resources", pro: false },
     { name: "Funding", href: "/funding", pro: true },
     { name: "Compliance", href: "/compliance", pro: false },
@@ -48,7 +49,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         Skip to main content
       </a>
       <div className="fixed top-0 left-0 right-0 z-50 flex justify-center pt-4 px-4">
-        <header className="w-full max-w-5xl glass rounded-2xl shadow-sm/5 transition-all duration-300">
+        <header className="w-full max-w-7xl glass rounded-2xl shadow-sm/5 transition-all duration-300">
           <div className="px-6 h-16 flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2 group">
               <div className="bg-linear-to-br from-brand-500 to-brand-700 text-white p-1.5 rounded-lg shadow-lg shadow-brand-500/20 group-hover:shadow-brand-500/30 transition-all">
@@ -59,7 +60,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </span>
             </Link>
 
-            <nav className="hidden md:flex items-center gap-1">
+            <nav className="hidden xl:flex items-center gap-1">
               {navItems.map((item) => (
                 <Link
                   key={item.name}
@@ -78,7 +79,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               ))}
             </nav>
 
-            <div className="hidden md:flex items-center gap-3">
+            <div className="hidden xl:flex items-center gap-3">
               <Button
                 variant="ghost"
                 size="icon"
@@ -124,13 +125,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
             <Sheet>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="Open navigation menu" className="md:hidden">
+                <Button variant="ghost" size="icon" aria-label="Open navigation menu" className="xl:hidden">
                   <Menu className="h-6 w-6" />
                 </Button>
               </SheetTrigger>
               <SheetContent>
                 <div className="flex flex-col gap-6 mt-6">
                   <Link href="/guide" onClick={() => trackNav("/guide", "Start a Business", "mobile_nav")} className="text-lg font-medium text-foreground flex items-center gap-2">Start a Business{!isPro && <Crown className="h-4 w-4 text-brand-500" />}</Link>
+                  <Link href="/features" onClick={() => trackNav("/features", "Features", "mobile_nav")} className="text-lg font-medium text-foreground">Features</Link>
                   <Link href="/resources" onClick={() => trackNav("/resources", "Resources", "mobile_nav")} className="text-lg font-medium text-foreground">Resources</Link>
                   <Link href="/funding" onClick={() => trackNav("/funding", "Funding", "mobile_nav")} className="text-lg font-medium text-foreground flex items-center gap-2">Funding{!isPro && <Crown className="h-4 w-4 text-brand-500" />}</Link>
                   <Link href="/compliance" onClick={() => trackNav("/compliance", "Compliance", "mobile_nav")} className="text-lg font-medium text-foreground">Compliance</Link>
@@ -209,6 +211,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <div>
               <h4 className="font-bold text-foreground mb-4 text-sm uppercase tracking-wider">Platform</h4>
               <ul className="space-y-3 text-sm text-muted-foreground">
+                <li><Link href="/features" className="hover:text-brand-600 transition-colors">Features</Link></li>
                 <li><Link href="/guide" className="hover:text-brand-600 transition-colors">Formation Wizard</Link></li>
                 <li><Link href="/#compare" className="hover:text-brand-600 transition-colors">Compare Services</Link></li>
                 <li><Link href="/funding" className="hover:text-brand-600 transition-colors">Banking & Funding</Link></li>
