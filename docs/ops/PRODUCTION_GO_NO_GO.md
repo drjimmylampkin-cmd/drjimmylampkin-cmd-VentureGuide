@@ -19,7 +19,10 @@ ticket.
 
 ## Security
 
-- [ ] Production `SESSION_SECRET` is set, ≥32 chars, and rotated
+- [ ] Production `SESSION_SECRET` is set, ≥48 chars, and rotated
+- [ ] Independent `AUTH_TOKEN_PEPPER` is set with ≥32 random characters
+- [ ] Independent `MFA_ENCRYPTION_KEY` is set with ≥32 random characters
+- [ ] `MFA_ENFORCE_PRIVILEGED=true`; privileged-account enrollment is tested
 - [ ] `STRIPE_WEBHOOK_SECRET` is set (the route fails closed otherwise)
 - [ ] `ALLOWED_ORIGINS` contains only production domains
 - [ ] No secrets in source control (`git secrets` clean)
@@ -34,6 +37,8 @@ ticket.
 ## Database
 
 - [ ] All Drizzle migrations reviewed by a DBA
+- [ ] Migration-history dry run reports no unapproved historical gaps
+- [ ] Known `0009_stripe_events` bookkeeping repair completed and re-run reports `already-recorded`
 - [ ] Migrations applied successfully in staging against a copy of prod
       data
 - [ ] Automated backup enabled (see `BACKUP_RESTORE_RUNBOOK.md`)
