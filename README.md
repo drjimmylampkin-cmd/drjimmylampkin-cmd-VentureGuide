@@ -1,42 +1,45 @@
 # VentureGuide
 
-VentureGuide is a production-focused business formation platform built as a TypeScript monorepo. It combines a React web client, Express API, PostgreSQL data layer, durable workflow workers, a governed Python ML service, shared contracts, and an Expo mobile app.
+VentureGuide is a business formation and operating platform built as a TypeScript monorepo. It combines a React web client, Express API, PostgreSQL data layer, Redis-backed distributed controls, durable workflow workers, a governed Python ML service, shared contracts, and an Expo mobile application.
 
-## Platform highlights
+## Production architecture
 
-- Guided business formation and launch workflows
-- Deterministic compliance, licensing, funding-eligibility, and business-plan scoring engines
-- AI-assisted naming, chat, documents, funding, and resource discovery
-- Durable macroprocessing workflows with retry and restart recovery
-- Governed champion/challenger ML serving with drift, audit, feedback, and promotion controls
-- Stripe subscriptions and signed, idempotent webhook processing
-- Shared web/mobile contracts and design tokens
-- Swagger/OpenAPI documentation at `/docs`
+- Guided formation, business-plan, compliance, licensing, funding, and document workflows
+- Durable database jobs with renewable leases, heartbeats, cancellation, retry scheduling, checkpoints, dead-letter state, and idempotency
+- Transactional outbox delivery for external notifications and security messages
+- Personal and organization workspaces with verified membership and role-based access
+- Redis-backed authentication abuse controls
+- Hashed single-use security tokens and encrypted TOTP MFA
+- Governed advisory ML artifacts with signed digests, PostgreSQL audit, promotion, and rollback
+- Immutable container releases with SBOM, provenance, vulnerability scanning, and Cosign signatures
+- Kubernetes web, migration, durable-worker, AI-worker, analytics-worker, outbox-worker, and ML workloads
+- OpenAPI documentation at `/docs`
 
 ## Repository layout
 
 | Path | Purpose |
 | --- | --- |
 | `client/` | React web application |
-| `server/` | Express API, orchestration, workers, integrations, and operations |
-| `shared/` | Drizzle schema, Zod contracts, shared types, and design tokens |
+| `server/` | Express API, security, tenancy, orchestration, workers, and integrations |
+| `shared/` | Drizzle schema, contracts, shared types, and design tokens |
 | `packages/shared-ui/` | Cross-platform UI primitives |
 | `mobile/` | Expo / React Native application |
-| `ml_service/` | FastAPI prediction service, governance metadata, tests, and training pipeline |
-| `migrations/` | Versioned SQL migrations and snapshots |
+| `ml_service/` | Governed FastAPI prediction service, artifacts, promotion, and training |
+| `migrations/` | Reviewed versioned SQL migrations |
 | `helm/`, `infra/` | Kubernetes and cloud infrastructure |
-| `e2e/` | Playwright browser and API acceptance tests |
+| `e2e/` | Playwright acceptance tests |
+| `docs/` | Release, security, incident, retention, ML, and feature runbooks |
 
 ## Prerequisites
 
-- Node.js 20+
-- npm 10+
+- Node.js 24
+- npm 11
 - PostgreSQL 14+
 - Redis 7+
-- Python 3.12+ for ML service development
-- Docker and Helm for deployment verification
+- Python 3.12+
+- Docker BuildKit and Helm for deployment verification
 
-## Local setup
+## Local development
 
 ```bash
 cp .env.example .env
@@ -47,24 +50,22 @@ npm run dev
 
 Local endpoints:
 
-- Application: `http://localhost:5000`
-- Liveness: `http://localhost:5000/api/health`
-- Readiness: `http://localhost:5000/api/ready`
+- application: `http://localhost:5000`
+- liveness: `http://localhost:5000/api/health`
+- readiness: `http://localhost:5000/api/ready`
 - API documentation: `http://localhost:5000/docs`
-
-Review `.env.example` for the supported application, worker, ML, Stripe, email, observability, and deployment variables. Production setup is documented in `docs/PRODUCTION_CONFIGURATION.md`.
 
 ## Verification
 
 ```bash
-npm run check                    # TypeScript
-npm run lint                     # ESLint: TypeScript, hooks, imports, unused code, security
-npm test                         # Vitest unit and integration tests
-npm run test:ml                  # Python ML governance tests
-npm run quality:all              # Production-integrity scanner
-npm run build                    # Web and server build
-npm run smoke:worker-resilience  # Retry and restart-recovery verification
-npm run e2e:production           # Production-critical Playwright suite
+npm run check
+npm run lint
+npm run test:coverage
+npm run test:ml
+npm run quality:all
+npm run build
+npm run smoke:worker-resilience
+npm run e2e:production
 ```
 
 The aggregate local gate is:
@@ -73,142 +74,173 @@ The aggregate local gate is:
 npm run quality:production
 ```
 
-Playwright starts the complete API and web application, not only the Vite client. Point it at a deployed environment with:
+A release is not verified until these checks execute successfully on the exact Git commit in GitHub Actions. An Actions `startup_failure` with zero jobs is not a passing result.
+
+## Production identities
+
+Production never creates predefined users during web startup.
+
+Create the first administrator once:
 
 ```bash
-E2E_BASE_URL=https://staging.example.com npm run e2e:production
+npm run build
+BOOTSTRAP_ADMIN_USERNAME=owner \
+BOOTSTRAP_ADMIN_EMAIL=owner@example.com \
+BOOTSTRAP_BASE_URL=https://ventureguide.example.com \
+npm run bootstrap:admin
 ```
+
+The invitation must be accepted over a trusted channel. The administrator must enroll TOTP MFA before privileged access.
+
+Create a separate deployment-verification account:
+
+```bash
+SMOKE_ACCOUNT_EMAIL=deployment-smoke@example.com \
+npm run provision:deployment-smoke
+```
+
+The `deployment_smoke` role can inspect release and worker health but cannot administer users, billing, roles, or content.
 
 ## Durable workers
 
-Run workers as independent supervised processes:
+Production runs four independent supervised workers:
 
 ```bash
-npm run worker          # deterministic and general workflows
-npm run worker:ai       # AI-intensive jobs
-npm run worker:actions  # analytics rollups
+npm run worker
+npm run worker:ai
+npm run worker:actions
+npm run worker:outbox
 ```
 
-Each worker exposes:
+Every worker exposes internal `/health`, `/ready`, and `/metrics` endpoints. Durable jobs use PostgreSQL leases rather than process-local claims. External delivery uses the transactional outbox.
 
-- `/health` for liveness
-- `/ready` for database-backed readiness
-- `/metrics` for Prometheus-compatible metrics
+Read-only operational endpoints include:
 
-Default ports are 9000, 9001, and 9002. Helm deploys all three processes with rolling updates, probes, resource limits, graceful termination, concurrency controls, timeouts, stale-job recovery, backlog alerts, and isolated job routing.
+- `/api/admin/operations/summary`
+- `/api/admin/operations/workers`
+- `/api/admin/jobs/dead-letter/v2`
+- `/api/admin/workflows/:workflowRunId/checkpoints`
+- `/api/admin/outbox`
 
-Administrative job operations include queue metrics, oldest-job age, dead-letter visibility, replay, retry, and cancellation.
-
-## Async workflow verification
-
-The production smoke test submits:
-
-```http
-POST /api/workflows/run
-```
-
-with `workflow: "business_launch"` and `mode: "async"`, then verifies that the worker claims the durable row, every microtask succeeds, attempts are recorded, and the job reaches `completed`.
-
-Run it against a deployed environment:
-
-```bash
-SMOKE_BASE_URL=https://ventureguide.example.com \
-SMOKE_ADMIN_USERNAME=smoke-admin \
-SMOKE_ADMIN_PASSWORD='...' \
-npm run smoke:async-workflow
-```
-
-Restart and retry behavior is tested separately by `npm run smoke:worker-resilience`.
-
-## ML service
-
-Local development:
-
-```bash
-cd ml_service
-pip install -r requirements.txt
-ML_SERVICE_TOKEN='generate-a-long-random-token' \
-uvicorn main:app --host 0.0.0.0 --port 8000
-```
-
-The service provides `/health`, `/ready`, `/predict`, `/feedback`, `/registry`, and `/metrics`. It includes:
-
-- a governed feature schema;
-- champion and challenger model versions;
-- input hashes and prediction audit records;
-- drift warnings;
-- sensitive-feature scoring exclusions;
-- human feedback capture;
-- a versioned training and evaluation pipeline;
-- accuracy, precision, recall, F1, AUC, and fairness reporting;
-- explicit human-approved promotion criteria and rollback requirements.
-
-The default champion remains `heuristic-shadow-v1`. A trained model must not replace it until the criteria in `ml_service/model_registry.json` are satisfied and approved.
-
-## Kubernetes deployment
-
-```bash
-helm lint helm/app
-helm upgrade --install ventureguide helm/app \
-  --namespace ventureguide \
-  --create-namespace \
-  --set image.tag=<git-sha> \
-  --set ml.image.tag=<git-sha> \
-  --set env.RELEASE_SHA=<git-sha>
-```
-
-The chart deploys the web/API replicas, durable workers, AI worker, action-rollup worker, ML service, health probes, and ML audit storage. Runtime secrets come from `ventureguide-secrets`.
-
-## CI/CD and release governance
-
-`.github/workflows/ci.yml` performs:
-
-1. database migrations;
-2. TypeScript and ESLint checks;
-3. TypeScript and Python tests;
-4. production-integrity and worker-resilience checks;
-5. Playwright acceptance tests with a live worker;
-6. Trivy security scanning;
-7. application and ML container builds;
-8. Helm linting and rendering;
-9. production-secret validation;
-10. exact-Git-SHA deployment verification;
-11. application, worker, ML, and async-workflow smoke tests;
-12. release metadata capture;
-13. automatic rollback on failed verification.
-
-Branch ownership is defined in `.github/CODEOWNERS`. Apply the protected-branch policy using `scripts/configure-branch-protection.sh` after GitHub Actions is authorized and the required check exists. See `docs/BRANCH_PROTECTION.md`.
-
-## Current status — July 24, 2026
-
-- Current protected target: `main` at pre-hardening commit `5e6480dfd7684ff53488213c70d42fddb7e84ad6`.
-- PR #31 reported 445 passing tests and added the initial workflow, durable-job, and ML boundaries.
-- The production-hardening branch adds monitored worker deployments, restart-safe retries, complete workflow adapters, ML governance and training, production configuration gates, real linting, production-critical E2E coverage, release verification, rollback, and branch-governance assets.
-- The authoritative post-change test count and passing status must come from GitHub Actions after the account-level Actions authorization problem is corrected.
-- Real production secret values, deployment endpoints, health URLs, and the dedicated smoke account must be configured in the GitHub `production` Environment.
-- Branch protection must be applied after the `Build, test, secure` check appears successfully.
-
-Until those account and environment controls are activated, the repository is implementation-ready but not production-authorized.
+Replay, cancellation, and retention actions remain administrator/developer-only.
 
 ## Database migrations
 
-```bash
-# Edit shared/schema.ts
-npm run db:generate
-# Review the generated SQL
-npm run db:migrate
-```
-
-Use `db:push` only for disposable local prototyping. Shared environments must use reviewed, versioned migrations.
-
-## Mobile application
+Production web and worker replicas verify schema compatibility but never apply migrations. Helm runs an advisory-locked pre-upgrade migration Job:
 
 ```bash
-cd mobile
-npm ci --ignore-scripts
-npm start
-npm run lint
-npm test
+NODE_ENV=production npm run db:migrate:production
 ```
 
-Mobile consumes `@ventureguide/shared-ui` through a local file reference and remains isolated from the root workspace to avoid React Native dependency hoisting conflicts.
+Migrations follow expand/contract practices. See `docs/RELEASE_AND_OPERATIONS_RUNBOOK.md`.
+
+## Organization tenancy
+
+Clients select an organization workspace with the `X-Organization-Id` header. The server verifies membership in PostgreSQL before resolving tenant context. Omitting the header selects the user’s personal workspace.
+
+Organization roles:
+
+- owner
+- admin
+- member
+- viewer
+
+The final owner cannot be removed without transferring ownership.
+
+## ML service
+
+ML output is advisory educational guidance only and must not be used as an underwriting or credit decision.
+
+The training pipeline and serving runtime share one feature transform. A production artifact must have:
+
+- feature and transform versions;
+- ordered weights and bias;
+- dataset digest;
+- evaluation and fairness metrics;
+- artifact digest and signature;
+- a human-approved champion promotion record.
+
+Production ML remains disabled until the artifact is promoted:
+
+```bash
+python ml_service/promote_model.py \
+  --artifact /secure/models/model.json \
+  --approver-user-id <uuid> \
+  --rationale "Reviewed shadow evaluation and approved advisory rollout" \
+  --confirm PROMOTE
+```
+
+The service stores governed predictions, features, feedback, evaluations, drift snapshots, and promotion decisions in PostgreSQL. `/ready` fails if production ML is enabled but the loaded artifact is not the approved champion.
+
+## Controlled launch flags
+
+These are disabled by default:
+
+```text
+FEATURE_LIVE_FILINGS=false
+FEATURE_PRODUCTION_ML=false
+FEATURE_AUTONOMOUS_AGENTS=false
+FEATURE_COMPLEX_ORGANIZATIONS=false
+```
+
+Each activation requires a separate reviewed change and evidence described in `docs/FEATURE_ACTIVATION_POLICY.md`.
+
+## Kubernetes deployment
+
+The Helm chart deploys:
+
+- web/API replicas
+- pre-upgrade migration Job
+- durable, AI, analytics, and outbox workers
+- internal worker Services
+- governed ML service
+- workload-specific ServiceAccounts and secrets
+- read-only root filesystems, non-root identities, seccomp, capability drops
+- startup, readiness, and liveness probes
+- PodDisruptionBudget, topology spread, and NetworkPolicies
+
+Deploy immutable digests rather than tags:
+
+```bash
+helm upgrade --install ventureguide helm/app \
+  --namespace ventureguide \
+  --create-namespace \
+  --set image.digest=sha256:<application-digest> \
+  --set ml.image.digest=sha256:<ml-digest> \
+  --set env.RELEASE_SHA=<git-sha>
+```
+
+## CI/CD and supply chain
+
+The main workflow performs:
+
+1. migrations against isolated PostgreSQL;
+2. TypeScript, ESLint, coverage, Python, integrity, and worker-resilience checks;
+3. Playwright acceptance testing;
+4. Trivy source and image scans;
+5. application and ML builds;
+6. Helm rendering and policy assertions;
+7. production configuration validation;
+8. BuildKit SBOM and provenance generation;
+9. GHCR publication and immutable digest resolution;
+10. keyless Cosign signing through GitHub OIDC;
+11. digest-pinned deployment;
+12. exact release, worker, outbox, ML, and async-workflow verification;
+13. automatic rollback on failed verification.
+
+Additional workflows provide pinned CodeQL analysis and dependency review. Dependabot covers root npm, mobile npm, Python, Actions, and containers.
+
+## Operating documentation
+
+- `docs/PHASE2_IMPLEMENTATION_MATRIX.md`
+- `docs/RELEASE_AND_OPERATIONS_RUNBOOK.md`
+- `docs/SLOS_AND_INCIDENT_RESPONSE.md`
+- `docs/SECURITY_ARCHITECTURE.md`
+- `docs/ML_MODEL_GOVERNANCE.md`
+- `docs/DATA_RETENTION_AND_PRIVACY.md`
+- `docs/FEATURE_ACTIVATION_POLICY.md`
+- `docs/PRODUCTION_CONFIGURATION.md`
+
+## Current release status
+
+The phase-two branch is implementation-complete but release-unverified until GitHub Actions can allocate a runner and all required checks pass on the exact branch head. Production secrets, deployment identity trust, administrator bootstrap, smoke-account provisioning, model promotion, branch protection, backup restoration, rollback, accessibility, load, mobile release, and penetration exercises require operator activation before launch.
