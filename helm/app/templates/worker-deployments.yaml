@@ -1,5 +1,5 @@
 {{- if .Values.workers.enabled }}
-{{- range $name := list "durable" "ai" "actions" }}
+{{- range $name := list "durable" "ai" "actions" "outbox" }}
 {{- $worker := index $.Values.workers $name }}
 ---
 apiVersion: apps/v1
@@ -25,15 +25,22 @@ spec:
       labels:
         app: {{ include "ventureguide.name" $ }}
         app.kubernetes.io/component: worker-{{ $name }}
+      annotations:
+        ventureguide.io/release-sha: {{ $.Values.env.RELEASE_SHA | quote }}
     spec:
+      serviceAccountName: {{ include "ventureguide.fullname" $ }}-worker
+      automountServiceAccountToken: false
       terminationGracePeriodSeconds: 45
       securityContext:
         runAsNonRoot: true
         runAsUser: 1001
+        runAsGroup: 1001
         fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: worker-{{ $name }}
-          image: "{{ $.Values.image.repository }}:{{ $.Values.image.tag | default $.Chart.AppVersion }}"
+          image: {{- if $.Values.image.digest }} "{{ $.Values.image.repository }}@{{ $.Values.image.digest }}" {{- else }} "{{ $.Values.image.repository }}:{{ $.Values.image.tag | default $.Chart.AppVersion }}" {{- end }}
           imagePullPolicy: {{ $.Values.image.pullPolicy }}
           command:
             {{- toYaml $worker.command | nindent 12 }}
@@ -46,6 +53,10 @@ spec:
               value: "production"
             - name: WORKER_HEALTH_PORT
               value: {{ $worker.healthPort | quote }}
+            - name: WORKER_INSTANCE_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
             - name: RELEASE_SHA
               value: {{ $.Values.env.RELEASE_SHA | quote }}
             {{- range $key, $value := $worker.env }}
@@ -54,12 +65,18 @@ spec:
             {{- end }}
           envFrom:
             - secretRef:
-                name: {{ $.Values.secretName }}
+                name: {{ $worker.secretName }}
+          startupProbe:
+            httpGet:
+              path: /health
+              port: health
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 24
           livenessProbe:
             httpGet:
               path: /health
               port: health
-            initialDelaySeconds: 15
             periodSeconds: 20
             timeoutSeconds: 5
             failureThreshold: 3
@@ -67,7 +84,6 @@ spec:
             httpGet:
               path: /ready
               port: health
-            initialDelaySeconds: 10
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 3
@@ -75,8 +91,20 @@ spec:
             {{- toYaml $.Values.workers.resources | nindent 12 }}
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop:
                 - ALL
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 128Mi
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
 {{- end }}
 {{- end }}
