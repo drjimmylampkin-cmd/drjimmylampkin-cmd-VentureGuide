@@ -2,96 +2,19 @@
   "version": "7",
   "dialect": "postgresql",
   "entries": [
-    {
-      "idx": 0,
-      "version": "7",
-      "when": 1774932728006,
-      "tag": "0000_loud_iron_fist",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1774932910650,
-      "tag": "0001_slow_iron_monger",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1774936505471,
-      "tag": "0002_purple_ender_wiggin",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1774937163161,
-      "tag": "0003_tearful_harpoon",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1774939978594,
-      "tag": "0004_cooing_whirlwind",
-      "breakpoints": true
-    },
-    {
-      "idx": 5,
-      "version": "7",
-      "when": 1775200000000,
-      "tag": "0005_stripe_user_fields",
-      "breakpoints": true
-    },
-    {
-      "idx": 6,
-      "version": "7",
-      "when": 1775300000000,
-      "tag": "0006_wizard_saved_documents",
-      "breakpoints": true
-    },
-    {
-      "idx": 7,
-      "version": "7",
-      "when": 1775400000000,
-      "tag": "0007_schema_additions",
-      "breakpoints": true
-    },
-    {
-      "idx": 8,
-      "version": "7",
-      "when": 1778803200000,
-      "tag": "0008_jobs_email_leads_indexes",
-      "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1778889600000,
-      "tag": "0009_stripe_events",
-      "breakpoints": true
-    },
-    {
-      "idx": 10,
-      "version": "7",
-      "when": 1778976000000,
-      "tag": "0009_backend_feature_buildout",
-      "breakpoints": true
-    },
-    {
-      "idx": 11,
-      "version": "7",
-      "when": 1780531200000,
-      "tag": "0010_enterprise_buildout",
-      "breakpoints": true
-    },
-    {
-      "idx": 12,
-      "version": "7",
-      "when": 1784937600000,
-      "tag": "0011_production_hardening_phase2",
-      "breakpoints": true
-    }
+    { "idx": 0, "version": "7", "when": 1774932728006, "tag": "0000_loud_iron_fist", "breakpoints": true },
+    { "idx": 1, "version": "7", "when": 1774932910650, "tag": "0001_slow_iron_monger", "breakpoints": true },
+    { "idx": 2, "version": "7", "when": 1774936505471, "tag": "0002_purple_ender_wiggin", "breakpoints": true },
+    { "idx": 3, "version": "7", "when": 1774937163161, "tag": "0003_tearful_harpoon", "breakpoints": true },
+    { "idx": 4, "version": "7", "when": 1774939978594, "tag": "0004_cooing_whirlwind", "breakpoints": true },
+    { "idx": 5, "version": "7", "when": 1775200000000, "tag": "0005_stripe_user_fields", "breakpoints": true },
+    { "idx": 6, "version": "7", "when": 1775300000000, "tag": "0006_wizard_saved_documents", "breakpoints": true },
+    { "idx": 7, "version": "7", "when": 1775400000000, "tag": "0007_schema_additions", "breakpoints": true },
+    { "idx": 8, "version": "7", "when": 1778803200000, "tag": "0008_jobs_email_leads_indexes", "breakpoints": true },
+    { "idx": 9, "version": "7", "when": 1778889600000, "tag": "0009_stripe_events", "breakpoints": true },
+    { "idx": 10, "version": "7", "when": 1778976000000, "tag": "0009_backend_feature_buildout", "breakpoints": true },
+    { "idx": 11, "version": "7", "when": 1780531200000, "tag": "0010_enterprise_buildout", "breakpoints": true },
+    { "idx": 12, "version": "7", "when": 1784937600000, "tag": "0011_production_hardening_phase2", "breakpoints": true },
+    { "idx": 13, "version": "7", "when": 1785024000000, "tag": "0012_ml_governance_storage", "breakpoints": true }
   ]
 }
