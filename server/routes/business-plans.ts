@@ -41,11 +41,14 @@ function tenant(req: Request): TenantContext {
 }
 
 function planScope(context: TenantContext, id?: number): SQL {
-  const base =
+  const base: SQL =
     context.scope === "organization" && context.organizationId
       ? eq(businessPlans.organizationId, context.organizationId)
-      : and(eq(businessPlans.userId, context.userId), isNull(businessPlans.organizationId));
-  return id === undefined ? base : and(eq(businessPlans.id, id), base);
+      : and(
+          eq(businessPlans.userId, context.userId),
+          isNull(businessPlans.organizationId),
+        )!;
+  return id === undefined ? base : and(eq(businessPlans.id, id), base)!;
 }
 
 export function registerBusinessPlanRoutes(app: Express): void {
