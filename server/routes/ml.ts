@@ -3,7 +3,7 @@ import { z } from "zod";
 import { asyncHandler } from "../lib/async-handler";
 import { sendOk } from "../lib/api-response";
 import { validateBody } from "../middleware/validate";
-import { requireAuth, requireAdminOrDeveloper } from "../middleware/auth";
+import { requireAuth, requireOperationsAccess } from "../middleware/auth";
 import { predictWithMlService } from "../services/ml-predictor-client";
 import { isFeatureEnabled } from "../env";
 
@@ -57,7 +57,7 @@ export function registerMlRoutes(app: Express): void {
 
   app.get(
     "/api/admin/ml/health",
-    requireAdminOrDeveloper,
+    requireOperationsAccess,
     asyncHandler(async (_req: Request, res: Response) => {
       const baseUrl = process.env.ML_SERVICE_URL;
 
