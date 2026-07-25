@@ -26,7 +26,7 @@ spec:
         ventureguide.io/release-sha: {{ .Values.env.RELEASE_SHA | quote }}
         ventureguide.io/model-artifact-sha256: {{ .Values.ml.artifactSha256 | quote }}
     spec:
-      serviceAccountName: {{ include "ventureguide.fullname" . }}-ml
+      serviceAccountName: {{ include "ventureguide.serviceAccountName" (list . "ml") }}
       automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
@@ -37,7 +37,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: ml
-          image: {{- if .Values.ml.image.digest }} "{{ .Values.ml.image.repository }}@{{ .Values.ml.image.digest }}" {{- else }} "{{ .Values.ml.image.repository }}:{{ .Values.ml.image.tag | default .Chart.AppVersion }}" {{- end }}
+          image: {{ include "ventureguide.mlImage" . | quote }}
           imagePullPolicy: {{ .Values.ml.image.pullPolicy }}
           ports:
             - name: http
