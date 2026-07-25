@@ -10,25 +10,18 @@ import { captureException, captureMessage } from './lib/observability';
 import { hashPassword } from './lib/passwords';
 
 /**
- * Cheap early-out: if any user row already exists, skip the seed entirely.
- * In production with autoscaling this avoids re-bcrypting on every pod
- * boot. The first deploy still runs the full seed; subsequent boots are
- * a single SELECT.
+ * Development-only convenience seeding.
  *
- * Note: checks for existing *rows*, not migration state. An empty table
- * (schema applied, zero rows) correctly returns false so the seed runs.
+ * Production administrator creation is intentionally handled by the one-time
+ * `npm run bootstrap:admin` invitation flow. The web process must never create
+ * known privileged usernames or shared-password accounts during startup.
  */
-async function hasExistingUsers(): Promise<boolean> {
-  const [row] = await db.select({ id: users.id }).from(users).limit(1);
-  return Boolean(row);
-}
-
 export async function ensureDefaultUsers() {
-  if (await hasExistingUsers()) {
+  if (process.env.NODE_ENV === 'production') {
     captureMessage(
-      "info",
-      "seed-users",
-      "Users already exist — skipping default-user seed.",
+      'info',
+      'seed-users',
+      'Production default-user seeding is disabled; use bootstrap:admin.',
     );
     return;
   }
@@ -38,12 +31,11 @@ export async function ensureDefaultUsers() {
     captureMessage(
       'info',
       'seed-users',
-      `Skipping default user seeding: ${DEFAULT_USERS_PASSWORD_ENV} is not configured.`,
+      `Skipping development user seeding: ${DEFAULT_USERS_PASSWORD_ENV} is not configured.`,
     );
     return;
   }
 
-  // All default users share the same password by design — hash once and reuse.
   const hashedPassword = await hashPassword(password);
 
   for (const userData of USERS_TO_CREATE) {
@@ -96,10 +88,10 @@ export async function ensureDefaultUsers() {
 }
 
 if (process.argv[1]?.includes('seed-users')) {
-  console.log('Seeding users...');
+  console.log('Seeding development users...');
   ensureDefaultUsers()
     .then(() => {
-      console.log('Users seeded successfully');
+      console.log('Development user seeding completed');
       process.exit(0);
     })
     .catch((err) => {
