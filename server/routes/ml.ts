@@ -5,11 +5,13 @@ import { sendOk } from "../lib/api-response";
 import { validateBody } from "../middleware/validate";
 import { requireAuth, requireAdminOrDeveloper } from "../middleware/auth";
 import { predictWithMlService } from "../services/ml-predictor-client";
+import { isFeatureEnabled } from "../env";
 
 const mlPredictSchema = z.object({
   purpose: z.string().default("funding_readiness"),
   features: z.record(z.unknown()).default({}),
   shadow: z.boolean().default(true),
+  requestId: z.string().optional(),
 });
 
 export function registerMlRoutes(app: Express): void {
@@ -19,8 +21,37 @@ export function registerMlRoutes(app: Express): void {
     validateBody(mlPredictSchema),
     asyncHandler(async (req: Request, res: Response) => {
       const parsed = mlPredictSchema.parse(req.body);
-      const result = await predictWithMlService(parsed);
-      return sendOk(res, result, result.ok ? 200 : 202);
+      const productionMl = isFeatureEnabled("productionMl");
+      const userId = req.session.userId;
+      const rawOrganizationId = req.headers["x-organization-id"];
+      const organizationId = Array.isArray(rawOrganizationId)
+        ? rawOrganizationId[0]
+        : rawOrganizationId;
+      const result = await predictWithMlService({
+        purpose: parsed.purpose,
+        features: parsed.features,
+        shadow: productionMl ? parsed.shadow : true,
+        request_id: parsed.requestId,
+        subject_user_id: userId,
+        organization_id: organizationId,
+        context: {
+          source: "ventureguide-api",
+          productionMlEnabled: productionMl,
+          requestId: (req as Request & { requestId?: string }).requestId,
+        },
+      });
+      return sendOk(
+        res,
+        {
+          ...result,
+          policy: {
+            advisoryOnly: true,
+            underwritingProhibited: true,
+            productionMlEnabled: productionMl,
+          },
+        },
+        result.ok ? 200 : 202,
+      );
     }),
   );
 
@@ -34,22 +65,25 @@ export function registerMlRoutes(app: Express): void {
         return sendOk(res, {
           configured: false,
           status: "disabled",
+          productionMlEnabled: isFeatureEnabled("productionMl"),
         });
       }
 
       try {
-        const response = await fetch(`${baseUrl.replace(/\/$/, "")}/health`);
+        const response = await fetch(`${baseUrl.replace(/\/$/, "")}/ready`);
         const data = await response.json();
 
         return sendOk(res, {
           configured: true,
           status: response.ok ? "ok" : "degraded",
+          productionMlEnabled: isFeatureEnabled("productionMl"),
           data,
         });
       } catch (error) {
         return sendOk(res, {
           configured: true,
           status: "unreachable",
+          productionMlEnabled: isFeatureEnabled("productionMl"),
           error: error instanceof Error ? error.message : String(error),
         });
       }
