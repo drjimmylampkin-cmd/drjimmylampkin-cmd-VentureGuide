@@ -183,7 +183,7 @@ const illustrationLabels: Record<IllustrationKind, string> = {
 
 function FeatureIllustration({ kind }: { kind: IllustrationKind }) {
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-brand-200/70 bg-brand-50 p-5 shadow-2xl shadow-brand-900/10 dark:border-brand-800/70 dark:bg-brand-950/30">
+    <div className="relative overflow-hidden rounded-3xl border border-brand-200/70 bg-brand-50 p-5 shadow-2xl shadow-brand-900/10 dark:border-brand-800/70 dark:bg-brand-900/30">
       <div className="absolute -right-16 -top-16 h-48 w-48 rounded-full bg-brand-300/40 blur-3xl dark:bg-brand-700/30" />
       <div className="absolute -bottom-20 -left-12 h-48 w-48 rounded-full bg-brand-500/20 blur-3xl" />
       <svg
@@ -347,7 +347,7 @@ function FeatureShowcase({ feature, index }: { feature: Feature; index: number }
             {feature.eyebrow}
           </span>
           {feature.badge && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-bold text-brand-800 dark:border-brand-800 dark:bg-brand-950/50 dark:text-brand-200">
+            <span className="inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-3 py-1 text-xs font-bold text-brand-800 dark:border-brand-800 dark:bg-brand-900/50 dark:text-brand-200">
               {feature.badge.includes("Pro") && <Crown className="h-3.5 w-3.5" />}
               {feature.badge}
             </span>
@@ -418,9 +418,9 @@ export default function Features() {
         }}
       />
 
-      <section className="relative isolate overflow-hidden border-b border-brand-100 bg-white pb-24 pt-20 sm:pb-28 sm:pt-24 dark:border-brand-950 dark:bg-slate-950">
+      <section className="relative isolate overflow-hidden border-b border-brand-100 bg-white pb-24 pt-20 sm:pb-28 sm:pt-24 dark:border-brand-900 dark:bg-slate-950">
         <div className="absolute inset-0 -z-10">
-          <div className="absolute left-1/2 top-0 h-[34rem] w-[70rem] -translate-x-1/2 rounded-full bg-brand-100/70 blur-3xl dark:bg-brand-950/70" />
+          <div className="absolute left-1/2 top-0 h-[34rem] w-[70rem] -translate-x-1/2 rounded-full bg-brand-100/70 blur-3xl dark:bg-brand-900/70" />
           <div className="absolute -right-32 top-32 h-80 w-80 rounded-full bg-brand-300/30 blur-3xl dark:bg-brand-800/20" />
         </div>
         <div className="container mx-auto max-w-6xl px-4 text-center">
@@ -450,7 +450,7 @@ export default function Features() {
               <Button
                 size="lg"
                 variant="outline"
-                className="w-full rounded-xl border-slate-300 bg-white/80 px-7 text-slate-900 hover:border-brand-300 hover:bg-brand-50 sm:w-auto dark:border-slate-700 dark:bg-slate-900/80 dark:text-white dark:hover:bg-brand-950"
+                className="w-full rounded-xl border-slate-300 bg-white/80 px-7 text-slate-900 hover:border-brand-300 hover:bg-brand-50 sm:w-auto dark:border-slate-700 dark:bg-slate-900/80 dark:text-white dark:hover:bg-brand-900"
               >
                 View Pricing
                 <ArrowRight className="ml-2 h-5 w-5" aria-hidden="true" />
@@ -511,7 +511,7 @@ export default function Features() {
                 href={feature.href}
                 className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:-translate-y-1 hover:border-brand-300 hover:shadow-xl hover:shadow-brand-900/5 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-brand-700"
               >
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-100 text-brand-700 transition-colors group-hover:bg-brand-600 group-hover:text-white dark:bg-brand-950 dark:text-brand-300">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-100 text-brand-700 transition-colors group-hover:bg-brand-600 group-hover:text-white dark:bg-brand-900 dark:text-brand-300">
                   <feature.icon className="h-6 w-6" aria-hidden="true" />
                 </div>
                 <h3 className="mt-5 text-xl font-bold text-slate-950 dark:text-white">
