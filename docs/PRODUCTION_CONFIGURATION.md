@@ -167,6 +167,16 @@ npm run provision:deployment-smoke
 
 Store its generated password in the protected GitHub Environment. It is machine-only and has read-only release/operations permissions. Rotate it on a fixed schedule and alert on interactive use outside deployment windows.
 
+## Known migration-history preflight
+
+Before the first release containing hash-based migration-history verification,
+run the guarded procedure in
+[`MIGRATION_HISTORY_REPAIR.md`](./ops/MIGRATION_HISTORY_REPAIR.md). The command
+is dry-run-first, supports only the reviewed `0009_stripe_events` orphan, and
+attests the existing schema before writing the missing Drizzle bookkeeping row.
+Do this while the current release remains live, then run the normal migration
+Job and deploy.
+
 ## Verification sequence
 
 1. Restore GitHub Actions authorization and run the diagnostic workflow.

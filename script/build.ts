@@ -54,6 +54,7 @@ async function buildAll() {
       "worker-actions": "server/workers/action-rollup-worker.ts",
       "worker-outbox": "server/workers/outbox-worker.ts",
       migrate: "scripts/run-production-migrations.ts",
+      "repair-migration-history": "scripts/repair-migration-history.ts",
       "bootstrap-admin": "scripts/bootstrap-admin.ts",
       "provision-deployment-smoke": "scripts/provision-deployment-smoke.ts",
     },

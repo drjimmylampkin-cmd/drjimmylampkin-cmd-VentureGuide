@@ -51,7 +51,8 @@
     "worker:outbox:dev": "NODE_ENV=development tsx server/workers/outbox-worker.ts",
     "smoke:production": "tsx scripts/production-smoke-test.ts",
     "smoke:async-workflow": "tsx scripts/async-workflow-smoke-test.ts",
-    "smoke:worker-resilience": "tsx scripts/worker-resilience-smoke.ts"
+    "smoke:worker-resilience": "tsx scripts/worker-resilience-smoke.ts",
+    "db:migrations:repair": "node dist/repair-migration-history.cjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",
