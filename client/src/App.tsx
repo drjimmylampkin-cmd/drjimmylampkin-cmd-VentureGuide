@@ -28,6 +28,7 @@ const Terms = lazy(() => import("@/pages/terms"));
 const AcceptableUse = lazy(() => import("@/pages/acceptable-use"));
 const Dashboard = lazy(() => import("@/pages/dashboard"));
 const Pricing = lazy(() => import("@/pages/pricing"));
+const Features = lazy(() => import("@/pages/features"));
 const ForgotPassword = lazy(() => import("@/pages/forgot-password"));
 const ResetPassword = lazy(() => import("@/pages/reset-password"));
 const Admin = lazy(() => import("@/pages/admin"));
@@ -200,6 +201,7 @@ function Router() {
       <Route path="/tools/name-generator" component={NameGenerator} />
       <Route path="/checklist" component={Checklist} />
       <Route path="/partners" component={Partners} />
+      <Route path="/features" component={Features} />
       <Route path="/pricing" component={Pricing} />
       <Route path="/dashboard">
         <ProtectedRoute component={Dashboard} />
