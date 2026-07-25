@@ -53,3 +53,14 @@ The command supports only the reviewed `0009_stripe_events` repair. It takes an
 advisory transaction lock, rejects any other historical gap or timestamp
 conflict, and verifies the table, columns, primary key, and index before adding
 the exact migration hash and journal timestamp.
+
+## Hash-based verification (2026-07 hardening)
+
+The startup verifier now checks that every migration file's sha256 exists in
+`drizzle.__drizzle_migrations` (set membership, not count). Two durable lessons:
+- **Editing an already-applied migration file orphans its bookkeeping row** — the stored hash no
+  longer matches the file, and the verifier reports it as a "history gap" even though the schema is
+  fine. Dev hit this on 7 early files that were reformatted upstream after application.
+- **Dev-side fix**: align rows to the current manifest with UPDATEs inside one transaction guarded by
+  a DO-block that RAISEs (auto-rollback) unless all (hash, created_at) pairs match the journal
+  exactly. Never do this on production — prod uses the guarded repair tool / migration job only.

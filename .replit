@@ -39,6 +39,10 @@ waitForPort = 5000
 localPort = 5000
 externalPort = 80
 
+[[ports]]
+localPort = 5001
+externalPort = 3000
+
 [postMerge]
 path = "scripts/post-merge.sh"
 timeoutMs = 120000
@@ -47,3 +51,15 @@ timeoutMs = 120000
 deploymentTarget = "autoscale"
 run = ["node", "./dist/index.cjs"]
 build = ["npm", "run", "build"]
+
+[userenv]
+
+[userenv.production]
+ALLOWED_ORIGINS = "https://bizventureguide.com,https://cmd-venture-guide.replit.app"
+FEATURE_AUTONOMOUS_AGENTS = "false"
+FEATURE_COMPLEX_ORGANIZATIONS = "false"
+FEATURE_LIVE_FILINGS = "false"
+FEATURE_PRODUCTION_ML = "false"
+LOG_FORMAT = "json"
+MFA_ENFORCE_PRIVILEGED = "true"
+RELEASE_SHA = "d2115c7fdd05805b5581e92c2be651bc51a7a4a4"

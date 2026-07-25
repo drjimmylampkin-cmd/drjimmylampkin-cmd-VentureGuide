@@ -3,3 +3,4 @@
 - [Vite dev CSP & Replit proxy](vite-dev-csp-and-proxy.md) — nonce CSP blanks dev; trust proxy must be 1 even in dev; dev CORS must allow localhost — ES-module requests send Origin.
 - [Tailwind v4 theme tokens](tailwind-v4-theme-tokens.md) — @theme colors must be complete CSS colors; bare "R G B" triplets silently render transparent; conflict markers in @theme crash dev.
 - [Replit Git-pane sync](git-sync-and-replit-autopull.md) — workspace auto pull --rebase races agent git ops and can drop local picks as "empty"; check reflog when state shifts; gitsafe-backup keeps pre-sync tips.
+- [Production release procedure](production-release-procedure.md) — publish via pre-deploy migrate job; REDIS_URL + 3 secrets required; RELEASE_SHA per release; in-app prod migrations are boot-fatal.
