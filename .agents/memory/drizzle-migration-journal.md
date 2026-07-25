@@ -33,3 +33,15 @@ Pending migrations 0007–0010 (and 0009_stripe_events) all use
 so applying their SQL directly via executeSql is safe and re-runnable.
 **Do NOT use `drizzle-kit push`** here — it prompts interactively on rename
 ambiguity (e.g. session→action_events) and risks data loss.
+
+## Count-based startup verifier makes the orphan fatal
+The startup flow now counts `drizzle.__drizzle_migrations` rows against journal
+entries and refuses to boot when behind ("Database schema is behind the
+application release"). Because `migrate()` compares only max(created_at), an
+orphaned historical row is invisible to it — the count check throws while
+migrate() applies nothing.
+**Repair:** confirm the migration's objects already exist in the DB, then
+insert the missing bookkeeping row: `INSERT INTO drizzle.__drizzle_migrations
+(hash, created_at) VALUES (sha256-hex-of-file, journal-when)`. Drizzle's hash
+is the plain sha256 of the .sql file. The production DB likely carries the
+same orphan and needs the same repair before the next deploy.

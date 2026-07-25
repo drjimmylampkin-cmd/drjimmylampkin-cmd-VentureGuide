@@ -27,3 +27,17 @@ still ignores spoofed XFF entries beyond Replit's proxy.
 **Why:** a prior version gated this to production only (`? 1 : false`),
 assuming dev talks to the browser directly. That assumption is false on Replit;
 the dev preview is proxied too.
+
+## Dev CORS must allow localhost origins
+Browsers attach an `Origin` header to ES-module requests (`<script
+type="module">`), so the dev server's CORS allowlist sees
+`Origin: http://127.0.0.1:5000` from local/headless previews. If the dev
+allowlist only covers `*.replit.dev`/`*.replit.app`, module requests like
+`/src/main.tsx` and `/@react-refresh` fail 500 "Not allowed by CORS" and the
+page renders blank — while curl (no Origin header) still returns 200, which
+makes it look healthy.
+**Fix in place (server/index.ts):** non-production also allows hostnames
+`localhost` and `127.0.0.1`.
+**How to apply:** blank dev page + "Not allowed by CORS" in server logs →
+re-check this allowance survived refactors and merges (it has been silently
+reverted by a merge once).

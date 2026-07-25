@@ -77,7 +77,10 @@ const isAllowedOrigin = (origin: string): boolean => {
     const url = new URL(origin);
     if (
       runtimeEnv.NODE_ENV !== "production" &&
-      (url.hostname.endsWith(".replit.dev") || url.hostname.endsWith(".replit.app"))
+      (url.hostname.endsWith(".replit.dev") ||
+        url.hostname.endsWith(".replit.app") ||
+        url.hostname === "localhost" ||
+        url.hostname === "127.0.0.1")
     ) {
       return true;
     }

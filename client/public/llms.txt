@@ -10,6 +10,7 @@ VentureGuide is a free-first business formation platform that helps entrepreneur
 - https://ventureguide.com/compliance — State-specific compliance information, filing fees, and annual report details
 - https://ventureguide.com/documents — Business document library: formation docs, contracts, operations, and finance templates
 - https://ventureguide.com/tools/name-generator — AI-powered business name generator
+- https://ventureguide.com/features — Features overview: formation wizard, name generator, documents, compliance, funding directory, and AI guidance
 - https://ventureguide.com/checklist — Post-formation checklist covering legal, financial, and growth tasks
 - https://ventureguide.com/partners — Recommended business service partners (GoDaddy, Google Workspace, Microsoft, and more)
 

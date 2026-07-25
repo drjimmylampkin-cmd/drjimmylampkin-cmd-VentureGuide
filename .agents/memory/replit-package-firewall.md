@@ -39,3 +39,10 @@ can die (likely OOM) — foreground iterations were more reliable.
 `.npmrc` sets `legacy-peer-deps=true`. Without it, install fails with ERESOLVE:
 the Expo/react-native side wants `@types/react@18` while the root is on
 `@types/react@19`. Treat this as temporary; revisit once peer versions reconcile.
+
+## ETARGET: nonexistent version pins from external commits
+Commits authored outside this workspace (e.g. GitHub-side agents) may pin
+package versions that do not exist (`^3.1.1` when the registry tops out at
+3.1.0), which fails `npm install` with ETARGET. Check
+`npm view <pkg> dist-tags.latest` and correct the pin rather than loosening
+npm settings.
