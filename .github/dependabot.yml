@@ -1,0 +1,84 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Los_Angeles
+    open-pull-requests-limit: 5
+    groups:
+      production-minor-patch:
+        dependency-type: production
+        update-types: [minor, patch]
+      development-minor-patch:
+        dependency-type: development
+        update-types: [minor, patch]
+    labels: [dependencies, javascript]
+    commit-message:
+      prefix: deps
+
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule:
+      interval: weekly
+      day: tuesday
+      time: "06:00"
+      timezone: America/Los_Angeles
+    open-pull-requests-limit: 4
+    groups:
+      mobile-minor-patch:
+        update-types: [minor, patch]
+    labels: [dependencies, mobile]
+    commit-message:
+      prefix: deps-mobile
+
+  - package-ecosystem: pip
+    directory: /ml_service
+    schedule:
+      interval: weekly
+      day: wednesday
+      time: "06:00"
+      timezone: America/Los_Angeles
+    open-pull-requests-limit: 4
+    groups:
+      ml-minor-patch:
+        update-types: [minor, patch]
+    labels: [dependencies, ml]
+    commit-message:
+      prefix: deps-ml
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: thursday
+      time: "06:00"
+      timezone: America/Los_Angeles
+    open-pull-requests-limit: 5
+    labels: [dependencies, github-actions]
+    commit-message:
+      prefix: deps-actions
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: friday
+      time: "06:00"
+      timezone: America/Los_Angeles
+    labels: [dependencies, docker]
+    commit-message:
+      prefix: deps-docker
+
+  - package-ecosystem: docker
+    directory: /ml_service
+    schedule:
+      interval: weekly
+      day: friday
+      time: "06:30"
+      timezone: America/Los_Angeles
+    labels: [dependencies, docker, ml]
+    commit-message:
+      prefix: deps-ml-docker
