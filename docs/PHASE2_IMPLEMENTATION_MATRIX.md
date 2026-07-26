@@ -1,5 +1,7 @@
 # Phase 2 production hardening implementation matrix
 
+> **Historical record:** This is a historical implementation record. It does not establish current release readiness; use [Production readiness](./PRODUCTION_READINESS.md) and exact-SHA artifacts.
+
 | Recommendation | Implemented control | Primary files |
 | --- | --- | --- |
 | Verified CI | expanded Node/Python/E2E/security/container/Helm pipeline | `.github/workflows/ci.yml` |

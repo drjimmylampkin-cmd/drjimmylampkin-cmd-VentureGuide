@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseProductionRedisUrl } from "./lib/production-config";
 
 const optionalString = z.preprocess(
   (value) =>
@@ -92,6 +93,7 @@ if (parsedEnv.data.NODE_ENV === "production") {
   if (!parsedEnv.data.REDIS_URL) {
     throw new Error("REDIS_URL is required in production for distributed authentication protection");
   }
+  parseProductionRedisUrl(parsedEnv.data.REDIS_URL);
   if (parsedEnv.data.DEFAULT_USERS_PASSWORD) {
     throw new Error("DEFAULT_USERS_PASSWORD must not be configured in production; use bootstrap:admin");
   }

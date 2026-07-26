@@ -1,5 +1,7 @@
 # Phase 2 reviewer checklist
 
+> **Historical record:** This is the historical Phase 2 review checklist. It is not a current approval record; use [Production go/no-go](./ops/PRODUCTION_GO_NO_GO.md).
+
 ## Code correctness
 
 - [ ] TypeScript compiles without errors.

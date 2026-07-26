@@ -47,6 +47,7 @@
 
 ## Data protection
 
+- private production Redis using `rediss://`, rotated credentials, and no assumed mutual TLS unless provider-configured
 - no plaintext security tokens in the database
 - no raw MFA secrets outside encrypted factor storage
 - no sensitive demographic values in ML scoring or governed feature audit

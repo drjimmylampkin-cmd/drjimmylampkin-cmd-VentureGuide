@@ -1,163 +1,136 @@
-# VentureGuide release and operations runbook
+# Release and operations runbook
 
-## Release policy
+This runbook applies to one exact candidate SHA. Do not merge, publish, deploy, or repair production from a moving branch reference.
 
-A production release is authorized only when all required checks pass on the exact commit being deployed:
+## 1. Select and freeze the candidate
 
-- Build, test, secure
-- CodeQL JavaScript and TypeScript
-- Dependency review
-- production configuration validation
-- immutable image publication and signing
-- environment approval
+Record:
 
-Direct deployments from a workstation are prohibited. Production receives immutable application and ML image digests produced by GitHub Actions.
+- repository and full candidate SHA;
+- proposed application and ML image digests;
+- release owner and approvers;
+- current production SHA and rollback target;
+- database backup identifier;
+- change window and communication channel.
 
-## Required roles
+Any code change creates a new candidate and invalidates prior exact-SHA evidence.
 
-- **Release approver:** reviews evidence and approves the protected `production` Environment.
-- **Incident commander:** coordinates production incidents and rollback decisions.
-- **Database operator:** reviews migrations and restore evidence.
-- **Model approver:** approves or rejects model promotion; may not be the model author.
-- **Deployment smoke account:** machine-only `deployment_smoke` user with read-only operational access.
+## 2. Verify repository checks
 
-Personal administrator accounts must not be stored as deployment secrets.
+The candidate requires successful GitHub Actions jobs for:
 
-## First production activation
+- TypeScript, ESLint, unit/integration coverage, Python ML tests;
+- production-integrity and route/OpenAPI checks;
+- worker resilience and production-critical Playwright tests;
+- filesystem, secret, dependency, and container scanning;
+- application/operational entry-point builds;
+- container builds and Helm rendering.
 
-1. Restore GitHub Actions authorization and obtain a passing diagnostic run.
-2. Create the component-specific secrets documented in `PRODUCTION_CONFIGURATION.md`.
-3. Run `npm run build` and create the initial administrator invitation:
-   ```bash
-   BOOTSTRAP_ADMIN_USERNAME=... \
-   BOOTSTRAP_ADMIN_EMAIL=... \
-   BOOTSTRAP_BASE_URL=https://ventureguide.example.com \
-   npm run bootstrap:admin
-   ```
-4. Accept the invitation over a trusted channel and enroll TOTP MFA.
-5. Provision the dedicated deployment-smoke account:
-   ```bash
-   SMOKE_ACCOUNT_EMAIL=deployment-smoke@example.com \
-   npm run provision:deployment-smoke
-   ```
-6. Store its generated password in the protected GitHub Environment.
-7. Confirm all launch feature flags remain `false` except those explicitly approved.
-8. Apply branch protection only after the required checks exist.
+A missing check, cancelled run, skipped required job, `startup_failure`, or run with zero jobs is a failure.
 
-## Release sequence
+## 3. Repair production prerequisites
 
-1. CI applies migrations to an isolated PostgreSQL service and runs all verification.
-2. BuildKit builds application and ML images with SBOM and provenance.
-3. Trivy scans source and images for high/critical vulnerabilities, secrets, and misconfiguration.
-4. CI pushes SHA-tagged images to GHCR and resolves immutable digests.
-5. Cosign keyless-signs both digests with GitHub OIDC identity.
-6. The protected production Environment validates every required value.
-7. The deployment endpoint receives the release SHA and immutable digests.
-8. Helm runs the pre-upgrade migration Job under a PostgreSQL advisory lock.
-9. Application pods verify that the database migration journal is current; they do not mutate schema.
-10. Readiness must report the exact release SHA.
-11. The smoke account verifies the application, jobs, worker heartbeats, outbox, ML, and async workflows.
-12. Release metadata records the source SHA and both image digests.
+Before migration or deployment:
 
-## Migration policy
+1. rotate the exposed Redis credential;
+2. configure private TLS `rediss://` access;
+3. configure independent `SESSION_SECRET`, `AUTH_TOKEN_PEPPER`, and `MFA_ENCRYPTION_KEY` values;
+4. confirm protected environment reviewers and deployment identity trust;
+5. confirm rollback integration, smoke identity, monitoring, and communication ownership.
 
-Use expand/contract migrations:
+Never print secret values as evidence.
 
-1. Add backward-compatible tables/columns/indexes.
-2. Deploy code that can operate with both old and new schema.
-3. Backfill data with an observable, restartable worker.
-4. Switch reads and writes after verification.
-5. Remove legacy schema in a later release.
+## 4. Verify backup and restore
 
-Every migration must be reviewed for lock duration, table rewrites, rollback impact, and restore requirements. Destructive migrations require a verified database backup and a maintenance decision.
+Create/confirm a fresh backup, restore it into an isolated environment, and run the checks in [Backup and restore](./ops/BACKUP_RESTORE_RUNBOOK.md). Record the backup identifier, restore target, timestamps, schema version, row-integrity checks, smoke results, and approver.
 
-The migration command is:
+Do not proceed on backup failure, an overdue restore drill, or unresolved integrity differences.
+
+## 5. Preflight and run migrations
+
+Run production migration verification from the release image. If the known `0013` history mismatch is detected, use the guarded [migration history repair](./ops/MIGRATION_HISTORY_REPAIR.md) before the normal migration job.
+
+Then run:
 
 ```bash
-NODE_ENV=production npm run db:migrate:production
+NODE_ENV=production RELEASE_SHA=<candidate-sha> npm run db:migrate:production
 ```
 
-It emits a JSON audit artifact under `migration-artifacts/`.
+Retain the redacted migration artifact. Production web and workers must keep `RUN_MIGRATIONS_IN_APP=false`.
 
-## Worker operations
+## 6. Build and publish immutable artifacts
 
-Durable work uses database leases, heartbeats, idempotency keys, retry scheduling, cancellation requests, checkpoints, and dead-letter state.
+Build application and ML images from the candidate SHA. Produce and retain:
 
-Operational endpoints:
+- image digests;
+- SBOM and provenance attestations;
+- vulnerability scan results;
+- Cosign signatures;
+- rendered Helm manifests;
+- release metadata linking SHA to digests.
 
-- `GET /api/admin/operations/summary`
-- `GET /api/admin/operations/workers`
-- `GET /api/admin/jobs/dead-letter/v2`
-- `GET /api/admin/workflows/:workflowRunId/checkpoints`
-- `GET /api/admin/outbox`
+Deploy digests, never mutable tags.
 
-Administrator-only repair actions:
+## 7. Stage and exercise rollback
 
-- replay a failed job
-- request cancellation
-- replay a failed outbox event
-- prune terminal data under retention policy
+Deploy the same digests to staging and verify:
 
-Never replay a filing, payment, notification, or external-provider action until its idempotency record and provider state have been reviewed.
+- `/api/health`, `/api/ready`, and exact `releaseSha`;
+- authentication, session regeneration, MFA, recovery, and Redis-backed lockout;
+- durable, AI, actions, and outbox worker health;
+- queue lease/timeout/retry/dead-letter behavior;
+- notification delivery and idempotency;
+- Stripe webhook signature and test-mode billing flow;
+- AI disabled/degraded/live provenance;
+- ML health, readiness, audit, and shadow/production mode;
+- cross-tenant denial;
+- asynchronous workflow checkpoints.
 
-## Common worker incidents
+Exercise rollback to the recorded prior digest and confirm schema compatibility.
 
-### Queue is growing and no worker is fresh
+## 8. Approve and deploy
 
-1. Confirm worker Deployments have available replicas.
-2. Read `/api/admin/operations/workers` and pod logs.
-3. Check PostgreSQL connectivity and lease query latency.
-4. Confirm a worker was not excluded by `WORKER_ALLOWED_TYPES`.
-5. Restart only after confirming in-flight lease ownership.
-6. Expired leases are recovered automatically; do not manually set all running jobs to queued.
+Use [Production go/no-go](./ops/PRODUCTION_GO_NO_GO.md). Operations, security, product, and legal/compliance approvals must reference the exact SHA and evidence bundle.
 
-### Job is repeatedly failing
+Trigger the digest-pinned deployment. The deployment must not report success until production returns the exact candidate SHA and all smoke checks pass.
 
-1. Inspect the job error and workflow checkpoints.
-2. Determine whether the failure is transient, validation-related, or a permanent provider rejection.
-3. Correct the cause.
-4. Replay only through the administrative endpoint so attempts and audit history remain intact.
-5. Verify downstream side effects using the idempotency key before replay.
+## 9. Post-deploy verification
 
-### Outbox delivery is delayed
+Verify:
 
-1. Check `GET /api/admin/outbox` metrics.
-2. Confirm webhook endpoint reachability and credentials.
-3. Review the notification event and outbox error.
-4. Restore the provider, then replay only failed events.
+- web liveness/readiness and release header;
+- database and Redis status;
+- all worker readiness endpoints and fresh heartbeats;
+- outbox backlog and failed deliveries;
+- ML service mode/artifact identity;
+- error rate, p95 latency, saturation, and alert delivery;
+- one authenticated critical user journey;
+- one asynchronous workflow.
 
-## Rollback
+Observe for the agreed stabilization window and record the final decision.
 
-Automatic rollback is triggered when post-deployment verification fails. The rollback request contains the failed SHA, target SHA, and workflow run ID.
+## 10. Rollback
 
-Before rolling back after a migration:
+Rollback when exact-SHA readiness, critical smoke tests, migrations, authentication, external delivery, or SLOs fail.
 
-- confirm the previous application version is compatible with the expanded schema;
-- never reverse a data migration by deploying old code alone;
-- use a reviewed roll-forward migration when rollback would destroy data.
+1. disable newly activated feature flags;
+2. invoke the approved rollback integration for the recorded prior digest/SHA;
+3. do not reverse a forward-only migration manually;
+4. restore the database only under the backup/restore incident procedure;
+5. verify the prior release identity and critical paths;
+6. open an incident and retain all evidence.
 
-After rollback:
+## Evidence bundle
 
-1. Verify `/api/ready` reports the target SHA.
-2. Verify workers and ML readiness.
-3. Verify async workflow completion.
-4. Freeze further releases until the incident record is reviewed.
+Store a redacted, access-controlled bundle containing:
 
-## Backup and restore
+- exact SHA and image digests;
+- CI run and job links;
+- scan, SBOM, provenance, and signature references;
+- configuration-gate result;
+- backup/restore and migration artifacts;
+- staging/production smoke output;
+- rollback drill/result;
+- monitoring snapshot;
+- named approvals.
 
-- Run encrypted PostgreSQL backups at least daily and before destructive migrations.
-- Retain point-in-time recovery where supported.
-- Test restoration into an isolated environment at least quarterly.
-- A backup is not considered valid until a restoration test verifies schema, row counts, critical user flows, and audit integrity.
-- Store model artifacts and signatures in versioned immutable object storage; the database registry is not the only copy.
-
-## Feature activation
-
-The following remain off by default:
-
-- `FEATURE_LIVE_FILINGS`
-- `FEATURE_PRODUCTION_ML`
-- `FEATURE_AUTONOMOUS_AGENTS`
-- `FEATURE_COMPLEX_ORGANIZATIONS`
-
-Activation requires a separately reviewed change, staging evidence, rollback procedure, and named business owner. Do not combine a feature activation with unrelated infrastructure or schema changes.

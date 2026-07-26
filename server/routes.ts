@@ -125,22 +125,31 @@ export async function registerRoutes(
   app.get("/api/ready", async (_req: Request, res: Response) => {
     try {
       await db.execute(sql`SELECT 1`);
-      res.json({
-        status: "ready",
-        db: "ok",
-        releaseSha,
-        features: featureStatus(),
-        timestamp: new Date().toISOString(),
-      });
     } catch {
       res.status(503).json({
         status: "degraded",
         db: "error",
+        redis: { status: "unchecked" },
         releaseSha,
         features: featureStatus(),
         timestamp: new Date().toISOString(),
       });
+      return;
     }
+
+    const { checkHealth: checkRedisHealth } = await import("./lib/redis");
+    const redisHealth = await checkRedisHealth();
+    const redisRequired = process.env.NODE_ENV === "production";
+    const redisReady = redisHealth.status === "healthy";
+
+    res.status(redisRequired && !redisReady ? 503 : 200).json({
+      status: redisRequired && !redisReady ? "degraded" : "ready",
+      db: "ok",
+      redis: redisHealth,
+      releaseSha,
+      features: featureStatus(),
+      timestamp: new Date().toISOString(),
+    });
   });
 
   app.get(

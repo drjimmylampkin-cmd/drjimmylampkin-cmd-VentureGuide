@@ -1,86 +1,75 @@
-# VentureGuide Production Go / No-Go Gate
+# Production go/no-go
 
-A production release cannot proceed unless **every** item below is
-true. This is a hard gate, not a guideline. Initial each line during
-the release readiness review and attach this checklist to the release
-ticket.
+**Default decision: NO-GO.** Mark **GO** only for one exact SHA after every blocking item has linked evidence.
 
-## Build & quality
+## Release identity and CI
 
-- [ ] `npm ci --legacy-peer-deps` succeeds on a clean checkout
-- [ ] `npm run check` (TypeScript) succeeds
-- [ ] `npm run lint` succeeds
-- [ ] `npm test` succeeds with no skipped non-quarantined tests
-- [ ] `npm run e2e` succeeds
-- [ ] `npm run quality:all` reports zero production-integrity violations
-- [ ] `npm run build` succeeds
-- [ ] Docker image builds locally and matches CI image SHA
-- [ ] `npm audit --omit=dev` reports zero vulnerabilities
+- [ ] Full candidate SHA recorded
+- [ ] Every required GitHub check passed on that SHA
+- [ ] No required job is absent, skipped, cancelled, or zero-job
+- [ ] Application and ML image digests map to that SHA
+- [ ] SBOM, provenance, scans, and signatures retained
 
-## Security
+## Configuration and security
 
-- [ ] Production `SESSION_SECRET` is set, ≥48 chars, and rotated
-- [ ] Independent `AUTH_TOKEN_PEPPER` is set with ≥32 random characters
-- [ ] Independent `MFA_ENCRYPTION_KEY` is set with ≥32 random characters
-- [ ] `MFA_ENFORCE_PRIVILEGED=true`; privileged-account enrollment is tested
-- [ ] `STRIPE_WEBHOOK_SECRET` is set (the route fails closed otherwise)
-- [ ] `ALLOWED_ORIGINS` contains only production domains
-- [ ] No secrets in source control (`git secrets` clean)
-- [ ] Trivy / dependency scan has no unresolved high or critical findings
-- [ ] All admin routes go through `requireAdminOrDeveloper` (DB-backed
-      role lookup) — no `(req.session as any).userRole` checks remain
-- [ ] Password reset delivery is wired and a smoke email lands in the
-      inbox
-- [ ] HTTPS is enforced at the load balancer
-- [ ] CSP allows only the domains the app actually calls
+- [ ] `NODE_ENV=production`
+- [ ] Independent `SESSION_SECRET`, `AUTH_TOKEN_PEPPER`, and `MFA_ENCRYPTION_KEY`
+- [ ] `MFA_ENFORCE_PRIVILEGED=true`
+- [ ] Exact HTTPS `ALLOWED_ORIGINS`
+- [ ] Redis credential rotated; old credential revoked
+- [ ] `REDIS_URL` is private and uses `rediss://`
+- [ ] Production configuration gate passed without exposing values
+- [ ] Default-user password absent; administrator bootstrap procedure controlled
+- [ ] Deployment-smoke account is restricted and rotated
+- [ ] Stripe, OpenAI, delivery, observability, ML, deploy, and rollback credentials are scoped
 
-## Database
+## Database and recovery
 
-- [ ] All Drizzle migrations reviewed by a DBA
-- [ ] Migration-history dry run reports no unapproved historical gaps
-- [ ] Known `0009_stripe_events` bookkeeping repair completed and re-run reports `already-recorded`
-- [ ] Migrations applied successfully in staging against a copy of prod
-      data
-- [ ] Automated backup enabled (see `BACKUP_RESTORE_RUNBOOK.md`)
-- [ ] **Restore was tested within the last 30 days** — restore-test
-      run number recorded here: ____________
+- [ ] Fresh backup identifier recorded
+- [ ] Restore drill passed in an isolated environment
+- [ ] Migration-history preflight passed
+- [ ] Guarded `0013` history repair completed if required
+- [ ] Production migration job passed and artifact retained
+- [ ] Web and workers verify schema and do not mutate it
+- [ ] Prior release remains schema-compatible for rollback
 
-## Observability
+## Runtime verification
 
-- [ ] `GET /api/health` is monitored externally
-- [ ] `GET /api/ready` is monitored externally
-- [ ] `GET /api/metrics.prom` is scraped by Prometheus / equivalent
-- [ ] 5xx alert configured with a SLO threshold
-- [ ] Latency p95 alert configured per critical route
-- [ ] Error logs route to an external sink (not just stdout)
-- [ ] `ai_runs` table is reachable for ad-hoc admin queries
+- [ ] Web `/api/health` and `/api/ready` pass with exact release SHA
+- [ ] PostgreSQL and Redis are healthy
+- [ ] Durable, AI, actions, and outbox workers are ready with fresh heartbeats
+- [ ] Queue backlog, lease recovery, timeout, retry, and dead-letter checks pass
+- [ ] Notification outbox delivery and idempotency pass
+- [ ] Stripe webhook and billing smoke tests pass in the intended account/mode
+- [ ] AI responses expose disabled/degraded/live provenance
+- [ ] ML mode and artifact identity match the approved configuration
+- [ ] Cross-tenant denial and privileged MFA smoke tests pass
+- [ ] Rollback exercise passed
 
-## AI
+## Monitoring and ownership
 
-- [ ] `GET /api/ai/status` reports `configured: true` in production
-- [ ] `GET /api/admin/ai/runs` returns recent rows — auto-logging from
-      the LLM gateway is verified
-- [ ] Disabled / degraded AI responses are labelled in the UI
-- [ ] Token usage is monitored (per purpose / per day)
-- [ ] Prompt and model versions are documented for each AI surface
-- [ ] Source-verifier gate is exercised by the latest funding /
-      resources refresh run (see `runbook.md`)
+- [ ] On-call owner and escalation path confirmed
+- [ ] 5xx, latency, database, Redis, worker, outbox, Stripe, AI/ML, saturation, backup, and restore-drill alerts tested
+- [ ] Log/metric retention and dashboard URLs recorded
+- [ ] Stabilization window and rollback thresholds agreed
 
-## Business
+## Product and legal
 
-- [ ] Stripe checkout passes the live-mode test plan
-- [ ] Billing portal passes the live-mode test plan
-- [ ] Webhooks tested with the live signing secret
-- [ ] Privacy Policy is published and linked
-- [ ] Terms of Service are published and linked
-- [ ] Support contact is configured and monitored
+- [ ] Live filings remain off unless provider/legal/operational evidence is approved
+- [ ] Compliance/licensing guidance carries official-source verification warnings
+- [ ] Business-plan/funding/ML outputs remain advisory and are not marketed as decisions or guarantees
+- [ ] Privacy, terms, data retention, and support URLs are live
+- [ ] Mobile is assessed separately before store publication
 
-## Sign-off
+## Approval
 
-- [ ] Engineering: Dr. Jimmy Lampkin / assigned engineer
-- [ ] Product: ____________________
-- [ ] Security: ____________________
-- [ ] Operations: ____________________
-- [ ] Business owner: ____________________
+| Role | Name | Decision | Evidence/time |
+| --- | --- | --- | --- |
+| Release owner |  |  |  |
+| Operations |  |  |  |
+| Security |  |  |  |
+| Product |  |  |  |
+| Legal/compliance |  |  |  |
 
-If any line above is unchecked, the release is **No-Go**.
+Any unchecked blocking item means **NO-GO**.
+

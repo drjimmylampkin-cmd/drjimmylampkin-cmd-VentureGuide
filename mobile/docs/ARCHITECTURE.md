@@ -1,144 +1,71 @@
-# VentureGuide Mobile Architecture
+# VentureGuide mobile architecture
 
-## Overview
+## Runtime
 
-`mobile/` is an Expo-managed React Native workspace that complements the main VentureGuide web app. It focuses on a mobile-first entrepreneur experience while reusing shared data, API helpers, and business concepts from the broader monorepo.
+`mobile/` is an Expo-managed React Native application using:
 
-## Technology Stack
+- Expo SDK 51
+- React Native 0.74
+- React 18
+- TypeScript
+- React Navigation
+- TanStack React Query
+- AsyncStorage
+- Expo notifications, file, image, location, linking, sharing, and update modules
 
-- **Framework:** React Native with Expo SDK 51
-- **Language:** TypeScript
-- **Navigation:** React Navigation (`@react-navigation/native`, bottom tabs, native stack)
-- **Server State:** TanStack React Query
-- **Persistence:** AsyncStorage via `StorageService`
-- **Platform Services:** Expo notifications, permissions, and file handling helpers
+The root monorepo also contains React Native dependencies for web/shared tooling; the versions in `mobile/package.json` define the mobile application runtime.
 
-## App Startup Flow
+## Startup and navigation
 
-`App.tsx` is the runtime entry point and currently does four main things:
+`App.tsx` creates the query client, initializes monitoring and notifications, loads lightweight persisted state, and renders the root navigator.
 
-1. Creates the shared React Query client
-2. Initializes mobile monitoring with `initializeMobileMonitoring()`
-3. Starts notifications through `NotificationService.initialize()`
-4. Uses `StorageService` to decide whether to show the animated splash screen before rendering navigation
+The default tabs are Home, Formation, Resources, Funding, and Settings. Additional screen components exist, but code presence does not prove they are reachable or complete. Verify the release candidate navigation graph on both platforms.
 
-## Current Project Structure
+## State and storage
 
-```text
-mobile/
-├── App.tsx
-├── app.json
-├── package.json
-├── src/
-│   ├── navigation/
-│   │   └── RootNavigator.tsx
-│   ├── platform/
-│   │   ├── fileAccess.ts
-│   │   ├── notifications.ts
-│   │   ├── permissions.ts
-│   │   └── storage.ts
-│   ├── screens/
-│   │   ├── HomeScreen.tsx
-│   │   ├── FormationScreen.tsx
-│   │   ├── ResourcesScreen.tsx
-│   │   ├── FundingScreen.tsx
-│   │   ├── SettingsScreen.tsx
-│   │   ├── ChatScreen.tsx
-│   │   ├── ChecklistScreen.tsx
-│   │   ├── ComplianceScreen.tsx
-│   │   ├── DocumentsScreen.tsx
-│   │   ├── PartnersScreen.tsx
-│   │   ├── CompetitorDetailScreen.tsx
-│   │   └── StepDetailScreen.tsx
-│   └── shared/
-│       ├── api.ts
-│       ├── data.ts
-│       ├── monitoring.ts
-│       └── types.ts
-└── docs/
-    ├── ARCHITECTURE.md
-    ├── PLATFORM_TESTING.md
-    └── STORE_OPTIMIZATION.md
-```
-
-## Navigation Model
-
-`src/navigation/RootNavigator.tsx` currently exposes:
-
-### Bottom Tabs
-
-- `Home`
-- `Formation`
-- `Resources`
-- `Funding`
-- `Settings`
-
-### Stack Screens
-
-- `Chat`
-- `CompetitorDetail`
-- `StepDetail`
-
-Additional screens such as checklist, compliance, documents, and partners already exist in `src/screens/` and can be wired into navigation as the mobile experience expands.
-
-## Current Implementation Gaps
-
-- `ChecklistScreen`, `ComplianceScreen`, `DocumentsScreen`, and `PartnersScreen` are present in the codebase but are not yet exposed in the default navigation structure.
-- `DocumentsScreen` currently acts as a web handoff rather than a full native document-generation experience.
-- `SettingsScreen` persists a `darkMode` preference, but the visible toggle remains disabled until app-wide theming support is fully implemented.
-- Production mobile readiness still depends on replacing placeholder EAS and API configuration values in `app.json` and `src/shared/api.ts`.
-
-## Shared vs Platform-Specific Code
-
-### `src/shared/`
-
-| File            | Purpose                                                 |
-| --------------- | ------------------------------------------------------- |
-| `api.ts`        | Platform-aware API client and streaming request helpers |
-| `data.ts`       | Shared business reference data                          |
-| `monitoring.ts` | Mobile monitoring bootstrap helpers                     |
-| `types.ts`      | Shared TypeScript models                                |
-
-### `src/platform/`
-
-| File               | Purpose                                          |
-| ------------------ | ------------------------------------------------ |
-| `storage.ts`       | AsyncStorage wrapper for lightweight persistence |
-| `notifications.ts` | Expo notification setup and handling             |
-| `permissions.ts`   | Device permission utilities                      |
-| `fileAccess.ts`    | File-system and sharing helpers                  |
-
-## State Management Patterns
-
-- **React Query** handles server data caching and retries
-- **Local component state** handles form input, screen UI, and chat interaction state
-- **AsyncStorage** is used for lightweight persistence such as splash-screen status and mobile preferences
+- React Query owns remote/server cache.
+- Component state owns transient UI and form state.
+- AsyncStorage owns lightweight preferences and startup markers.
+- Sensitive durable account/session state belongs to the server. Do not add tokens, MFA secrets, payment data, or generated legal documents to AsyncStorage without a separate threat review.
 
 ## Networking
 
-The mobile app resolves its API base URL in `src/shared/api.ts`:
+`src/shared/api.ts` resolves development hosts for the iOS simulator and Android emulator and uses Expo configuration for release builds. A public hostname in `app.json` is not proof of ownership, TLS, API compatibility, privacy pages, or deep-link association.
 
-- **iOS simulator:** `http://localhost:5000`
-- **Android emulator:** `http://10.0.2.2:5000`
-- **Production:** `Constants.expoConfig?.extra?.apiUrl` with a placeholder fallback URL
+Every network response must preserve product provenance:
 
-This means local mobile development assumes the root VentureGuide server is already running on port `5000`.
+- manual review versus submitted formation;
+- informational compliance/license guidance;
+- disabled/degraded/live AI;
+- heuristic shadow versus governed ML;
+- free/Pro authorization from the server.
 
-## Platform Notes
+The client must not convert a queued, fallback, or manual-review result into a success claim.
 
-- `app.json` defines the iOS bundle ID and Android package as `com.ventureguide.app`
-- Camera, photo library, and location permission messages are configured in Expo app metadata
-- Notification appearance is configured through the `expo-notifications` plugin
-- The app currently uses the Expo managed workflow rather than checked-in native `ios/` or `android/` projects
+## Platform configuration
 
-## Release Path
+`app.json` defines:
 
-Use EAS for preview and production builds:
+- bundle/package identifier `com.ventureguide.app`;
+- camera, photo, location, notification, and biometric-related metadata/permissions;
+- `ventureguide` custom URL scheme;
+- HTTPS app-link/associated-domain intent;
+- API, web, privacy, and terms URLs.
 
-```bash
-cd mobile
-npm run build:ios
-npm run build:android
-```
+Before release, remove permissions not required by the shipping binary and verify current iOS/Android policy. Deep links require corresponding server-hosted association files.
 
-See [PLATFORM_TESTING.md](./PLATFORM_TESTING.md) for validation steps and [STORE_OPTIMIZATION.md](./STORE_OPTIMIZATION.md) for release guidance.
+## Release boundary
+
+Mobile has a separate release decision from the web platform. Required evidence includes:
+
+- exact-commit EAS build artifacts and signing identity;
+- device/simulator matrix;
+- authentication and API compatibility;
+- offline/error/retry behavior;
+- notification/deep-link/file/permission tests;
+- accessibility and privacy review;
+- live support/privacy/terms URLs;
+- staged rollout and rollback plan.
+
+See [Platform testing](./PLATFORM_TESTING.md) and [Store release](./STORE_OPTIMIZATION.md).
+

@@ -78,6 +78,7 @@ Response target: acknowledge during the current operating day.
 
 For suspected credential compromise:
 
+- for Redis, rotate the credential, update all workloads atomically, revoke the old credential, verify TLS `rediss://` connectivity and auth protection, and review access logs;
 - rotate the affected secret and dependent credentials;
 - revoke user sessions and active security-token families;
 - disable bootstrap and deployment-smoke credentials if implicated;

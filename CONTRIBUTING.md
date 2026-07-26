@@ -1,108 +1,82 @@
 # Contributing to VentureGuide
 
-Thank you for your interest in contributing to VentureGuide! This guide covers the conventions and workflows we follow.
+## Set up the repository
 
-## Getting Started
+Use the versions declared by the root package:
 
-1. Fork the repository and clone your fork.
-2. Install dependencies: `npm install --legacy-peer-deps`
-3. Copy `.env.example` to `.env` and configure your local environment.
-4. Push the database schema: `npm run db:push`
-5. Start the dev server: `npm run dev`
-
-## Branch Naming
-
-Use descriptive branch names with a prefix:
-
-- `feat/<short-description>` — new features
-- `fix/<short-description>` — bug fixes
-- `docs/<short-description>` — documentation changes
-- `refactor/<short-description>` — code refactoring
-- `test/<short-description>` — adding or improving tests
-
-## Commit Messages
-
-Follow [Conventional Commits](https://www.conventionalcommits.org/):
-
-```
-feat: add subscription trial period handling
-fix: resolve race condition in AI streaming
-docs: update API versioning strategy
-test: add E2E coverage for wizard flow
-chore: update dependencies
-```
-
-## Code Style
-
-- TypeScript strict mode throughout
-- Prefer named exports over default exports (except React page components)
-- Use Drizzle ORM for all database access — no raw SQL in application code
-- All entity operations go through the `IStorage` interface in `server/storage.ts`
-- Place imports at the top of files; group by external, internal, relative
-- Use existing design tokens from `shared/design-tokens.ts` for styling
-
-## Testing
-
-Before submitting a PR, run the full quality suite:
+- Node.js 24
+- npm 11
+- PostgreSQL and Redis for integration work
+- Python 3.12+ for ML checks
 
 ```bash
-npm run check          # TypeScript type check
-npm test               # Unit and integration tests (vitest)
-npm run quality:all    # Production integrity scanner
-npm run build          # Full build verification
+cp .env.example .env
+npm ci
+npm run db:migrate
+npm run dev
 ```
 
-For E2E tests:
+Use `db:migrate` for reviewed migrations. Do not use `db:push` as a production release procedure.
+
+## Branches and commits
+
+Create a branch from current `main`, for example:
+
+- `feat/<description>`
+- `fix/<description>`
+- `docs/<description>`
+- `refactor/<description>`
+- `test/<description>`
+
+Use focused Conventional Commit-style messages such as `fix: require TLS Redis in production`.
+
+Do not press a Git UI sync button while another Git process is running. Never force-push shared history without explicit owner approval.
+
+## Code and data conventions
+
+- Keep TypeScript strict and validate external input with Zod.
+- Prefer existing shared contracts and design tokens.
+- Use Drizzle for normal data access. Raw SQL is acceptable for reviewed migrations, locking, PostgreSQL-specific operations, and performance-sensitive queries when parameterized and tested.
+- Preserve personal/organization tenant boundaries and add cross-tenant denial tests.
+- Keep external side effects idempotent and use the transactional outbox when a database change and delivery intent must commit together.
+- Expose disabled, degraded, fallback, shadow, provider, and model provenance in capability responses.
+
+## Verification
+
+Run the checks relevant to the change. Before requesting final review, run:
 
 ```bash
-npm run e2e:install    # One-time: install Playwright browsers
-npm run e2e            # Run end-to-end tests
+npm run check
+npm run lint
+npm run test:coverage
+npm run test:ml
+npm run quality:all
+npm run build
 ```
 
-## Pull Request Process
+For production-critical changes also run worker resilience and Playwright acceptance tests:
 
-1. Create a feature branch from `main`.
-2. Make your changes with clear, focused commits.
-3. Ensure all checks pass locally (`npm run check && npm test && npm run build`).
-4. Open a PR against `main` with a descriptive title and body.
-5. CI will run type checks, tests, the integrity scanner, and a build.
-6. Request a review from a maintainer.
-
-## Architecture Decision Records (ADRs)
-
-We document significant architectural decisions in `docs/adr/`. Each ADR follows this template:
-
-### ADR Template
-
-```markdown
-# ADR-NNN: Title
-
-**Status:** Proposed | Accepted | Deprecated | Superseded by ADR-NNN
-**Date:** YYYY-MM-DD
-
-## Context
-What is the issue that we're seeing that is motivating this decision?
-
-## Decision
-What is the change that we're proposing and/or doing?
-
-## Consequences
-What becomes easier or more difficult to do because of this change?
+```bash
+npm run smoke:worker-resilience
+npm run e2e:production
 ```
 
-### Existing ADRs
+A local pass is not release evidence. Required GitHub checks must pass on the exact PR head.
 
-| ADR | Title | Status |
-| --- | ----- | ------ |
-| 001 | Monorepo with shared contracts | Accepted |
-| 002 | Drizzle ORM over Prisma | Accepted |
-| 003 | Session-based auth over JWT | Accepted |
-| 004 | Row-Level Security for tenant isolation | Accepted |
+## Documentation
 
-## Project Structure
+Update canonical documentation whenever behavior, configuration, migration, feature flags, health semantics, external providers, or release procedures change. Start at [docs/README.md](./docs/README.md).
 
-See the [README](./README.md) for the full monorepo layout and developer notes.
+Do not add static test counts or readiness percentages unless they are generated from a retained artifact and identify the exact SHA. Mark design/PR retrospectives as historical so they cannot be confused with current release state.
 
-## Questions?
+## Pull requests
 
-Open an issue or reach out to the maintainers.
+1. Describe the behavior and user/operational impact.
+2. Identify migrations, new secrets, flags, compatibility constraints, and rollback.
+3. Add or update tests and documentation.
+4. Keep controlled features off unless activation evidence is part of the approved change.
+5. Wait for every required check on the exact PR head.
+6. Obtain the required review; do not merge a zero-job or missing-check run.
+
+Significant architectural decisions belong in `docs/adr/`.
+

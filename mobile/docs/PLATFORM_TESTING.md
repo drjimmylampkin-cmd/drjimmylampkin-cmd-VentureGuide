@@ -1,114 +1,68 @@
-# VentureGuide Mobile Testing Guide
+# VentureGuide mobile testing
 
-This repo uses an **Expo managed** mobile app, so the practical testing workflow is a mix of lightweight automated checks and manual smoke testing on iOS and Android.
+The workspace provides ESLint and Jest commands plus Expo development flows. It does not currently contain a committed native end-to-end harness, so manual device evidence is required for a release.
 
-## Current Testing Reality in This Repo
+## Automated checks
 
-Today, the mobile workspace includes:
+```bash
+cd mobile
+npm ci
+npm run lint
+npm test
+```
 
-- `npm run lint` for ESLint checks
-- `npm test` for Jest-based automated tests
-- Expo simulator/device testing through `npm start`, `npm run ios`, and `npm run android`
+From the repository root, also run the root type, test, integrity, and build gates because mobile shares contracts and UI packages.
 
-There is **no committed Detox/Appium/native test harness** in this workspace yet, so this guide focuses on the checks the repo can run today.
+## Development smoke
 
-## Recommended Local Test Flow
-
-### 1) Start the backend
-
-From the repo root:
+Start the API from the root:
 
 ```bash
 npm run dev
 ```
 
-### 2) Start the mobile app
-
-From `mobile/`:
-
-```bash
-npm start
-```
-
-Then open the app in:
-
-- the iOS simulator
-- the Android emulator
-- or Expo Go on a physical device
-
-### 3) Run automated checks
+Then start Expo:
 
 ```bash
 cd mobile
-npm run lint
-npm test
+npm start
 ```
 
-## Core Smoke Test Checklist
+Verify on iOS and Android:
 
-Run this checklist before shipping meaningful mobile changes:
+- startup, splash, navigation, resume, and back behavior;
+- formation and every reachable screen;
+- login/session expiry/logout and authorization errors;
+- API loading, timeout, offline, retry, and malformed-response behavior;
+- persistence without sensitive-data leakage;
+- notifications and permission denial/re-enable paths;
+- deep links, external links, document/file sharing, and image/location flows;
+- large fonts, screen readers, color contrast, keyboard, and safe areas;
+- provenance for manual review, informational guidance, AI mode, and ML mode.
 
-```text
-□ App launches without crashing
-□ Splash screen shows once and then transitions cleanly
-□ Bottom-tab navigation works (Home, Formation, Resources, Funding, Settings)
-□ Chat screen opens and returns streaming content correctly
-□ Funding/resources screens render and external links open
-□ Formation flow navigation works from step to step
-□ Stored values persist correctly through app restarts where expected
-□ Notification initialization does not block startup
-□ API errors surface clearly instead of failing silently
-```
+## Release matrix
 
-## Current Gap-Specific Checks
+Record OS/device versions, binary build identifiers, release commit, API release SHA, tester, and result. Include at least:
 
-```text
-□ Confirm the currently hidden checklist/compliance/documents/partners screens are either intentionally not exposed or fully wired before release
-□ Verify the documents flow clearly hands users off to the web app if native generation is still unavailable
-□ Verify the dark-mode toggle remains disabled unless full theming support is actually shipped
-□ Replace placeholder `expo.extra.apiUrl` and EAS project identifiers before preview or production builds
-```
+- current and previous supported iOS major version;
+- current and previous supported Android API level;
+- small and large phone layouts;
+- one physical device per platform;
+- clean install and upgrade from the previous release;
+- background/resume and network transition.
 
-## iOS-Specific Checks
+Expo Go is not sufficient release evidence. Test signed preview/store binaries because permissions, updates, links, signing, and native configuration differ.
 
-```text
-□ Verify `http://localhost:5000` connectivity from the iOS simulator
-□ Check safe-area spacing on smaller and larger iPhones
-□ Confirm permission prompts use the app.json Info.plist copy
-□ Test dark mode and keyboard behavior on form-heavy screens
-□ Verify external links and file-sharing flows behave correctly
-```
+## Configuration checks
 
-## Android-Specific Checks
+- production API uses HTTPS and returns the expected release;
+- `ventureguide.com` URLs are controlled and live, or release profiles override them;
+- Apple associated-domain and Android asset-link files match the signed identifiers;
+- app permissions match features actually reachable in the candidate;
+- crash/error telemetry is configured without sensitive payloads;
+- EAS project, signing owners, update channel, and rollback path are approved.
 
-```text
-□ Verify `http://10.0.2.2:5000` connectivity from the Android emulator
-□ Confirm back-button behavior on tab and stack screens
-□ Test runtime permission flows for camera/location/file access
-□ Check layout on multiple screen sizes and font scales
-□ Validate notification behavior and background/resume flow
-```
+## Known coverage gap
 
-## What to Test When Editing Specific Areas
+No Detox/Appium/native E2E harness is committed. Add automated critical-journey tests before relying on mobile CI as the primary store gate. Until then, retain the manual matrix and screenshots/logs as release evidence.
 
-| Area changed                       | Minimum validation                                                 |
-| ---------------------------------- | ------------------------------------------------------------------ |
-| `src/shared/api.ts`                | Confirm both iOS and Android can reach the backend                 |
-| `src/platform/notifications.ts`    | Launch test + notification permission flow                         |
-| `src/platform/storage.ts`          | Restart app and confirm persisted values still load                |
-| `src/navigation/RootNavigator.tsx` | Tab switching + stack navigation on both platforms                 |
-| Any screen in `src/screens/`       | Manual smoke test of the affected screen plus one neighboring flow |
-
-## Pre-Release Checklist
-
-Before building a store candidate, also verify:
-
-1. The root API is reachable from a device or preview environment
-2. `expo.extra.apiUrl` points at the correct production backend
-3. App icons, splash assets, and notification icon files exist and render correctly
-4. Permission copy in `app.json` still matches actual app behavior
-5. `npm run build:ios` and/or `npm run build:android` complete successfully in your release environment
-
-## Future Automation
-
-If the mobile app grows more complex, a good next step is adding a real E2E suite (for example Detox) plus preview-build smoke tests in CI. Until then, the combination of Jest, linting, and manual simulator/device passes is the supported workflow.
