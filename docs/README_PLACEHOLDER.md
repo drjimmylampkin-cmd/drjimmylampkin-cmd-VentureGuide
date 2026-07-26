@@ -1,9 +1,4 @@
-# Phase 2 documentation index
+# Documentation index moved
 
-See:
+This compatibility file is retained for existing links. Use [the documentation index](./README.md).
 
-- `PHASE2_IMPLEMENTATION_MATRIX.md`
-- `RELEASE_AND_OPERATIONS_RUNBOOK.md`
-- `SLOS_AND_INCIDENT_RESPONSE.md`
-- `ML_MODEL_GOVERNANCE.md`
-- `DATA_RETENTION_AND_PRIVACY.md`
