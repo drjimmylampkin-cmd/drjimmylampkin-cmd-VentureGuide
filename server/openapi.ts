@@ -1717,9 +1717,12 @@ export const openApiSpec: OpenAPIV3_1.Document = {
     "/metrics": {
       get: {
         tags: ["System"],
-        summary: "In-memory request/latency metrics snapshot",
-        security: [],
-        responses: { "200": { description: "Metrics snapshot" } },
+        summary: "Protected JSON request/latency metrics snapshot",
+        responses: {
+          "200": { description: "Metrics snapshot" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient operations permissions" },
+        },
       },
     },
     "/metrics.prom": {
