@@ -1,86 +1,117 @@
-# VentureGuide Backup & Restore Runbook
+# Backup and restore runbook
 
-This runbook is the recovery contract for the production database. Keep
-it under source control and update it whenever the recovery procedure
-changes.
+Use this procedure for scheduled restore drills and database-recovery incidents. Production release approval requires a recent successful drill, not only a configured retention value.
 
-## RPO / RTO
+## Scope and ownership
 
-- **RPO (recovery point objective):** 15 minutes for the production
-  database. Acceptable data loss is bounded by point-in-time recovery
-  granularity.
-- **RTO (recovery time objective):** 60 minutes to restore the API
-  and database to ready state.
+Record:
 
-## Backup policy
+- backup provider and account/project;
+- database cluster and region;
+- retention and point-in-time recovery window;
+- encryption key ownership;
+- restore operator, approver, and incident/change reference;
+- target RPO and RTO from [SLOs and incident response](../SLOS_AND_INCIDENT_RESPONSE.md).
 
-- **Full database backup:** daily, retained for 30 days.
-- **WAL / point-in-time recovery:** every 15 minutes where the
-  managed provider supports PITR.
-- **Encryption:** provider-managed encryption at rest. Backup IAM is
-  scoped to the DR role only.
-- **Cross-region copy:** at least one backup per day shipped to a
-  second region.
+## Before a drill
 
-## Restore-test policy
+1. Choose a recent production backup or recovery timestamp.
+2. Create an isolated network and database target with no application write traffic.
+3. Use separate credentials and deny outbound delivery to Stripe, email, AI, and webhooks.
+4. Record the source backup identifier and timestamps.
+5. Confirm enough capacity and the approved deletion/cleanup window for the restored target.
 
-- **Frequency:** monthly. Tracked in the on-call calendar.
-- **Target:** an isolated staging database (never restore over the
-  live production database during a test).
-- **A restore test passes only if all of the following are true:**
-  - Drizzle migrations apply cleanly against the restored DB.
-  - `GET /api/ready` returns `ready` against the restored DB.
-  - `npm test` smoke suite passes (auth, documents, funding, AI status).
-  - Seeded admin login works.
-  - `stripe_events` idempotency table is intact (or intentionally
-    excluded if the restore is a partial schema test).
-  - `ai_runs` table is intact — the audit trail is required for
-    compliance reporting.
+## Restore
 
-## Manual restore procedure (production incident)
+Restore through the database provider’s supported mechanism. Do not copy production credentials into the drill environment.
 
-1. **Freeze deploys** — pause CI/CD, post in the incident channel.
-2. **Capture the current DB identifier and the latest backup
-   timestamp** for the incident timeline.
-3. **Restore the backup to a new database instance.** Do not overwrite
-   the existing production DB until the restore is verified.
-4. **Apply pending migrations** against the restored DB:
-   ```bash
-   DATABASE_URL=$RESTORED_DB_URL npm run db:migrate
-   ```
-5. **Run the readiness smoke** against the restored DB:
-   ```bash
-   DATABASE_URL=$RESTORED_DB_URL npm run check
-   DATABASE_URL=$RESTORED_DB_URL npm test
-   DATABASE_URL=$RESTORED_DB_URL npm run build
-   ```
-6. **Promote the restored DB** by rotating production
-   `DATABASE_URL` to the restored instance and restarting the app
-   pods.
-7. **Verify the public surface:**
-   ```bash
-   curl -i https://<prod-host>/api/ready
-   curl -i https://<prod-host>/api/health
-   ```
-8. **Document the incident** — incident time, decision time, restore
-   point, recovery time, and any data delta in the post-mortem.
+After restore, connect with a read/write drill identity and record:
 
-## Rollback procedure (bad deploy)
+```sql
+SELECT current_database(), current_user, now();
+SELECT extname, extversion FROM pg_extension ORDER BY extname;
+SELECT id, hash, created_at FROM drizzle.__drizzle_migrations ORDER BY id;
+```
 
-1. `kubectl rollout undo deployment/ventureguide --to-revision=<N>`
-2. `kubectl rollout status deployment/ventureguide`
-3. Run `/api/ready` and `/api/metrics.prom` to confirm the prior
-   version is back up.
-4. If the bad deploy ran migrations, evaluate whether a database
-   restore is also required (forward-only migrations may have changed
-   the schema in ways the previous code can't read).
+Redact hostnames, usernames, and sensitive row data from retained output.
 
-## Escalation
+## Migration and schema verification
 
-| Role             | Responsibility                                  |
-| ---------------- | ----------------------------------------------- |
-| On-call Engineer | First responder, triage, mitigate                |
-| DBA              | Performs restore, validates row integrity       |
-| Tech Lead        | Approves the production cutover                 |
-| Infra            | Manages the restored compute / network          |
-| Product          | User communication, status page updates         |
+Build or use the exact candidate image. First run the migration-history preflight. If it identifies the known `0013_production_operating_systems.sql` journal mismatch and the guarded repair proves the schema/hash conditions, use [Migration history repair](./MIGRATION_HISTORY_REPAIR.md).
+
+Then run:
+
+```bash
+NODE_ENV=production RELEASE_SHA=<candidate-sha> npm run db:migrate:production
+```
+
+Do not use `db:push` or manually edit the migration journal.
+
+## Integrity checks
+
+Validate at minimum:
+
+- migration history and required tables/indexes;
+- user, role, email-verification, MFA, and bootstrap state;
+- session-table readability without disclosing session contents;
+- organization membership and entitlement relationships;
+- durable job, checkpoint, lease, and dead-letter state;
+- notification/outbox event relationships;
+- Stripe customer/subscription references;
+- ML model, prediction, feedback, and promotion records;
+- expected row-count ranges and foreign-key/orphan checks.
+
+Use aggregate counts and identifiers in evidence, never sensitive row payloads.
+
+## Application smoke
+
+Run the candidate against the restored target with external side effects disabled. Verify:
+
+- `/api/health` and `/api/ready`;
+- a dedicated restore-smoke login, session regeneration, and logout;
+- privileged MFA policy with a controlled test identity;
+- representative read/write operations;
+- organization cross-tenant denial;
+- one durable asynchronous workflow;
+- worker lease/retry behavior;
+- outbox remains contained and does not contact production providers.
+
+Do not reuse the production deployment-smoke password. Provision a drill-only identity and destroy or rotate it after the exercise.
+
+## Acceptance
+
+A restore drill passes only when:
+
+- restore completes within the RTO;
+- recovered data satisfies the RPO;
+- migration/schema verification passes;
+- integrity checks find no unexplained differences;
+- critical application and worker smoke tests pass;
+- no external production side effect occurs;
+- the operator and approver sign the artifact.
+
+## Evidence record
+
+Store:
+
+- source backup/recovery timestamp;
+- isolated target identifier;
+- start/end time and measured RPO/RTO;
+- candidate SHA and image digest;
+- redacted migration/integrity output;
+- smoke results;
+- deviations and remediation owner;
+- operator and approver;
+- target cleanup confirmation.
+
+## Emergency production recovery
+
+1. Declare an incident and freeze writes when required.
+2. Preserve logs, metrics, release metadata, and the suspected failure timeline.
+3. Select the recovery point with product/data owners.
+4. Restore to a new target where practical; do not overwrite the only recoverable database.
+5. Run the verification above before redirecting traffic.
+6. Rotate any credentials exposed during the incident.
+7. verify the application release SHA, workers, outbox, and external delivery after cutover.
+8. Communicate data-loss bounds and complete the post-incident review.
+
