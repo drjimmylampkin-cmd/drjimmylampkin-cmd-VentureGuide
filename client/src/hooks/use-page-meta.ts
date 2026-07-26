@@ -61,6 +61,7 @@ export function usePageMeta(meta: PageMeta): void {
 
     if (meta.canonical) {
       setCanonical(meta.canonical);
+      setMetaTag("og:url", meta.canonical, true);
     }
 
     return () => {
