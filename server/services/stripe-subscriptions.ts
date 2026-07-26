@@ -498,6 +498,11 @@ export async function applyStripeWebhookEvent(
   event: Stripe.Event,
   stripe?: Stripe,
 ): Promise<{ processed: boolean; entitled?: boolean }> {
+  const subject = await authoritativeWebhookSubject(
+    stripe,
+    event,
+    webhookSubject(event),
+  );
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -517,11 +522,6 @@ export async function applyStripeWebhookEvent(
       return { processed: false };
     }
 
-    const subject = await authoritativeWebhookSubject(
-      stripe,
-      event,
-      webhookSubject(event),
-    );
     const result = subject
       ? await applySubscriptionState(client, subject)
       : undefined;
