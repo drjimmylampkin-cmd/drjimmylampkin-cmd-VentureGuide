@@ -44,3 +44,7 @@ The following files record prior implementation work. They are useful for proven
 
 Never infer a current test count, score, release state, or production deployment from a historical document. Current claims require artifacts for the exact candidate SHA.
 
+
+## Stripe payments
+
+- [Stripe payments runbook](./ops/STRIPE_PAYMENTS_RUNBOOK.md)
