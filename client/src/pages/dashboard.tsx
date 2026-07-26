@@ -68,24 +68,52 @@ const STEP_LABELS = [
 
 export default function Dashboard() {
   const [, setLocation] = useLocation();
-  const { user, loading } = useAuth();
+  const { user, loading, refresh } = useAuth();
   const queryClient = useQueryClient();
   const [upgrading, setUpgrading] = useState(false);
   const [upgradeMessage, setUpgradeMessage] = useState<string | null>(null);
+  const [billingError, setBillingError] = useState<string | null>(null);
 
   const isPro = user ? ["admin", "developer", "pro"].includes(user.role) : false;
 
-  // Detect Stripe redirect query params
+  // Confirm Stripe state on return so a delayed or missed webhook cannot leave
+  // the browser showing stale access.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("upgrade") === "success") {
-      setUpgradeMessage("Payment successful! Your Pro plan is being activated.");
-      window.history.replaceState({}, "", "/dashboard");
-    } else if (params.get("upgrade") === "cancelled") {
-      setUpgradeMessage(null);
-      window.history.replaceState({}, "", "/dashboard");
-    }
-  }, []);
+    if (params.get("upgrade") !== "success") return;
+
+    let cancelled = false;
+    setBillingError(null);
+    setUpgradeMessage("Payment received. Confirming your Pro access...");
+    window.history.replaceState({}, "", "/dashboard");
+
+    void stripeApi
+      .reconcileSubscription()
+      .then(async ({ data }) => {
+        await refresh();
+        if (!cancelled) {
+          setUpgradeMessage(
+            data.entitled
+              ? "VentureGuide Pro is active for your account and organization."
+              : "Your payment is still processing. Refresh shortly; access will update automatically.",
+          );
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setUpgradeMessage(null);
+          setBillingError(
+            error instanceof Error
+              ? error.message.replace(/^\d+:\s*/, "")
+              : "We could not confirm your subscription yet. Please refresh in a moment.",
+          );
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [refresh]);
 
   const handleUpgrade = async () => {
     void trackAction({
@@ -95,11 +123,17 @@ export default function Dashboard() {
       source: "dashboard",
       placement: "dashboard_upgrade_cta",
     });
+    setBillingError(null);
     setUpgrading(true);
     try {
       const { url } = await stripeApi.createCheckoutSession();
       if (url) window.location.href = url;
-    } catch {
+    } catch (error) {
+      setBillingError(
+        error instanceof Error
+          ? error.message.replace(/^\d+:\s*/, "")
+          : "Secure checkout is temporarily unavailable.",
+      );
       setUpgrading(false);
     }
   };
@@ -113,11 +147,17 @@ export default function Dashboard() {
       source: "dashboard",
       placement: "dashboard_billing_cta",
     });
+    setBillingError(null);
     setManagingSubscription(true);
     try {
       const { url } = await stripeApi.createPortalSession();
       if (url) window.location.href = url;
-    } catch {
+    } catch (error) {
+      setBillingError(
+        error instanceof Error
+          ? error.message.replace(/^\d+:\s*/, "")
+          : "Subscription management is temporarily unavailable.",
+      );
       setManagingSubscription(false);
     }
   };
@@ -483,6 +523,19 @@ export default function Dashboard() {
                 <p className="text-sm text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
                   {upgradeMessage}
+                </p>
+              </div>
+            )}
+
+            {billingError && (
+              <div
+                role="alert"
+                className="p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-lg"
+                data-testid="stripe-billing-error"
+              >
+                <p className="text-sm text-red-800 dark:text-red-300 flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  {billingError}
                 </p>
               </div>
             )}
