@@ -19,6 +19,15 @@ test.describe("stripe checkout flow", () => {
     }
   });
 
+  test("cancelled Checkout returns to a clear no-charge state", async ({ page }) => {
+    await page.goto("/pricing?upgrade=cancelled");
+
+    await expect(page.getByTestId("stripe-upgrade-notice")).toContainText(
+      "No charge was made",
+    );
+    await expect(page).toHaveURL(/\/pricing$/);
+  });
+
   test("unauthenticated upgrade redirects to login", async ({ page }) => {
     await page.goto("/pricing");
     const upgradeButton = page.getByRole("button", { name: /upgrade|subscribe|get started|choose/i }).first();

@@ -12,7 +12,8 @@ import { observabilityMiddleware } from "./observability";
 import { correlationIdMiddleware } from "./middleware/correlation-id";
 import { selfHealingAgent } from "./agents/self-healing";
 import { runMigrations } from "stripe-replit-sync";
-import { getStripeSync } from "./stripeClient";
+import { getStripeSync, getUncachableStripeClient } from "./stripeClient";
+import { reconcileAllStripeSubscriptions } from "./services/stripe-subscriptions";
 import { getAllowedOrigins, getEnvironmentWarnings, getLogFormat, runtimeEnv } from "./env";
 import { createCsrfOriginGuard } from "./middleware/csrf";
 import { applyPendingMigrations } from "./lib/migrations";
@@ -428,6 +429,22 @@ app.use((req, res, next) => {
         );
       }
       await stripeSync.syncBackfill();
+
+      const reconciliation = await reconcileAllStripeSubscriptions(
+        await getUncachableStripeClient(),
+      );
+      if (reconciliation.failed.length > 0) {
+        captureMessage(
+          "warn",
+          "stripe.reconciliation",
+          `Stripe startup reconciliation checked ${reconciliation.checked} account(s); ${reconciliation.failed.length} failed and will retry on the next startup or authenticated reconciliation.`,
+        );
+      } else {
+        log(
+          `Stripe startup reconciliation checked ${reconciliation.checked} account(s)`,
+        );
+      }
+
       log("Stripe sync initialized successfully");
     }
   } catch (err) {

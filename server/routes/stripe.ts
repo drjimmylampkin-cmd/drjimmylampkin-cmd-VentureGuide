@@ -1,7 +1,6 @@
 import { captureException, captureMessage } from "../lib/observability";
 import type { Express, Request, Response } from "express";
 import type Stripe from "stripe";
-import { storage } from "../storage";
 import { eventBus } from "../lib/event-bus";
 import { getSessionUserId } from "./auth";
 import { getUserById } from "../auth";
@@ -10,169 +9,103 @@ import {
   getStripePublishableKey,
 } from "../stripeClient";
 import { WebhookHandlers } from "../webhookHandlers";
-import { runtimeEnv } from "../env";
-import { db } from "../db";
-import { stripeEvents } from "@shared/schema";
+import { getAllowedOrigins, runtimeEnv } from "../env";
+import {
+  applyStripeWebhookEvent,
+  ensureStripeCustomer,
+  getOrCreateBillingOrganization,
+  reconcileUserSubscription,
+} from "../services/stripe-subscriptions";
 
 function getRequestOrigin(req: Request): string {
-  const originHeader = req.headers.origin;
-  return Array.isArray(originHeader)
-    ? originHeader[0]
-    : (originHeader ?? `${req.protocol}://${req.get("host")}`);
+  const configuredOrigins = getAllowedOrigins();
+  const requestOrigin = Array.isArray(req.headers.origin)
+    ? req.headers.origin[0]
+    : req.headers.origin;
+  if (requestOrigin && configuredOrigins.includes(requestOrigin)) {
+    return requestOrigin;
+  }
+  return configuredOrigins[0] ?? `${req.protocol}://${req.get("host")}`;
+}
+
+function requestedOrganizationId(req: Request): string | null {
+  const value = req.headers["x-organization-id"];
+  return (Array.isArray(value) ? value[0] : value) ?? null;
 }
 
 async function resolveProPriceId(stripe: Stripe): Promise<string | undefined> {
   if (runtimeEnv.STRIPE_PRO_PRICE_ID) {
-    return runtimeEnv.STRIPE_PRO_PRICE_ID;
+    const configuredPrice = await stripe.prices.retrieve(
+      runtimeEnv.STRIPE_PRO_PRICE_ID,
+    );
+    if (
+      configuredPrice.active &&
+      configuredPrice.type === "recurring" &&
+      configuredPrice.recurring?.interval === "month"
+    ) {
+      return configuredPrice.id;
+    }
+    throw new Error(
+      "STRIPE_PRO_PRICE_ID must reference an active monthly recurring price.",
+    );
   }
 
   const products = await stripe.products.search({
     query: "name:'VentureGuide Pro' AND active:'true'",
   });
+  const product = products.data.find(
+    (candidate) => candidate.metadata.ventureguidePlan === "pro",
+  ) ?? products.data[0];
 
-  if (products.data.length === 0) {
+  if (!product) {
     return undefined;
   }
 
   const prices = await stripe.prices.list({
-    product: products.data[0].id,
+    product: product.id,
     active: true,
     type: "recurring",
+    limit: 100,
   });
 
-  return prices.data.find((price) => price.recurring?.interval === "month")?.id;
+  return prices.data.find(
+    (price) =>
+      price.recurring?.interval === "month" &&
+      price.currency === "usd" &&
+      price.unit_amount === 900,
+  )?.id;
 }
 
-/**
- * Insert the event into stripe_events. If the row already exists we return
- * false to signal "Stripe is re-delivering — skip side effects". This
- * closes the idempotency gap: Stripe retries on any 5xx and may even
- * re-send the same event after a Connect account sync, so applying side
- * effects twice can silently overwrite a user's subscription status.
- */
-async function markEventProcessed(event: Stripe.Event): Promise<boolean> {
-  const rows = await db
-    .insert(stripeEvents)
-    .values({ id: event.id, type: event.type })
-    .onConflictDoNothing({ target: stripeEvents.id })
-    .returning({ id: stripeEvents.id });
-  return rows.length > 0;
-}
-
-async function applyWebhookSideEffects(event: Stripe.Event): Promise<void> {
-  const firstDelivery = await markEventProcessed(event);
-  if (!firstDelivery) {
-    captureMessage(
-      "info",
-      "stripe.webhook",
-      `Skipping duplicate Stripe event ${event.id} (${event.type})`,
-    );
-    return;
-  }
-
-  eventBus.emit("stripe.event", {
-    type: event.type,
-    objectId: event.id,
-  });
-
-  if (event.type === "checkout.session.completed") {
-    const session = event.data.object as Stripe.Checkout.Session;
-    const userId =
-      typeof session.metadata?.userId === "string"
-        ? session.metadata.userId
-        : null;
-    const customerId =
-      typeof session.customer === "string" ? session.customer : null;
-
-    if (userId) {
-      await storage.updateUser(userId, {
-        role: "pro",
-        subscriptionStatus: "active",
-        ...(customerId ? { stripeCustomerId: customerId } : {}),
-      });
-      return;
-    }
-
-    if (customerId) {
-      const user = await storage.getUserByStripeCustomerId(customerId);
-      if (user) {
-        await storage.updateUser(user.id, {
-          role: "pro",
-          subscriptionStatus: "active",
-          stripeCustomerId: customerId,
-        });
-      }
-    }
-
-    return;
-  }
-
+function getStripeErrorMessage(error: unknown, fallback: string): string {
   if (
-    event.type === "customer.subscription.created" ||
-    event.type === "customer.subscription.updated" ||
-    event.type === "customer.subscription.deleted"
+    error instanceof Error &&
+    (error.message.toLowerCase().includes("claim your sandbox") ||
+      error.message.includes("STRIPE_PRO_PRICE_ID"))
   ) {
-    const subscription = event.data.object as Stripe.Subscription;
-    const customerId =
-      typeof subscription.customer === "string" ? subscription.customer : null;
-
-    if (!customerId) return;
-
-    const user = await storage.getUserByStripeCustomerId(customerId);
-    if (!user) return;
-
-    const isActive =
-      event.type !== "customer.subscription.deleted" &&
-      ["active", "trialing", "past_due"].includes(subscription.status);
-
-    await storage.updateUser(user.id, {
-      role: isActive ? "pro" : "user",
-      subscriptionStatus: isActive ? "active" : "inactive",
-      stripeCustomerId: customerId,
-    });
-    return;
+    return error.message;
   }
+  return fallback;
+}
 
-  if (event.type === "invoice.payment_failed") {
-    const invoice = event.data.object as Stripe.Invoice;
-    const customerId =
-      typeof invoice.customer === "string" ? invoice.customer : null;
-
-    if (!customerId) return;
-
-    const user = await storage.getUserByStripeCustomerId(customerId);
-    if (!user) return;
-
-    // Mark the account as past_due so the dashboard can surface a banner,
-    // but keep the user's role as "pro" until the subscription itself is
-    // canceled (Stripe typically retries before firing subscription.deleted).
-    await storage.updateUser(user.id, {
-      subscriptionStatus: "past_due",
-    });
+function statusFromError(error: unknown): number {
+  if (error && typeof error === "object" && "status" in error) {
+    const status = Number((error as { status?: unknown }).status);
+    if (status >= 400 && status < 500) return status;
   }
+  return 500;
 }
 
 export function registerStripeRoutes(app: Express): void {
-  const getStripeErrorMessage = (error: unknown, fallback: string): string => {
-    if (
-      error instanceof Error &&
-      error.message.toLowerCase().includes("claim your sandbox")
-    ) {
-      return error.message;
-    }
-    return fallback;
-  };
-
   app.get("/api/stripe/config", async (_req: Request, res: Response) => {
     try {
       const publishableKey = await getStripePublishableKey();
       res.json({ publishableKey });
     } catch (error) {
       captureException(error, "route.Error getting Stripe config");
-      res.status(500).json({
+      res.status(503).json({
         error: getStripeErrorMessage(
           error,
-          "Failed to get Stripe configuration",
+          "Stripe is temporarily unavailable. Please try again later.",
         ),
       });
     }
@@ -193,50 +126,80 @@ export function registerStripeRoutes(app: Express): void {
         }
 
         const stripe = await getUncachableStripeClient();
+        if (user.stripeCustomerId) {
+          const current = await reconcileUserSubscription(stripe, userId);
+          if (current.entitled) {
+            return res.status(409).json({
+              error:
+                "This account already has an active Pro subscription. Use Manage Subscription instead.",
+            });
+          }
+        }
+
+        const organization = await getOrCreateBillingOrganization(
+          userId,
+          requestedOrganizationId(req),
+        );
+        const customerId = await ensureStripeCustomer(stripe, {
+          userId,
+          email: user.email,
+          stripeCustomerId: user.stripeCustomerId,
+          organizationId: organization.id,
+        });
         const priceId = await resolveProPriceId(stripe);
 
         if (!priceId) {
-          return res.status(500).json({
+          return res.status(503).json({
             error:
-              "Pro plan is not configured yet. Please run the seed script.",
+              "VentureGuide Pro is not configured yet. An administrator must run npm run stripe:seed.",
           });
         }
 
         const origin = getRequestOrigin(req);
-        const customerParams = user.stripeCustomerId
-          ? { customer: user.stripeCustomerId }
-          : { customer_email: user.email };
-
         const trialDays = runtimeEnv.STRIPE_TRIAL_PERIOD_DAYS
-          ? parseInt(runtimeEnv.STRIPE_TRIAL_PERIOD_DAYS, 10)
+          ? Number.parseInt(runtimeEnv.STRIPE_TRIAL_PERIOD_DAYS, 10)
           : undefined;
+        const metadata = {
+          ventureGuideUserId: userId,
+          ventureGuideOrganizationId: organization.id,
+        };
 
-        const session = await stripe.checkout.sessions.create({
-          ...customerParams,
-          mode: "subscription",
-          line_items: [{ price: priceId, quantity: 1 }],
-          success_url: `${origin}/dashboard?upgrade=success`,
-          cancel_url: `${origin}/pricing?upgrade=cancelled`,
-          metadata: { userId },
-          allow_promotion_codes: true,
-          ...(trialDays && trialDays > 0
-            ? { subscription_data: { trial_period_days: trialDays } }
-            : {}),
-        });
+        const session = await stripe.checkout.sessions.create(
+          {
+            customer: customerId,
+            client_reference_id: userId,
+            mode: "subscription",
+            line_items: [{ price: priceId, quantity: 1 }],
+            success_url: `${origin}/dashboard?upgrade=success&session_id={CHECKOUT_SESSION_ID}`,
+            cancel_url: `${origin}/pricing?upgrade=cancelled`,
+            metadata,
+            subscription_data: {
+              metadata,
+              ...(trialDays && trialDays > 0
+                ? { trial_period_days: trialDays }
+                : {}),
+            },
+            allow_promotion_codes: false,
+            billing_address_collection: "auto",
+          },
+          {
+            idempotencyKey: `ventureguide-checkout-${userId}-${priceId}`,
+          },
+        );
 
         if (!session.url) {
           return res
-            .status(500)
-            .json({ error: "Stripe checkout did not return a URL" });
+            .status(502)
+            .json({ error: "Stripe Checkout did not return a redirect URL." });
         }
 
         return res.json({ url: session.url });
       } catch (error) {
         captureException(error, "route.Error creating checkout session");
-        return res.status(500).json({
+        return res.status(statusFromError(error)).json({
           error: getStripeErrorMessage(
             error,
-            "Failed to create checkout session",
+            "Unable to start secure checkout. Please try again later.",
           ),
         });
       }
@@ -256,10 +219,11 @@ export function registerStripeRoutes(app: Express): void {
         if (!user?.stripeCustomerId) {
           return res
             .status(400)
-            .json({ error: "No active subscription found" });
+            .json({ error: "No Stripe subscription was found for this account." });
         }
 
         const stripe = await getUncachableStripeClient();
+        await reconcileUserSubscription(stripe, userId);
         const portalSession = await stripe.billingPortal.sessions.create({
           customer: user.stripeCustomerId,
           return_url: `${getRequestOrigin(req)}/dashboard`,
@@ -268,11 +232,33 @@ export function registerStripeRoutes(app: Express): void {
         return res.json({ url: portalSession.url });
       } catch (error) {
         captureException(error, "route.Error creating customer portal session");
-        return res.status(500).json({
+        return res.status(503).json({
           error: getStripeErrorMessage(
             error,
-            "Failed to create customer portal session",
+            "Unable to open subscription management. Please try again later.",
           ),
+        });
+      }
+    },
+  );
+
+  app.post(
+    "/api/stripe/reconcile",
+    async (req: Request, res: Response) => {
+      const userId = getSessionUserId(req);
+      if (!userId) {
+        return res.status(401).json({ error: "You must be logged in" });
+      }
+
+      try {
+        const stripe = await getUncachableStripeClient();
+        const result = await reconcileUserSubscription(stripe, userId);
+        return res.json({ data: result });
+      } catch (error) {
+        captureException(error, "route.Error reconciling Stripe subscription");
+        return res.status(503).json({
+          error:
+            "We could not confirm your subscription yet. Your payment is safe; please refresh in a moment.",
         });
       }
     },
@@ -289,52 +275,66 @@ export function registerStripeRoutes(app: Express): void {
       return res.status(400).json({ error: "Missing raw request body" });
     }
 
+    const webhookSecret = runtimeEnv.STRIPE_WEBHOOK_SECRET;
+    if (!webhookSecret) {
+      captureMessage(
+        "error",
+        "stripe.webhook",
+        "Rejecting Stripe webhook because STRIPE_WEBHOOK_SECRET is not configured.",
+      );
+      return res.status(503).json({
+        error: "Stripe webhook signing secret is not configured.",
+      });
+    }
+
     const signature = Array.isArray(sig) ? sig[0] : sig;
+    let event: Stripe.Event;
+    let stripe: Stripe;
+    try {
+      stripe = await getUncachableStripeClient();
+      event = stripe.webhooks.constructEvent(
+        rawBody,
+        signature,
+        webhookSecret,
+      );
+    } catch {
+      return res
+        .status(400)
+        .set("Retry-After", "0")
+        .json({ error: "Invalid webhook signature" });
+    }
 
     try {
       await WebhookHandlers.processWebhook(rawBody, signature);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Unknown error";
-      captureMessage("warn", "stripe.webhook", `StripeSync skipped (non-Replit env): ${message}`);
-    }
-
-    // Verify signature before applying side effects to prevent spoofed webhooks
-    let event: Stripe.Event;
-    const webhookSecret = runtimeEnv.STRIPE_WEBHOOK_SECRET;
-    if (webhookSecret) {
-      try {
-        const stripe = await getUncachableStripeClient();
-        event = stripe.webhooks.constructEvent(rawBody, signature, webhookSecret);
-      } catch {
-        return res.status(400).set("Retry-After", "0").json({ error: "Invalid webhook signature" });
-      }
-    } else {
-      // Fail closed in production. Even if env validation should have
-      // caught the missing secret at boot, the webhook endpoint itself
-      // must refuse to apply side effects from an unsigned payload —
-      // spoofed events could promote a user to Pro or hand out credits.
-      if (runtimeEnv.NODE_ENV === "production") {
-        captureMessage(
-          "error",
-          "stripe.webhook",
-          "Rejecting Stripe webhook in production because STRIPE_WEBHOOK_SECRET is not configured.",
-        );
-        return res.status(500).json({
-          error: "Stripe webhook signing secret is not configured.",
-        });
-      }
-      try {
-        event = JSON.parse(rawBody.toString("utf8")) as Stripe.Event;
-      } catch {
-        return res.status(400).set("Retry-After", "0").json({ error: "Invalid webhook payload" });
-      }
+    } catch (error) {
+      captureMessage(
+        "warn",
+        "stripe.webhook",
+        `StripeSync mirror skipped; application side effects will continue: ${
+          error instanceof Error ? error.message : "unknown error"
+        }`,
+      );
     }
 
     try {
-      await applyWebhookSideEffects(event);
+      const result = await applyStripeWebhookEvent(event, stripe);
+      if (!result.processed) {
+        captureMessage(
+          "info",
+          "stripe.webhook",
+          `Skipping duplicate Stripe event ${event.id} (${event.type})`,
+        );
+      } else {
+        eventBus.emit("stripe.event", {
+          type: event.type,
+          objectId: event.id,
+        });
+      }
     } catch (error) {
-      captureException(error, "route.Error applying Stripe webhook side effects");
-
+      captureException(
+        error,
+        "route.Error applying Stripe webhook side effects",
+      );
       return res.status(500).json({
         received: false,
         error: "Stripe webhook side effects failed; retry requested.",

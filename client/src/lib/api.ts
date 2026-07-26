@@ -405,6 +405,15 @@ export const wizardApi = {
 
 // ─── Stripe ───────────────────────────────────────────────────────────────────
 
+export interface StripeReconciliation {
+  userId: string;
+  customerId: string | null;
+  organizationId: string | null;
+  subscriptionId: string | null;
+  subscriptionStatus: string;
+  entitled: boolean;
+}
+
 export const stripeApi = {
   getConfig: () =>
     request<{ publishableKey: string }>("GET", "/api/stripe/config"),
@@ -412,6 +421,8 @@ export const stripeApi = {
     request<{ url: string }>("POST", "/api/stripe/create-checkout-session"),
   createPortalSession: () =>
     request<{ url: string }>("POST", "/api/stripe/create-portal-session"),
+  reconcileSubscription: () =>
+    request<{ data: StripeReconciliation }>("POST", "/api/stripe/reconcile"),
 };
 
 // ─── Health ───────────────────────────────────────────────────────────────────

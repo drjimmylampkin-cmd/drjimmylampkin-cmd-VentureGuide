@@ -9,13 +9,14 @@ import {
   ArrowRight,
   Star,
   Loader2,
+  AlertCircle,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { Link } from "wouter";
 import { useAuth } from "@/lib/auth";
 import { stripeApi } from "@/lib/api";
 import { trackAction } from "@/lib/actions";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePageMeta } from "@/hooks/use-page-meta";
 
 const FREE_FEATURES = [
@@ -95,6 +96,22 @@ export default function Pricing() {
     ? ["admin", "developer", "pro"].includes(user.role)
     : false;
   const [upgrading, setUpgrading] = useState(false);
+  const [upgradeNotice, setUpgradeNotice] = useState<{
+    kind: "cancelled" | "error";
+    message: string;
+  } | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("upgrade") === "cancelled") {
+      setUpgradeNotice({
+        kind: "cancelled",
+        message:
+          "Checkout was cancelled. No charge was made, and you can upgrade whenever you are ready.",
+      });
+      window.history.replaceState({}, "", "/pricing");
+    }
+  }, []);
 
   const handleUpgrade = async () => {
     void trackAction({
@@ -110,6 +127,7 @@ export default function Pricing() {
       return;
     }
 
+    setUpgradeNotice(null);
     setUpgrading(true);
     try {
       const { url } = await stripeApi.createCheckoutSession();
@@ -119,6 +137,11 @@ export default function Pricing() {
       }
     } catch (error) {
       console.error("pricing: failed to start Stripe checkout", error);
+      const message =
+        error instanceof Error
+          ? error.message.replace(/^\d+:\s*/, "")
+          : "Secure checkout is temporarily unavailable.";
+      setUpgradeNotice({ kind: "error", message });
     }
 
     setUpgrading(false);
@@ -152,6 +175,21 @@ export default function Pricing() {
               and everything you need to launch.
             </p>
           </motion.div>
+
+          {upgradeNotice && (
+            <div
+              role="status"
+              className={`max-w-4xl mx-auto mb-8 rounded-xl border p-4 flex items-start gap-3 ${
+                upgradeNotice.kind === "error"
+                  ? "border-red-200 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200"
+                  : "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+              }`}
+              data-testid="stripe-upgrade-notice"
+            >
+              <AlertCircle className="h-5 w-5 mt-0.5 shrink-0" />
+              <p className="text-sm">{upgradeNotice.message}</p>
+            </div>
+          )}
 
           <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
             <motion.div

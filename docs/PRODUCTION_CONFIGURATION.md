@@ -55,6 +55,8 @@ Do not enable mutual TLS unless the Redis provider explicitly requires it and th
 
 The three webhook URLs must be independently scoped. The production gate rejects reuse.
 
+Stripe test and live objects are separate. The live secret key, publishable key, Pro price ID, and webhook endpoint must all belong to the same approved live account. Follow [Stripe payments](./ops/STRIPE_PAYMENTS_RUNBOOK.md); the webhook secret must be the signing secret for the exact production endpoint.
+
 ## Controlled features
 
 Set every feature flag explicitly. Keep all flags `false` until the evidence in [Feature activation policy](./FEATURE_ACTIVATION_POLICY.md) is approved.
