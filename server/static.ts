@@ -260,6 +260,13 @@ export function normalizeRoutePath(pathname: string): string {
   return normalized || "/";
 }
 
+export function getRouteMeta(pathname: string): RouteMeta | undefined {
+  const normalizedPath = normalizeRoutePath(pathname);
+  return PUBLIC_ROUTES.has(normalizedPath)
+    ? ROUTE_META[normalizedPath]
+    : undefined;
+}
+
 export function serveStatic(app: Express) {
   const distPath = path.resolve(__dirname, "public");
   if (!fs.existsSync(distPath)) {
@@ -274,8 +281,7 @@ export function serveStatic(app: Express) {
   app.use(express.static(distPath));
 
   app.use("*", (req, res) => {
-    const pathname = normalizeRoutePath(req.path);
-    const meta = PUBLIC_ROUTES.has(pathname) ? ROUTE_META[pathname] : undefined;
+    const meta = getRouteMeta(req.path);
 
     if (meta) {
       return res
