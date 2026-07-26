@@ -187,6 +187,49 @@ describe("Stripe subscription entitlement service", () => {
     );
   });
 
+  it("does not let an older cancellation event override a current active subscription", async () => {
+    const stripe = {
+      subscriptions: {
+        list: vi.fn().mockResolvedValue({
+          data: [
+            {
+              id: "sub_current",
+              customer: "cus_123",
+              created: 200,
+              status: "active",
+              metadata: {
+                ventureGuideUserId: "user_123",
+                ventureGuideOrganizationId: "org_123",
+              },
+            },
+          ],
+        }),
+      },
+    } as unknown as Stripe;
+
+    await applyStripeWebhookEvent(
+      {
+        id: "evt_stale_deleted",
+        type: "customer.subscription.deleted",
+        data: {
+          object: {
+            customer: "cus_123",
+            status: "canceled",
+            metadata: {
+              ventureGuideUserId: "user_123",
+              ventureGuideOrganizationId: "org_123",
+            },
+          },
+        },
+      } as unknown as Stripe.Event,
+      stripe,
+    );
+
+    expect(database.state.userRole).toBe("pro");
+    expect(database.state.userStatus).toBe("active");
+    expect(database.state.organizationPlan).toBe("pro");
+  });
+
   it("keeps Pro access while marking a failed invoice past due", async () => {
     await applyStripeWebhookEvent({
       id: "evt_past_due",
