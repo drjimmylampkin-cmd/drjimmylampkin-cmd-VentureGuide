@@ -1,4 +1,5 @@
 #!/usr/bin/env tsx
+import { parseProductionRedisUrl } from "../server/lib/production-config";
 
 const required = [
   "DATABASE_URL",
@@ -123,7 +124,11 @@ for (const origin of origins) {
 }
 
 assertUrl("DATABASE_URL", ["postgres:", "postgresql:"]);
-assertUrl("REDIS_URL", ["redis:", "rediss:"]);
+try {
+  parseProductionRedisUrl(value("REDIS_URL"));
+} catch (error) {
+  fail(error instanceof Error ? error.message : "REDIS_URL is invalid.");
+}
 assertUrl("PASSWORD_RESET_WEBHOOK_URL", ["https:"]);
 assertUrl("PASSWORD_RESET_BASE_URL", ["https:"]);
 assertUrl("EMAIL_DELIVERY_WEBHOOK_URL", ["https:"]);
