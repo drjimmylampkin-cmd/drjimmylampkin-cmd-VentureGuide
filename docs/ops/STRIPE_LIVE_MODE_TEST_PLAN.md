@@ -1,31 +1,25 @@
-# Stripe Live-Mode Test Plan
+# Stripe live-mode verification record
+
+Live-mode verification is a publish gate, not part of feature implementation. Follow the complete [Stripe payments runbook](./STRIPE_PAYMENTS_RUNBOOK.md) and record only redacted evidence here.
 
 ## Required environment
 
-- STRIPE_SECRET_KEY uses live key
-- STRIPE_PUBLISHABLE_KEY uses live key
-- VITE_STRIPE_PUBLIC_KEY uses live key
-- STRIPE_WEBHOOK_SECRET uses live endpoint signing secret
-- STRIPE_PRO_PRICE_ID uses live recurring price ID
-
-## Test cases
-
-- [ ] User can open checkout
-- [ ] Checkout creates subscription
-- [ ] `checkout.session.completed` updates user to Pro
-- [ ] Billing portal opens for subscribed user
-- [ ] Subscription update is reflected in app
-- [ ] Failed invoice sets subscription status to `past_due`
-- [ ] Canceled subscription downgrades user
-- [ ] Duplicate webhook delivery does not duplicate side effects
-- [ ] Invalid webhook signature returns HTTP 400
-- [ ] Side-effect failure returns HTTP 500 for Stripe retry
+- [ ] live `STRIPE_SECRET_KEY`
+- [ ] matching live `STRIPE_PUBLISHABLE_KEY` and `VITE_STRIPE_PUBLIC_KEY`
+- [ ] live `STRIPE_PRO_PRICE_ID` created by the idempotent seed
+- [ ] `STRIPE_WEBHOOK_SECRET` for the exact production endpoint
+- [ ] reviewed release SHA deployed
+- [ ] production migration and readiness gates passed
 
 ## Evidence
 
-| Test | Result | Stripe Event ID | App User ID | Verified By | Date |
+| Test | Result | Redacted Stripe event ID | App user/org IDs | Release SHA | Verified by/date |
 | --- | --- | --- | --- | --- | --- |
-| Checkout |  |  |  |  |  |
-| Portal |  |  |  |  |  |
-| Webhook retry |  |  |  |  |  |
-| Cancelation |  |  |  |  |  |
+| Checkout + immediate entitlement |  |  |  |  |  |
+| Billing portal |  |  |  |  |  |
+| Cancel/expire downgrade |  |  |  |  |  |
+| Duplicate replay no-op |  |  |  |  |  |
+| Missed-webhook reconciliation |  |  |  |  |  |
+| Invalid/missing signature rejection |  |  |  |  |  |
+
+Do not paste API keys, webhook secrets, card information, full customer records, or session cookies into this file.
