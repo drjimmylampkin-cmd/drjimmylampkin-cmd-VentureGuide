@@ -289,8 +289,9 @@ export function registerStripeRoutes(app: Express): void {
 
     const signature = Array.isArray(sig) ? sig[0] : sig;
     let event: Stripe.Event;
+    let stripe: Stripe;
     try {
-      const stripe = await getUncachableStripeClient();
+      stripe = await getUncachableStripeClient();
       event = stripe.webhooks.constructEvent(
         rawBody,
         signature,
@@ -316,7 +317,7 @@ export function registerStripeRoutes(app: Express): void {
     }
 
     try {
-      const result = await applyStripeWebhookEvent(event);
+      const result = await applyStripeWebhookEvent(event, stripe);
       if (!result.processed) {
         captureMessage(
           "info",
