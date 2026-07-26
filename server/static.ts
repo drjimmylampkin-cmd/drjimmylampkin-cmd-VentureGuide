@@ -2,7 +2,7 @@ import express, { type Express } from "express";
 import fs from "fs";
 import path from "path";
 
-interface RouteMeta {
+interface RouteMetaBase {
   title: string;
   description: string;
   ogTitle?: string;
@@ -10,13 +10,28 @@ interface RouteMeta {
   body: string;
 }
 
-export const ROUTE_META: Record<string, RouteMeta> = {
+export interface RouteMeta extends RouteMetaBase {
+  canonical?: string;
+}
+
+type PublicRouteMeta = RouteMetaBase & { canonical: string };
+
+const SITE_URL = "https://ventureguide.com";
+
+const ROUTE_META_INPUT: Record<string, RouteMetaBase> = {
   "/": {
     title: "VentureGuide | Launch Your Business with Confidence",
     description:
       "A comprehensive guide to starting your business in any US state. Step-by-step formation, compliance, and funding resources.",
     h1: "Launch Your Business with Confidence",
     body: "VentureGuide walks entrepreneurs through every step of starting a business: choosing a structure, selecting a state, preparing compliance requirements, setting up an online presence, and connecting with funding. Start for free — no credit card required.",
+  },
+  "/features": {
+    title: "Features | VentureGuide",
+    description:
+      "Explore VentureGuide's full feature set: guided business formation wizard, AI name generator, document templates, compliance calendars, funding directory, and AI-powered assistant.",
+    h1: "Everything You Need to Launch Your Business",
+    body: "VentureGuide offers a 10-step formation wizard, AI business name generator, 15+ document templates, state-specific compliance calendars, 100+ funding options, and an AI chatbot — all in one platform for U.S. entrepreneurs.",
   },
   "/pricing": {
     title: "Pricing | VentureGuide",
@@ -150,12 +165,23 @@ export const ROUTE_META: Record<string, RouteMeta> = {
   },
 };
 
+function canonicalForPath(routePath: string): string {
+  return routePath === "/" ? `${SITE_URL}/` : `${SITE_URL}${routePath}`;
+}
+
+export const ROUTE_META: Record<string, PublicRouteMeta> = Object.fromEntries(
+  Object.entries(ROUTE_META_INPUT).map(([routePath, meta]) => [
+    routePath,
+    { ...meta, canonical: canonicalForPath(routePath) },
+  ]),
+);
+
 const PUBLIC_ROUTES = new Set(Object.keys(ROUTE_META));
 
 function buildStaticSection(meta: RouteMeta): string {
-  return `<section id="prerender-content" aria-hidden="true" style="position:absolute;left:-9999px;top:-9999px;width:1px;height:1px;overflow:hidden">
-    <h1>${escapeHtml(meta.h1)}</h1>
-    <p>${escapeHtml(meta.body)}</p>
+  return `<section id="prerender-content" style="box-sizing:border-box;max-width:72rem;margin:0 auto;padding:6rem 1.5rem 3rem;color:#0f172a;font-family:Inter,ui-sans-serif,system-ui,sans-serif">
+    <h1 style="margin:0;font-size:clamp(2.25rem,5vw,4.5rem);line-height:1.05;letter-spacing:-0.035em">${escapeHtml(meta.h1)}</h1>
+    <p style="max-width:48rem;margin:1.5rem 0 0;color:#475569;font-size:1.125rem;line-height:1.75">${escapeHtml(meta.body)}</p>
   </section>`;
 }
 
@@ -196,9 +222,25 @@ export function injectRouteMeta(html: string, meta: RouteMeta): string {
       `<meta name="twitter:description" content="${escapeHtml(meta.description)}" />`,
     );
 
+  if (meta.canonical) {
+    result = result
+      .replace(
+        /<link rel="canonical"[^>]*>/,
+        `<link rel="canonical" href="${escapeHtml(meta.canonical)}" />`,
+      )
+      .replace(
+        /<meta property="og:url"[^>]*>/,
+        `<meta property="og:url" content="${escapeHtml(meta.canonical)}" />`,
+      );
+  } else {
+    result = result
+      .replace(/\s*<link rel="canonical"[^>]*>/, "")
+      .replace(/\s*<meta property="og:url"[^>]*>/, "");
+  }
+
   result = result.replace(
     `<div id="root"></div>`,
-    `${buildStaticSection(meta)}<div id="root"></div>`,
+    `<div id="root">${buildStaticSection(meta)}</div>`,
   );
 
   return result;
@@ -210,6 +252,13 @@ const NOT_FOUND_META: RouteMeta = {
   h1: "Page Not Found",
   body: "The page you requested could not be found. Return to the VentureGuide home page to explore business formation guidance, compliance tools, funding resources, and document templates.",
 };
+
+export function normalizeRoutePath(pathname: string): string {
+  if (pathname === "/") return "/";
+
+  const normalized = pathname.replace(/\/+$/, "");
+  return normalized || "/";
+}
 
 export function serveStatic(app: Express) {
   const distPath = path.resolve(__dirname, "public");
@@ -225,8 +274,8 @@ export function serveStatic(app: Express) {
   app.use(express.static(distPath));
 
   app.use("*", (req, res) => {
-    const pathname = req.path;
-    const meta = ROUTE_META[pathname];
+    const pathname = normalizeRoutePath(req.path);
+    const meta = PUBLIC_ROUTES.has(pathname) ? ROUTE_META[pathname] : undefined;
 
     if (meta) {
       return res
