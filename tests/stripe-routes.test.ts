@@ -324,7 +324,7 @@ describe("Stripe routes", () => {
 
     expect(response.status).toBe(200);
     expect(mocks.processWebhook).toHaveBeenCalledOnce();
-    expect(mocks.applyStripeWebhookEvent).toHaveBeenCalledWith(event);
+    expect(mocks.applyStripeWebhookEvent).toHaveBeenCalledWith(event, mocks.stripe);
     expect(mocks.eventEmit).toHaveBeenCalledWith("stripe.event", {
       type: event.type,
       objectId: event.id,
