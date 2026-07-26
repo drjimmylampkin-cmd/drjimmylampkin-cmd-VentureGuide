@@ -224,6 +224,23 @@ describe("Stripe routes", () => {
     expect(mocks.stripe.checkout.sessions.create).not.toHaveBeenCalled();
   });
 
+  it("requires authentication before opening the billing portal", async () => {
+    const response = await request(createApp())
+      .post("/api/stripe/create-portal-session")
+      .send({});
+
+    expect(response.status).toBe(401);
+  });
+
+  it("returns a clear error when no Stripe customer exists", async () => {
+    const response = await request(createApp("user_123"))
+      .post("/api/stripe/create-portal-session")
+      .send({});
+
+    expect(response.status).toBe(400);
+    expect(response.body.error).toMatch(/No Stripe subscription/i);
+  });
+
   it("opens the billing portal for an existing Stripe customer", async () => {
     mocks.getUserById.mockResolvedValueOnce({
       id: "user_123",
