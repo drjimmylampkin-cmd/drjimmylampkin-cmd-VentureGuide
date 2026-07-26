@@ -449,8 +449,54 @@ function webhookSubject(event: Stripe.Event): SubscriptionSubject | null {
   return null;
 }
 
+async function authoritativeWebhookSubject(
+  stripe: Stripe | undefined,
+  event: Stripe.Event,
+  payloadSubject: SubscriptionSubject | null,
+): Promise<SubscriptionSubject | null> {
+  if (!stripe || !payloadSubject?.customerId) {
+    return payloadSubject;
+  }
+
+  const tracksSubscriptionState =
+    event.type === "checkout.session.completed" ||
+    event.type === "customer.subscription.created" ||
+    event.type === "customer.subscription.updated" ||
+    event.type === "customer.subscription.deleted" ||
+    event.type === "invoice.payment_failed";
+  if (!tracksSubscriptionState) {
+    return payloadSubject;
+  }
+
+  const subscriptions = await stripe.subscriptions.list({
+    customer: payloadSubject.customerId,
+    status: "all",
+    limit: 100,
+  });
+  const current = selectCurrentSubscription(subscriptions.data);
+  if (!current) {
+    return event.type === "checkout.session.completed"
+      ? payloadSubject
+      : { ...payloadSubject, subscriptionStatus: "inactive" };
+  }
+
+  return {
+    userId:
+      current.metadata?.ventureGuideUserId ?? payloadSubject.userId,
+    organizationId:
+      current.metadata?.ventureGuideOrganizationId ??
+      payloadSubject.organizationId,
+    customerId: payloadSubject.customerId,
+    subscriptionStatus:
+      event.type === "invoice.payment_failed" && current.status === "active"
+        ? "past_due"
+        : current.status,
+  };
+}
+
 export async function applyStripeWebhookEvent(
   event: Stripe.Event,
+  stripe?: Stripe,
 ): Promise<{ processed: boolean; entitled?: boolean }> {
   const client = await pool.connect();
   try {
@@ -471,7 +517,11 @@ export async function applyStripeWebhookEvent(
       return { processed: false };
     }
 
-    const subject = webhookSubject(event);
+    const subject = await authoritativeWebhookSubject(
+      stripe,
+      event,
+      webhookSubject(event),
+    );
     const result = subject
       ? await applySubscriptionState(client, subject)
       : undefined;
