@@ -1,74 +1,37 @@
-# API Versioning Strategy
+# API versioning
 
-## Current State
+## Current behavior
 
-All API endpoints are served under `/api/` without explicit version prefixes. The OpenAPI spec is exposed at `/docs` and covers the full surface area.
+The canonical route surface is `/api/*`. The server also accepts `/api/v1/*` by rewriting that prefix to `/api/*` before routing. Both paths currently execute the same handlers and contracts.
 
-## Versioning Approach
+The OpenAPI UI is served at `/docs`; its server list includes `/api` and the `/api/v1` alias.
 
-VentureGuide uses **URL-prefix versioning** as the primary strategy going forward:
+This is an alias, not an independently implemented v1 router. A change to an underlying handler changes both paths.
 
-```
-/api/v1/conversations
-/api/v1/users
-/api/v2/conversations   (future breaking changes)
-```
+## Compatibility policy
 
-### Why URL Prefixes?
+- Prefer additive request/response changes.
+- Do not remove or reinterpret an existing field without a versioned migration.
+- Keep authorization, tenancy, idempotency, provenance, and error semantics consistent across aliases.
+- Update `server/openapi.ts`, route contracts, clients, tests, and release notes together.
+- The OpenAPI coverage test checks registered literal path/method pairs, but reviewers must also verify schemas, status codes, security metadata, and runtime middleware.
 
-- Simple to route in Express (`app.use("/api/v1", v1Router)`)
-- Easy to understand for API consumers
-- Clear in logs, monitoring, and documentation
-- Compatible with Ingress path-based routing
+## Introducing a breaking version
 
-## Migration Plan
+When a breaking change is unavoidable:
 
-### Phase 1: Alias (Current → v1)
+1. document the incompatibility and affected clients;
+2. create an explicit router/handler set for the new version rather than another string rewrite;
+3. publish an independent OpenAPI document;
+4. add contract and compatibility tests for both versions;
+5. coordinate web and mobile rollout;
+6. emit `Deprecation`, `Sunset`, and migration-link headers for the old version;
+7. maintain the old version for the approved support period;
+8. remove it only after usage evidence and owner approval.
 
-Mount all existing `/api/*` routes under `/api/v1/*` as well. Both paths serve the same handlers. No breaking changes.
+The default deprecation window is at least six months unless a security issue requires a separately approved accelerated path.
 
-```typescript
-// server/routes.ts
-app.use("/api/v1", v1Router);
-app.use("/api", v1Router); // backward compatibility
-```
+## Mobile
 
-### Phase 2: New Features on v1
+The mobile app must pin to a supported API base/version in its release profile. Keep the prior server version available across app-store review and staged rollout. Expo OTA updates cannot safely change behavior that depends on incompatible native code or an already-removed API.
 
-All new endpoints are added exclusively under `/api/v1/`. The unversioned `/api/` alias continues to work for existing consumers.
-
-### Phase 3: Breaking Changes → v2
-
-When a breaking change is needed:
-
-1. Create a `v2Router` with the new behavior.
-2. Mount it under `/api/v2/`.
-3. Keep `/api/v1/` unchanged for backward compatibility.
-4. Document the migration path in changelog and API docs.
-5. Set a deprecation timeline (minimum 6 months).
-
-## Deprecation Policy
-
-- Deprecated versions return a `Deprecation` header: `Deprecation: true`
-- Deprecated versions include a `Sunset` header with the removal date
-- API docs mark deprecated endpoints clearly
-- Minimum 6-month sunset period before removal
-- Monitor usage of deprecated versions via access logs
-
-## Mobile App Considerations
-
-The mobile app pins to a specific API version via `EXPO_PUBLIC_API_URL`. Version upgrades are coordinated with app store releases:
-
-1. Release new API version alongside or before app update.
-2. Old API version stays live until forced update threshold is met.
-3. Use `expo-updates` for OTA patches that don't require API changes.
-
-## OpenAPI Spec
-
-Each version has its own OpenAPI spec:
-
-- `/docs` — latest stable version
-- `/docs/v1` — v1 spec (future)
-- `/docs/v2` — v2 spec (future)
-
-The existing `scripts/check-openapi-coverage.ts` scanner verifies spec completeness. Extend it to cover versioned routes as they are introduced.
