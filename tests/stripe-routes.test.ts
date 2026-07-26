@@ -2,84 +2,32 @@ import express from "express";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-process.env.DATABASE_URL ??=
-  "postgresql://postgres:postgres@localhost:5432/ventureguide_test";
-
-const { stripeEventsStore, dbMock } = vi.hoisted(() => {
-  const store = new Set<string>();
-
-  function buildOnConflict() {
-    let pendingValue: { id: string; type: string } | null = null;
-    const builder = {
-      values(row: { id: string; type: string }) {
-        pendingValue = row;
-        return builder;
-      },
-      onConflictDoNothing() {
-        return builder;
-      },
-      returning() {
-        const row = pendingValue;
-        if (!row) return Promise.resolve([]);
-        if (store.has(row.id)) {
-          // ON CONFLICT DO NOTHING returns zero rows for duplicates.
-          return Promise.resolve([]);
-        }
-        store.add(row.id);
-        return Promise.resolve([{ id: row.id }]);
-      },
-    };
-    return builder;
-  }
-
-  return {
-    stripeEventsStore: store,
-    dbMock: {
-      insert: () => buildOnConflict(),
-    },
+const mocks = vi.hoisted(() => {
+  const runtimeEnv = {
+    NODE_ENV: "test",
+    STRIPE_WEBHOOK_SECRET: "whsec_test",
+    STRIPE_PRO_PRICE_ID: "price_pro_monthly",
+    STRIPE_TRIAL_PERIOD_DAYS: undefined as string | undefined,
   };
-});
-
-vi.mock("../server/db", () => ({ db: dbMock }));
-
-vi.mock("@shared/schema", () => ({
-  stripeEvents: { id: "id", type: "type" },
-}));
-
-vi.mock("drizzle-orm", () => ({
-  eq: (col: string, value: unknown) => ({ [col]: value }),
-}));
-
-vi.mock("../server/storage", () => ({
-  storage: {
-    updateUser: vi.fn().mockResolvedValue(undefined),
-    getUserByStripeCustomerId: vi
-      .fn()
-      .mockResolvedValue({ id: "user_123", subscriptionStatus: "inactive" }),
-  },
-}));
-
-vi.mock("../server/auth", () => ({
-  getUserById: vi
-    .fn()
-    .mockResolvedValue({
-      id: "user_123",
-      email: "owner@example.com",
-      stripeCustomerId: null,
-    }),
-}));
-
-vi.mock("../server/stripeClient", () => ({
-  getUncachableStripeClient: vi.fn().mockResolvedValue({
+  const stripe = {
     products: {
-      search: vi.fn().mockResolvedValue({ data: [{ id: "prod_123" }] }),
+      search: vi.fn().mockResolvedValue({ data: [] }),
     },
     prices: {
-      list: vi
-        .fn()
-        .mockResolvedValue({
-          data: [{ id: "price_monthly", recurring: { interval: "month" } }],
-        }),
+      retrieve: vi.fn().mockResolvedValue({
+        id: "price_pro_monthly",
+        active: true,
+        type: "recurring",
+        recurring: { interval: "month" },
+      }),
+      list: vi.fn().mockResolvedValue({ data: [] }),
+    },
+    customers: {
+      create: vi.fn().mockResolvedValue({ id: "cus_123" }),
+      update: vi.fn().mockResolvedValue({ id: "cus_123" }),
+    },
+    subscriptions: {
+      list: vi.fn().mockResolvedValue({ data: [] }),
     },
     checkout: {
       sessions: {
@@ -95,24 +43,60 @@ vi.mock("../server/stripeClient", () => ({
           .mockResolvedValue({ url: "https://billing.stripe.test/portal" }),
       },
     },
-  }),
+    webhooks: {
+      constructEvent: vi.fn((payload: Buffer) =>
+        JSON.parse(payload.toString("utf8")),
+      ),
+    },
+  };
+
+  return {
+    runtimeEnv,
+    stripe,
+    getUserById: vi.fn(),
+    getOrCreateBillingOrganization: vi.fn(),
+    ensureStripeCustomer: vi.fn(),
+    reconcileUserSubscription: vi.fn(),
+    applyStripeWebhookEvent: vi.fn(),
+    processWebhook: vi.fn(),
+    eventEmit: vi.fn(),
+  };
+});
+
+vi.mock("../server/env", () => ({
+  runtimeEnv: mocks.runtimeEnv,
+  getAllowedOrigins: () => ["http://localhost:5000"],
+}));
+
+vi.mock("../server/auth", () => ({
+  getUserById: mocks.getUserById,
+}));
+
+vi.mock("../server/stripeClient", () => ({
+  getUncachableStripeClient: vi.fn().mockResolvedValue(mocks.stripe),
   getStripePublishableKey: vi.fn().mockResolvedValue("pk_test_123"),
+}));
+
+vi.mock("../server/services/stripe-subscriptions", () => ({
+  getOrCreateBillingOrganization: mocks.getOrCreateBillingOrganization,
+  ensureStripeCustomer: mocks.ensureStripeCustomer,
+  reconcileUserSubscription: mocks.reconcileUserSubscription,
+  applyStripeWebhookEvent: mocks.applyStripeWebhookEvent,
 }));
 
 vi.mock("../server/webhookHandlers", () => ({
   WebhookHandlers: {
-    processWebhook: vi.fn().mockResolvedValue(undefined),
+    processWebhook: mocks.processWebhook,
   },
 }));
 
 vi.mock("../server/lib/event-bus", () => ({
   eventBus: {
-    emit: vi.fn(),
+    emit: mocks.eventEmit,
   },
 }));
 
 import { registerStripeRoutes } from "../server/routes/stripe";
-import { storage } from "../server/storage";
 
 function createApp(userId?: string) {
   const app = express();
@@ -134,13 +118,39 @@ function createApp(userId?: string) {
   return app;
 }
 
-describe("stripe routes", () => {
+describe("Stripe routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    stripeEventsStore.clear();
+    mocks.runtimeEnv.STRIPE_WEBHOOK_SECRET = "whsec_test";
+    mocks.getUserById.mockResolvedValue({
+      id: "user_123",
+      email: "owner@example.com",
+      stripeCustomerId: null,
+    });
+    mocks.getOrCreateBillingOrganization.mockResolvedValue({
+      id: "org_123",
+      name: "Owner's Venture",
+    });
+    mocks.ensureStripeCustomer.mockResolvedValue("cus_123");
+    mocks.reconcileUserSubscription.mockResolvedValue({
+      userId: "user_123",
+      customerId: "cus_123",
+      organizationId: "org_123",
+      subscriptionId: "sub_123",
+      subscriptionStatus: "active",
+      entitled: true,
+    });
+    mocks.applyStripeWebhookEvent.mockResolvedValue({
+      processed: true,
+      entitled: true,
+    });
+    mocks.processWebhook.mockResolvedValue(undefined);
+    mocks.stripe.webhooks.constructEvent.mockImplementation((payload: Buffer) =>
+      JSON.parse(payload.toString("utf8")),
+    );
   });
 
-  it("requires authentication before creating a checkout session", async () => {
+  it("requires authentication before creating Checkout", async () => {
     const response = await request(createApp())
       .post("/api/stripe/create-checkout-session")
       .send({});
@@ -149,214 +159,193 @@ describe("stripe routes", () => {
     expect(response.body.error).toMatch(/logged in/i);
   });
 
-  it("returns the publishable Stripe config", async () => {
+  it("returns the publishable Stripe configuration", async () => {
     const response = await request(createApp()).get("/api/stripe/config");
 
     expect(response.status).toBe(200);
     expect(response.body.publishableKey).toBe("pk_test_123");
   });
 
-  it("upgrades the user on checkout.session.completed webhook events", async () => {
-    const event = {
-      id: "evt_123",
-      type: "checkout.session.completed",
-      data: {
-        object: {
-          metadata: { userId: "user_123" },
-          customer: "cus_123",
-        },
-      },
-    };
-
-    const response = await request(createApp())
-      .post("/api/stripe/webhook")
-      .set("stripe-signature", "test_signature")
-      .send(event);
+  it("creates a Pro Checkout session bound to the user and organization", async () => {
+    const response = await request(createApp("user_123"))
+      .post("/api/stripe/create-checkout-session")
+      .set("Origin", "http://localhost:5000")
+      .send({});
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ received: true });
-    expect(storage.updateUser).toHaveBeenCalledWith(
+    expect(response.body.url).toBe("https://checkout.stripe.test/session");
+    expect(mocks.getOrCreateBillingOrganization).toHaveBeenCalledWith(
       "user_123",
+      null,
+    );
+    expect(mocks.ensureStripeCustomer).toHaveBeenCalledWith(
+      mocks.stripe,
       expect.objectContaining({
-        role: "pro",
-        subscriptionStatus: "active",
-        stripeCustomerId: "cus_123",
+        userId: "user_123",
+        organizationId: "org_123",
       }),
     );
-  });
-
-  it("rejects webhook requests without a stripe-signature header", async () => {
-    const response = await request(createApp())
-      .post("/api/stripe/webhook")
-      .send({ type: "checkout.session.completed" });
-
-    expect(response.status).toBe(400);
-    expect(response.body.error).toMatch(/stripe-signature/i);
-  });
-
-  it("upgrades a user on customer.subscription.created with active status", async () => {
-    const event = {
-      id: "evt_sub_created",
-      type: "customer.subscription.created",
-      data: {
-        object: {
-          customer: "cus_active",
-          status: "active",
-        },
-      },
-    };
-
-    const response = await request(createApp())
-      .post("/api/stripe/webhook")
-      .set("stripe-signature", "test_signature")
-      .send(event);
-
-    expect(response.status).toBe(200);
-    expect(storage.updateUser).toHaveBeenCalledWith(
-      "user_123",
+    expect(mocks.stripe.checkout.sessions.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        role: "pro",
-        subscriptionStatus: "active",
-        stripeCustomerId: "cus_active",
-      }),
-    );
-  });
-
-  it("downgrades a user on customer.subscription.deleted", async () => {
-    const event = {
-      id: "evt_sub_deleted",
-      type: "customer.subscription.deleted",
-      data: {
-        object: {
-          customer: "cus_deleted",
-          status: "canceled",
+        customer: "cus_123",
+        client_reference_id: "user_123",
+        mode: "subscription",
+        metadata: {
+          ventureGuideUserId: "user_123",
+          ventureGuideOrganizationId: "org_123",
         },
-      },
-    };
-
-    const response = await request(createApp())
-      .post("/api/stripe/webhook")
-      .set("stripe-signature", "test_signature")
-      .send(event);
-
-    expect(response.status).toBe(200);
-    expect(storage.updateUser).toHaveBeenCalledWith(
-      "user_123",
-      expect.objectContaining({
-        role: "user",
-        subscriptionStatus: "inactive",
-      }),
-    );
-  });
-
-  it("downgrades a user on customer.subscription.updated when status becomes canceled", async () => {
-    const event = {
-      id: "evt_sub_updated",
-      type: "customer.subscription.updated",
-      data: {
-        object: {
-          customer: "cus_updated",
-          status: "canceled",
-        },
-      },
-    };
-
-    const response = await request(createApp())
-      .post("/api/stripe/webhook")
-      .set("stripe-signature", "test_signature")
-      .send(event);
-
-    expect(response.status).toBe(200);
-    expect(storage.updateUser).toHaveBeenCalledWith(
-      "user_123",
-      expect.objectContaining({
-        role: "user",
-        subscriptionStatus: "inactive",
-      }),
-    );
-  });
-
-  it("marks subscription past_due (without downgrading) on invoice.payment_failed", async () => {
-    const event = {
-      id: "evt_invoice_failed",
-      type: "invoice.payment_failed",
-      data: {
-        object: {
-          customer: "cus_past_due",
-        },
-      },
-    };
-
-    const response = await request(createApp())
-      .post("/api/stripe/webhook")
-      .set("stripe-signature", "test_signature")
-      .send(event);
-
-    expect(response.status).toBe(200);
-    expect(storage.updateUser).toHaveBeenCalledWith(
-      "user_123",
-      { subscriptionStatus: "past_due" },
-    );
-  });
-
-  it("returns 400 when express.json did not capture a raw body (non-JSON content-type)", async () => {
-    const response = await request(createApp())
-      .post("/api/stripe/webhook")
-      .set("stripe-signature", "test_signature")
-      .set("Content-Type", "text/plain")
-      .send("not json at all");
-
-    // express.json only fires on application/json, so the route's rawBody
-    // guard fires first.
-    expect(response.status).toBe(400);
-    expect(response.body.error).toMatch(/raw request body/i);
-  });
-
-  describe("portal sessions", () => {
-    it("requires authentication", async () => {
-      const response = await request(createApp()).post(
-        "/api/stripe/create-portal-session",
-      );
-      expect(response.status).toBe(401);
-    });
-
-    it("returns 400 when the user has no stripeCustomerId", async () => {
-      const response = await request(createApp("user_123")).post(
-        "/api/stripe/create-portal-session",
-      );
-      expect(response.status).toBe(400);
-      expect(response.body.error).toMatch(/no active subscription/i);
-    });
-  });
-
-  describe("webhook idempotency", () => {
-    it("skips side effects on duplicate event.id delivery", async () => {
-      const event = {
-        id: "evt_dedupe_1",
-        type: "checkout.session.completed",
-        data: {
-          object: {
-            metadata: { userId: "user_123" },
-            customer: "cus_dedupe",
+        subscription_data: expect.objectContaining({
+          metadata: {
+            ventureGuideUserId: "user_123",
+            ventureGuideOrganizationId: "org_123",
           },
-        },
-      };
+        }),
+        success_url:
+          "http://localhost:5000/dashboard?upgrade=success&session_id={CHECKOUT_SESSION_ID}",
+        cancel_url: "http://localhost:5000/pricing?upgrade=cancelled",
+      }),
+      expect.any(Object),
+    );
+  });
 
-      const first = await request(createApp())
-        .post("/api/stripe/webhook")
-        .set("stripe-signature", "test_signature")
-        .send(event);
-      expect(first.status).toBe(200);
-      const firstCallCount = vi.mocked(storage.updateUser).mock.calls.length;
-      expect(firstCallCount).toBeGreaterThanOrEqual(1);
-
-      const second = await request(createApp())
-        .post("/api/stripe/webhook")
-        .set("stripe-signature", "test_signature")
-        .send(event);
-      expect(second.status).toBe(200);
-      // updateUser must NOT fire a second time for the same event.
-      expect(vi.mocked(storage.updateUser).mock.calls.length).toBe(firstCallCount);
+  it("prevents a second Checkout for an already-entitled customer", async () => {
+    mocks.getUserById.mockResolvedValueOnce({
+      id: "user_123",
+      email: "owner@example.com",
+      stripeCustomerId: "cus_existing",
     });
+
+    const response = await request(createApp("user_123"))
+      .post("/api/stripe/create-checkout-session")
+      .send({});
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatch(/already has an active Pro/i);
+    expect(mocks.stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("opens the billing portal for an existing Stripe customer", async () => {
+    mocks.getUserById.mockResolvedValueOnce({
+      id: "user_123",
+      email: "owner@example.com",
+      stripeCustomerId: "cus_existing",
+    });
+
+    const response = await request(createApp("user_123"))
+      .post("/api/stripe/create-portal-session")
+      .send({});
+
+    expect(response.status).toBe(200);
+    expect(response.body.url).toBe("https://billing.stripe.test/portal");
+    expect(mocks.reconcileUserSubscription).toHaveBeenCalledWith(
+      mocks.stripe,
+      "user_123",
+    );
+  });
+
+  it("reconciles an authenticated account on demand", async () => {
+    const response = await request(createApp("user_123"))
+      .post("/api/stripe/reconcile")
+      .send({});
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.entitled).toBe(true);
+    expect(mocks.reconcileUserSubscription).toHaveBeenCalledWith(
+      mocks.stripe,
+      "user_123",
+    );
+  });
+
+  it("rejects a webhook without a signature", async () => {
+    const response = await request(createApp())
+      .post("/api/stripe/webhook")
+      .send({ id: "evt_1", type: "checkout.session.completed" });
+
+    expect(response.status).toBe(400);
+    expect(mocks.applyStripeWebhookEvent).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when the signing secret is absent", async () => {
+    mocks.runtimeEnv.STRIPE_WEBHOOK_SECRET = undefined;
+
+    const response = await request(createApp())
+      .post("/api/stripe/webhook")
+      .set("stripe-signature", "test_signature")
+      .send({ id: "evt_1", type: "checkout.session.completed" });
+
+    expect(response.status).toBe(503);
+    expect(mocks.stripe.webhooks.constructEvent).not.toHaveBeenCalled();
+    expect(mocks.applyStripeWebhookEvent).not.toHaveBeenCalled();
+  });
+
+  it("verifies the signature before invoking either webhook processor", async () => {
+    mocks.stripe.webhooks.constructEvent.mockImplementationOnce(() => {
+      throw new Error("bad signature");
+    });
+
+    const response = await request(createApp())
+      .post("/api/stripe/webhook")
+      .set("stripe-signature", "invalid")
+      .send({ id: "evt_invalid", type: "checkout.session.completed" });
+
+    expect(response.status).toBe(400);
+    expect(mocks.processWebhook).not.toHaveBeenCalled();
+    expect(mocks.applyStripeWebhookEvent).not.toHaveBeenCalled();
+  });
+
+  it("applies a verified webhook and emits an application event", async () => {
+    const event = {
+      id: "evt_checkout",
+      type: "checkout.session.completed",
+      data: { object: { customer: "cus_123" } },
+    };
+
+    const response = await request(createApp())
+      .post("/api/stripe/webhook")
+      .set("stripe-signature", "test_signature")
+      .send(event);
+
+    expect(response.status).toBe(200);
+    expect(mocks.processWebhook).toHaveBeenCalledOnce();
+    expect(mocks.applyStripeWebhookEvent).toHaveBeenCalledWith(event);
+    expect(mocks.eventEmit).toHaveBeenCalledWith("stripe.event", {
+      type: event.type,
+      objectId: event.id,
+    });
+  });
+
+  it("keeps replayed webhook events as no-ops", async () => {
+    mocks.applyStripeWebhookEvent.mockResolvedValueOnce({ processed: false });
+    const event = {
+      id: "evt_duplicate",
+      type: "customer.subscription.updated",
+      data: { object: { customer: "cus_123", status: "active" } },
+    };
+
+    const response = await request(createApp())
+      .post("/api/stripe/webhook")
+      .set("stripe-signature", "test_signature")
+      .send(event);
+
+    expect(response.status).toBe(200);
+    expect(mocks.eventEmit).not.toHaveBeenCalled();
+  });
+
+  it("returns 500 so Stripe retries an atomic side-effect failure", async () => {
+    mocks.applyStripeWebhookEvent.mockRejectedValueOnce(
+      new Error("database unavailable"),
+    );
+
+    const response = await request(createApp())
+      .post("/api/stripe/webhook")
+      .set("stripe-signature", "test_signature")
+      .send({
+        id: "evt_retry",
+        type: "customer.subscription.deleted",
+        data: { object: { customer: "cus_123", status: "canceled" } },
+      });
+
+    expect(response.status).toBe(500);
+    expect(response.body.received).toBe(false);
   });
 });
