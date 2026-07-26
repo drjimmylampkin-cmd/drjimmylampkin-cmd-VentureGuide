@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  getRouteMeta,
   injectRouteMeta,
   normalizeRoutePath,
   ROUTE_META,
@@ -59,6 +60,8 @@ describe("server-rendered public route metadata", () => {
       canonical: "https://ventureguide.com/features",
       h1: "Everything You Need to Launch Your Business",
     });
+    expect(getRouteMeta("/features")).toBe(features);
+    expect(getRouteMeta("/features/")).toBe(features);
   });
 
   it("keeps every sitemap URL backed by server route metadata", () => {
