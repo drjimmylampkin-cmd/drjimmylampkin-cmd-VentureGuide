@@ -6,6 +6,8 @@ interface RouteMetaBase {
   title: string;
   description: string;
   ogTitle?: string;
+  /** Absolute canonical URL for the route; omitted for the 404 fallback. */
+  canonical?: string;
   h1: string;
   body: string;
 }
@@ -20,6 +22,7 @@ const SITE_URL = "https://ventureguide.com";
 
 const ROUTE_META_INPUT: Record<string, RouteMetaBase> = {
   "/": {
+    canonical: "https://ventureguide.com/",
     title: "VentureGuide | Launch Your Business with Confidence",
     description:
       "A comprehensive guide to starting your business in any US state. Step-by-step formation, compliance, and funding resources.",
@@ -27,6 +30,7 @@ const ROUTE_META_INPUT: Record<string, RouteMetaBase> = {
     body: "VentureGuide walks entrepreneurs through every step of starting a business: choosing a structure, selecting a state, preparing compliance requirements, setting up an online presence, and connecting with funding. Start for free — no credit card required.",
   },
   "/features": {
+    canonical: "https://ventureguide.com/features",
     title: "Features | VentureGuide",
     description:
       "Explore VentureGuide's full feature set: guided business formation wizard, AI name generator, document templates, compliance calendars, funding directory, and AI-powered assistant.",
@@ -34,6 +38,7 @@ const ROUTE_META_INPUT: Record<string, RouteMetaBase> = {
     body: "VentureGuide offers a 10-step formation wizard, AI business name generator, 15+ document templates, state-specific compliance calendars, 100+ funding options, and an AI chatbot — all in one platform for U.S. entrepreneurs.",
   },
   "/pricing": {
+    canonical: "https://ventureguide.com/pricing",
     title: "Pricing | VentureGuide",
     description:
       "VentureGuide is free to start. Upgrade to Pro for $9/month to unlock the full formation wizard, funding directory, all document templates, unlimited name generation, and advanced compliance tools.",
@@ -41,6 +46,7 @@ const ROUTE_META_INPUT: Record<string, RouteMetaBase> = {
     body: "Start for free with core formation guidance, a business name generator, compliance information, and basic document templates. Upgrade to VentureGuide Pro for $9/month to unlock the 10-step formation wizard, 100+ funding options, the full document library, unlimited AI name generation, and advanced checklist items.",
   },
   "/resources": {
+    canonical: "https://ventureguide.com/resources",
     title: "Business Resources | VentureGuide",
     description:
       "Curated business resources, guides, and educational content for entrepreneurs starting and running a business in the United States.",
@@ -48,6 +54,7 @@ const ROUTE_META_INPUT: Record<string, RouteMetaBase> = {
     body: "Explore our curated library of business resources covering entity formation, tax basics, licensing, hiring, marketing, and more. Whether you're just starting out or looking to grow, VentureGuide's resource directory connects you with authoritative guides and tools.",
   },
   "/compliance": {
+    canonical: "https://ventureguide.com/compliance",
     title: "Business Compliance | VentureGuide",
     description:
       "State-specific compliance information, filing fees, annual report deadlines, and regulatory requirements for all 50 US states.",
@@ -55,6 +62,7 @@ const ROUTE_META_INPUT: Record<string, RouteMetaBase> = {
     body: "Stay compliant with state-specific filing requirements, annual report deadlines, registered agent rules, and licensing obligations. VentureGuide covers all 50 US states with up-to-date fee data and compliance calendars so your business stays in good standing.",
   },
   "/documents": {
+    canonical: "https://ventureguide.com/documents",
     title: "Business Document Templates | VentureGuide",
     description:
       "15+ ready-to-use business document templates covering formation, contracts, operations, and finance. Free templates available; full library with Pro.",
@@ -62,6 +70,7 @@ const ROUTE_META_INPUT: Record<string, RouteMetaBase> = {
     body: "Download professionally structured business document templates including operating agreements, non-disclosure agreements, client contracts, invoices, and more. Basic templates are free. Upgrade to Pro for access to the full library of 15+ formation, contract, operations, and finance documents.",
   },
   "/tools/name-generator": {
+    canonical: "https://ventureguide.com/tools/name-generator",
     title: "AI Business Name Generator | VentureGuide",
     description:
       "Generate creative, available business names using AI. Free daily suggestions; unlimited name generation with VentureGuide Pro.",
@@ -69,6 +78,7 @@ const ROUTE_META_INPUT: Record<string, RouteMetaBase> = {
     body: "Find the perfect name for your business with our AI-powered name generator. Enter keywords, your industry, or a description of your business and get a list of creative, brandable name suggestions. Free users get daily suggestions; Pro users enjoy unlimited generation.",
   },
   "/checklist": {
+    canonical: "https://ventureguide.com/checklist",
     title: "Post-Formation Checklist | VentureGuide",
     description:
       "A structured post-formation checklist covering legal, financial, and growth tasks every new business should complete after formation.",
@@ -76,6 +86,7 @@ const ROUTE_META_INPUT: Record<string, RouteMetaBase> = {
     body: "Don't miss a step after forming your business. VentureGuide's post-formation checklist guides you through opening a business bank account, obtaining an EIN, registering for state taxes, setting up accounting, purchasing business insurance, and building your online presence.",
   },
   "/partners": {
+    canonical: "https://ventureguide.com/partners",
     title: "Business Service Partners | VentureGuide",
     description:
       "Recommended business service partners for domain registration, email, web hosting, banking, and more — curated for new business owners.",
@@ -83,48 +94,56 @@ const ROUTE_META_INPUT: Record<string, RouteMetaBase> = {
     body: "VentureGuide partners with trusted service providers to help you set up every aspect of your new business. Find recommended providers for domain registration, business email, web hosting, business banking, payroll, and more — all vetted for small business needs.",
   },
   "/login": {
+    canonical: "https://ventureguide.com/login",
     title: "Sign In | VentureGuide",
     description: "Sign in to your VentureGuide account to access your saved business formation progress, documents, and dashboard.",
     h1: "Sign In to VentureGuide",
     body: "Sign in to your VentureGuide account to continue your business formation, access saved documents, view your post-formation checklist, and manage your Pro subscription.",
   },
   "/register": {
+    canonical: "https://ventureguide.com/register",
     title: "Create an Account | VentureGuide",
     description: "Create a free VentureGuide account to save your business formation progress, access document templates, and track compliance.",
     h1: "Create Your Free Account",
     body: "Join VentureGuide to save your business formation progress across sessions, access document templates, track your compliance calendar, and upgrade to Pro when you're ready for the full formation experience.",
   },
   "/forgot-password": {
+    canonical: "https://ventureguide.com/forgot-password",
     title: "Reset Password | VentureGuide",
     description: "Reset your VentureGuide account password.",
     h1: "Reset Your Password",
     body: "Enter your account email address and we will send you a link to reset your VentureGuide password.",
   },
   "/reset-password": {
+    canonical: "https://ventureguide.com/reset-password",
     title: "Set New Password | VentureGuide",
     description: "Set a new password for your VentureGuide account.",
     h1: "Set a New Password",
     body: "Enter a new password for your VentureGuide account.",
   },
   "/privacy": {
+    canonical: "https://ventureguide.com/privacy",
     title: "Privacy Policy | VentureGuide",
     description: "Read VentureGuide's privacy policy to learn how we collect, use, and protect your personal information.",
     h1: "Privacy Policy",
     body: "This Privacy Policy describes how VentureGuide collects, uses, and shares information about you when you use our website and services.",
   },
   "/terms": {
+    canonical: "https://ventureguide.com/terms",
     title: "Terms of Service | VentureGuide",
     description: "Read VentureGuide's terms of service governing your use of the platform.",
     h1: "Terms of Service",
     body: "These Terms of Service govern your access to and use of VentureGuide's website and services. By using VentureGuide, you agree to these terms.",
   },
   "/acceptable-use": {
+    canonical: "https://ventureguide.com/acceptable-use",
     title: "Acceptable Use Policy | VentureGuide",
     description: "Read VentureGuide's acceptable use policy outlining prohibited activities and responsible use of the platform.",
     h1: "Acceptable Use Policy",
     body: "This Acceptable Use Policy describes the activities that are prohibited when using VentureGuide's website and services.",
   },
   "/guide": {
+    canonical: "https://ventureguide.com/guide",
     title: "Business Formation Wizard | VentureGuide Pro",
     description:
       "The VentureGuide 10-step formation wizard guides Pro users through naming, state selection, compliance preparation, email, web presence, directory setup, and banking.",
@@ -132,6 +151,7 @@ const ROUTE_META_INPUT: Record<string, RouteMetaBase> = {
     body: "The VentureGuide formation wizard is a 10-step guided experience for Pro subscribers that walks you through every decision needed to form and launch your business — from choosing a legal structure and state to setting up banking and online presence.",
   },
   "/formation": {
+    canonical: "https://ventureguide.com/formation",
     title: "Business Formation Wizard | VentureGuide Pro",
     description:
       "The VentureGuide 10-step formation wizard guides Pro users through naming, state selection, compliance preparation, email, web presence, directory setup, and banking.",
@@ -139,6 +159,7 @@ const ROUTE_META_INPUT: Record<string, RouteMetaBase> = {
     body: "The VentureGuide formation wizard is a 10-step guided experience for Pro subscribers that walks you through every decision needed to form and launch your business — from choosing a legal structure and state to setting up banking and online presence.",
   },
   "/funding": {
+    canonical: "https://ventureguide.com/funding",
     title: "Funding Directory | VentureGuide Pro",
     description:
       "Browse 100+ funding options including grants, loans, investors, and SBDC resources curated for new and growing businesses. Available with VentureGuide Pro.",
@@ -146,18 +167,21 @@ const ROUTE_META_INPUT: Record<string, RouteMetaBase> = {
     body: "VentureGuide Pro includes access to 100+ curated funding options: small business grants, SBA loans, angel investors, SBDC resources, and banking partners. Filter by funding type, industry, and state to find the right capital source for your business.",
   },
   "/dashboard": {
+    canonical: "https://ventureguide.com/dashboard",
     title: "Dashboard | VentureGuide",
     description: "Your VentureGuide dashboard — view saved formation progress, documents, and account settings.",
     h1: "Your Dashboard",
     body: "Access your saved business formation progress, generated documents, compliance calendar, and account settings from your VentureGuide dashboard.",
   },
   "/admin": {
+    canonical: "https://ventureguide.com/admin",
     title: "Admin | VentureGuide",
     description: "VentureGuide administration panel.",
     h1: "Administration",
     body: "VentureGuide administration panel. Restricted to authorized users.",
   },
   "/ui-kit": {
+    canonical: "https://ventureguide.com/ui-kit",
     title: "UI Kit | VentureGuide",
     description: "VentureGuide UI component reference.",
     h1: "UI Kit",
@@ -236,6 +260,10 @@ export function injectRouteMeta(html: string, meta: RouteMeta): string {
     result = result
       .replace(/\s*<link rel="canonical"[^>]*>/, "")
       .replace(/\s*<meta property="og:url"[^>]*>/, "");
+    result = result.replace(
+      "</head>",
+      `<link rel="canonical" href="${escapeHtml(meta.canonical)}" />\n</head>`,
+    );
   }
 
   result = result.replace(
