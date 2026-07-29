@@ -31,6 +31,9 @@ const Pricing = lazy(() => import("@/pages/pricing"));
 const Features = lazy(() => import("@/pages/features"));
 const ForgotPassword = lazy(() => import("@/pages/forgot-password"));
 const ResetPassword = lazy(() => import("@/pages/reset-password"));
+const VerifyEmail = lazy(() => import("@/pages/verify-email"));
+const AdminInvitation = lazy(() => import("@/pages/admin-invitation"));
+const MfaSetup = lazy(() => import("@/pages/mfa-setup"));
 const Admin = lazy(() => import("@/pages/admin"));
 const UiKit = lazy(() => import("@/pages/ui-kit"));
 const ChatWidget = lazy(() =>
@@ -133,13 +136,17 @@ function ProtectedRoute({
     | React.LazyExoticComponent<React.ComponentType<any>>;
 }) {
   const { user, loading } = useAuth();
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
 
   useEffect(() => {
     if (!loading && !user) {
-      navigate("/login");
+      navigate(`/login?next=${encodeURIComponent(location)}`);
+    } else if (!loading && user && !user.emailVerified) {
+      navigate("/verify-email");
+    } else if (!loading && user?.mfaEnrollmentRequired) {
+      navigate(`/mfa-setup?next=${encodeURIComponent(location)}`);
     }
-  }, [user, loading, navigate]);
+  }, [user, loading, navigate, location]);
 
   if (loading) {
     return (
@@ -148,7 +155,7 @@ function ProtectedRoute({
       </div>
     );
   }
-  if (!user) return null;
+  if (!user || !user.emailVerified || user.mfaEnrollmentRequired) return null;
   return <Component />;
 }
 
@@ -160,16 +167,25 @@ function ProRoute({
     | React.LazyExoticComponent<React.ComponentType<any>>;
 }) {
   const { user, loading } = useAuth();
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
   const isPro = user ? ["admin", "developer", "pro"].includes(user.role) : false;
+  const isStaff = user
+    ? user.role === "admin" || user.role === "developer"
+    : false;
 
   useEffect(() => {
     if (!loading && !user) {
-      navigate("/login");
+      navigate(`/login?next=${encodeURIComponent(location)}`);
+    } else if (!loading && user && !user.emailVerified) {
+      navigate("/verify-email");
+    } else if (!loading && user?.mfaEnrollmentRequired) {
+      navigate(`/mfa-setup?next=${encodeURIComponent(location)}`);
+    } else if (!loading && isStaff && !user?.mfaVerified) {
+      navigate(`/login?next=${encodeURIComponent(location)}`);
     } else if (!loading && user && !isPro) {
       navigate("/pricing");
     }
-  }, [user, loading, isPro, navigate]);
+  }, [user, loading, isPro, isStaff, navigate, location]);
 
   if (loading) {
     return (
@@ -178,7 +194,74 @@ function ProRoute({
       </div>
     );
   }
-  if (!user || !isPro) return null;
+  if (
+    !user ||
+    !user.emailVerified ||
+    user.mfaEnrollmentRequired ||
+    (isStaff && !user.mfaVerified) ||
+    !isPro
+  ) {
+    return null;
+  }
+  return <Component />;
+}
+
+function SetupRoute({
+  component: Component,
+}: {
+  component:
+    | React.ComponentType
+    | React.LazyExoticComponent<React.ComponentType<any>>;
+}) {
+  const { user, loading } = useAuth();
+  const [, navigate] = useLocation();
+
+  useEffect(() => {
+    if (!loading && !user) navigate("/login");
+  }, [user, loading, navigate]);
+
+  if (loading) return <RouteSkeleton />;
+  if (!user) return null;
+  return <Component />;
+}
+
+function AdminRoute({
+  component: Component,
+}: {
+  component:
+    | React.ComponentType
+    | React.LazyExoticComponent<React.ComponentType<any>>;
+}) {
+  const { user, loading } = useAuth();
+  const [, navigate] = useLocation();
+  const isStaff = user
+    ? user.role === "admin" || user.role === "developer"
+    : false;
+
+  useEffect(() => {
+    if (!loading && !user) {
+      navigate("/login?next=%2Fadmin");
+    } else if (!loading && user && !user.emailVerified) {
+      navigate("/verify-email");
+    } else if (!loading && user?.mfaEnrollmentRequired) {
+      navigate("/mfa-setup?next=%2Fadmin");
+    } else if (!loading && isStaff && !user?.mfaVerified) {
+      navigate("/login?next=%2Fadmin");
+    } else if (!loading && user && !isStaff) {
+      navigate("/dashboard");
+    }
+  }, [user, loading, isStaff, navigate]);
+
+  if (loading) return <RouteSkeleton />;
+  if (
+    !user ||
+    !user.emailVerified ||
+    user.mfaEnrollmentRequired ||
+    !user.mfaVerified ||
+    !isStaff
+  ) {
+    return null;
+  }
   return <Component />;
 }
 
@@ -207,13 +290,18 @@ function Router() {
         <ProtectedRoute component={Dashboard} />
       </Route>
       <Route path="/admin">
-        <ProtectedRoute component={Admin} />
+        <AdminRoute component={Admin} />
       </Route>
       <Route path="/ui-kit" component={UiKit} />
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
       <Route path="/forgot-password" component={ForgotPassword} />
       <Route path="/reset-password" component={ResetPassword} />
+      <Route path="/verify-email" component={VerifyEmail} />
+      <Route path="/admin-invitation" component={AdminInvitation} />
+      <Route path="/mfa-setup">
+        <SetupRoute component={MfaSetup} />
+      </Route>
       <Route path="/privacy" component={Privacy} />
       <Route path="/terms" component={Terms} />
       <Route path="/acceptable-use" component={AcceptableUse} />

@@ -1,22 +1,124 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 
-interface User {
+export interface User {
   id: string;
   username: string;
   email: string;
   role: string;
+  subscriptionStatus: string;
+  emailVerified: boolean;
+  mfaVerified: boolean;
+  mfaEnrollmentRequired: boolean;
+}
+
+export interface LoginResult {
+  success: boolean;
+  user?: User;
+  error?: string;
+  code?: string;
+  mfaRequired?: boolean;
+  challengeToken?: string;
+  expiresAt?: string;
+  emailVerificationRequired?: boolean;
+  maskedEmail?: string;
+}
+
+export interface RegistrationResult {
+  success: boolean;
+  error?: string;
+  code?: string;
+  emailVerificationRequired?: boolean;
+  verificationDelivery?: "email" | "admin-review";
+  user?: Pick<
+    User,
+    "id" | "username" | "email" | "role" | "emailVerified"
+  >;
+  debug?: { verificationUrl?: string };
 }
 
 interface AuthContextType {
   user: User | null;
   loading: boolean;
   refresh: () => Promise<void>;
-  login: (username: string, password: string) => Promise<{ success: boolean; error?: string }>;
-  register: (username: string, email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  login: (username: string, password: string) => Promise<LoginResult>;
+  verifyMfaLogin: (
+    challengeToken: string,
+    code: string,
+  ) => Promise<LoginResult>;
+  register: (
+    username: string,
+    email: string,
+    password: string,
+  ) => Promise<RegistrationResult>;
   logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
+
+async function responseJson(
+  response: Response,
+): Promise<Record<string, unknown>> {
+  const contentType = response.headers.get("content-type");
+  if (!contentType?.includes("application/json")) return {};
+  try {
+    return (await response.json()) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
+function errorMessage(
+  data: Record<string, unknown>,
+  fallback: string,
+): string {
+  return typeof data.error === "string" ? data.error : fallback;
+}
+
+function loginResultFrom(
+  response: Response,
+  data: Record<string, unknown>,
+): LoginResult {
+  if (data.mfaRequired === true) {
+    return {
+      success: false,
+      mfaRequired: true,
+      challengeToken:
+        typeof data.challengeToken === "string"
+          ? data.challengeToken
+          : undefined,
+      expiresAt:
+        typeof data.expiresAt === "string" ? data.expiresAt : undefined,
+    };
+  }
+  if (!response.ok) {
+    return {
+      success: false,
+      error: errorMessage(data, "Sign in failed. Please try again."),
+      code: typeof data.code === "string" ? data.code : undefined,
+      emailVerificationRequired:
+        data.emailVerificationRequired === true,
+      maskedEmail:
+        typeof data.maskedEmail === "string" ? data.maskedEmail : undefined,
+    };
+  }
+  const user =
+    data.user && typeof data.user === "object"
+      ? (data.user as User)
+      : undefined;
+  if (!user) {
+    return {
+      success: false,
+      error: "The server did not complete sign in. Please try again.",
+    };
+  }
+  return { success: true, user };
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -24,13 +126,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const checkSession = useCallback(async () => {
     try {
-      const res = await fetch("/api/auth/me", { credentials: "include" });
-      if (res.ok) {
-        const data = await res.json();
-        setUser(data.user);
-      } else {
-        setUser(null);
-      }
+      const response = await fetch("/api/auth/me", {
+        credentials: "include",
+      });
+      const data = await responseJson(response);
+      setUser(
+        response.ok && data.user && typeof data.user === "object"
+          ? (data.user as User)
+          : null,
+      );
     } catch {
       setUser(null);
     } finally {
@@ -39,64 +143,115 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    checkSession();
+    void checkSession();
   }, [checkSession]);
 
-  const login = useCallback(async (username: string, password: string) => {
-    try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ username, password }),
-      });
-
-      if (!res.ok) {
-        // Check if response is JSON
-        const contentType = res.headers.get("content-type");
-        if (contentType && contentType.includes("application/json")) {
-          const data = await res.json();
-          return { success: false, error: data.error || "Login failed" };
-        }
-        return { success: false, error: "Login failed. Please try again." };
+  const login = useCallback(
+    async (username: string, password: string): Promise<LoginResult> => {
+      try {
+        const response = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ username, password }),
+        });
+        const result = loginResultFrom(
+          response,
+          await responseJson(response),
+        );
+        if (result.success && result.user) setUser(result.user);
+        return result;
+      } catch {
+        return {
+          success: false,
+          error: "Network error. Please try again.",
+        };
       }
+    },
+    [],
+  );
 
-      const data = await res.json();
-      setUser(data.user);
-      return { success: true };
-    } catch (error) {
-      console.error("Login error:", error);
-      return { success: false, error: "Network error. Please try again." };
-    }
-  }, []);
-
-  const register = useCallback(async (username: string, email: string, password: string) => {
-    try {
-      const res = await fetch("/api/auth/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ username, email, password }),
-      });
-
-      if (!res.ok) {
-        // Check if response is JSON
-        const contentType = res.headers.get("content-type");
-        if (contentType && contentType.includes("application/json")) {
-          const data = await res.json();
-          return { success: false, error: data.error || "Registration failed" };
-        }
-        return { success: false, error: "Registration failed. Please try again." };
+  const verifyMfaLogin = useCallback(
+    async (
+      challengeToken: string,
+      code: string,
+    ): Promise<LoginResult> => {
+      try {
+        const response = await fetch("/api/auth/mfa/verify-login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ challengeToken, code }),
+        });
+        const result = loginResultFrom(
+          response,
+          await responseJson(response),
+        );
+        if (result.success && result.user) setUser(result.user);
+        return result;
+      } catch {
+        return {
+          success: false,
+          error: "Network error. Please try again.",
+        };
       }
+    },
+    [],
+  );
 
-      const data = await res.json();
-      setUser(data.user);
-      return { success: true };
-    } catch (error) {
-      console.error("Registration error:", error);
-      return { success: false, error: "Network error. Please try again." };
-    }
-  }, []);
+  const register = useCallback(
+    async (
+      username: string,
+      email: string,
+      password: string,
+    ): Promise<RegistrationResult> => {
+      try {
+        const response = await fetch("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ username, email, password }),
+        });
+        const data = await responseJson(response);
+        if (!response.ok) {
+          return {
+            success: false,
+            error: errorMessage(
+              data,
+              "Registration failed. Please try again.",
+            ),
+            code: typeof data.code === "string" ? data.code : undefined,
+          };
+        }
+        // Registration intentionally does not create an authenticated
+        // session. Do not put the returned identity into global auth state.
+        return {
+          success: true,
+          emailVerificationRequired:
+            data.emailVerificationRequired === true,
+          verificationDelivery:
+            data.verificationDelivery === "email" ||
+            data.verificationDelivery === "admin-review"
+              ? data.verificationDelivery
+              : undefined,
+          user:
+            data.user && typeof data.user === "object"
+              ? (data.user as RegistrationResult["user"])
+              : undefined,
+          debug:
+            data.debug && typeof data.debug === "object"
+              ? (data.debug as RegistrationResult["debug"])
+              : undefined,
+        };
+      } catch {
+        return {
+          success: false,
+          error: "Network error. Please try again.",
+        };
+      }
+    },
+    [],
+  );
 
   const logout = useCallback(async () => {
     try {
@@ -104,14 +259,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         method: "POST",
         credentials: "include",
       });
-    } catch (error) {
-      console.warn("auth: logout request failed, clearing local session anyway", error);
+    } catch {
+      // Local auth state must still be cleared when the network is down.
+    } finally {
+      setUser(null);
     }
-    setUser(null);
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, refresh: checkSession, login, register, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        refresh: checkSession,
+        login,
+        verifyMfaLogin,
+        register,
+        logout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

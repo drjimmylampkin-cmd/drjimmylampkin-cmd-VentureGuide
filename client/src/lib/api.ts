@@ -108,6 +108,10 @@ export interface User {
   username: string;
   email: string;
   role: string;
+  subscriptionStatus: string;
+  emailVerified: boolean;
+  mfaVerified: boolean;
+  mfaEnrollmentRequired: boolean;
 }
 
 export interface Conversation {
@@ -237,7 +241,13 @@ export interface ReadinessStatus {
 export const authApi = {
   me: () => request<{ user: User } | null>("GET", "/api/auth/me"),
   login: (username: string, password: string) =>
-    request<{ success: boolean; user: User }>("POST", "/api/auth/login", {
+    request<{
+      success: boolean;
+      user?: User;
+      mfaRequired?: boolean;
+      challengeToken?: string;
+      expiresAt?: string;
+    }>("POST", "/api/auth/login", {
       username,
       password,
     }),
@@ -247,6 +257,44 @@ export const authApi = {
       email,
       password,
     }),
+  resendVerification: (email: string) =>
+    request<{
+      success: boolean;
+      message: string;
+      delivery?: "email" | "admin-review";
+      debug?: { verificationUrl?: string };
+    }>("POST", "/api/auth/resend-verification", { email }),
+  verifyEmail: (token: string) =>
+    request<{ success: boolean; message: string }>(
+      "GET",
+      `/api/auth/verify-email?token=${encodeURIComponent(token)}`,
+    ),
+  acceptAdminInvitation: (token: string, password: string) =>
+    request<{ success: boolean; nextStep: string }>(
+      "POST",
+      "/api/auth/admin-invitation/accept",
+      { token, password },
+    ),
+  getMfaStatus: () =>
+    request<{
+      success: boolean;
+      configured: boolean;
+      enabled: boolean;
+      mfaVerified: boolean;
+      enrollmentRequired: boolean;
+    }>("GET", "/api/auth/mfa/status"),
+  beginMfaEnrollment: () =>
+    request<{ success: boolean; secret: string; otpauthUri: string }>(
+      "POST",
+      "/api/auth/mfa/enroll",
+      {},
+    ),
+  verifyMfaEnrollment: (code: string) =>
+    request<{
+      success: boolean;
+      recoveryCodes?: string[];
+      warning?: string;
+    }>("POST", "/api/auth/mfa/verify-enrollment", { code }),
   logout: () => request<{ success: boolean }>("POST", "/api/auth/logout"),
   forgotPassword: (email: string) =>
     request<{

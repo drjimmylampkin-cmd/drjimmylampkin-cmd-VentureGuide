@@ -1,9 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Express, Request, Response } from "express";
-import { eq } from "drizzle-orm";
 import { authenticateUser, getUserByEmail, getUserById } from "../auth";
-import { db, pool } from "../db";
-import { users as usersTable } from "@shared/schema";
+import { pool } from "../db";
 import { hashPassword } from "../lib/passwords";
 import { captureException, captureMessage } from "../lib/observability";
 import {
@@ -21,14 +19,12 @@ import {
   verifyTotpEnrollment,
 } from "../services/mfa.service";
 import {
-  consumeSecurityToken,
   getActiveSecurityTokenMetadata,
   issueSecurityToken,
   maskEmail,
   recordAuthEvent,
-  revokeSecurityTokens,
-  revokeUserSessions,
 } from "../services/security-token.service";
+import { consumeSecurityTokenWithAction } from "../services/security-token-action.service";
 import {
   inspectActiveSecurityToken,
   markSecurityTokenUsed,
@@ -36,8 +32,12 @@ import {
 import {
   buildPasswordResetUrl,
   deliverPasswordResetEmail,
+  isPasswordResetDeliveryConfigured,
 } from "../services/password-reset";
+import { issueEmailVerification } from "../services/email-verification";
+import { runtimeEnv } from "../env";
 import { getSessionUserId } from "./auth";
+import { requireAdminOrDeveloper } from "../middleware/auth";
 
 declare module "express-session" {
   interface SessionData {
@@ -69,6 +69,22 @@ function requestContext(req: Request) {
   };
 }
 
+async function recordAuthEventSafely(
+  input: Parameters<typeof recordAuthEvent>[0],
+): Promise<void> {
+  try {
+    await recordAuthEvent(input);
+  } catch (error) {
+    // Authentication state may already be committed (session, token use,
+    // password, or factor). Report audit-storage failures without returning a
+    // misleading auth failure for an action that actually succeeded.
+    captureException(error, "auth.audit-event", {
+      eventType: input.eventType,
+      requestId: input.requestId,
+    });
+  }
+}
+
 function getRequestOrigin(req: Request): string {
   const originHeader = req.headers.origin;
   const origin = Array.isArray(originHeader) ? originHeader[0] : originHeader;
@@ -81,6 +97,7 @@ function publicUser(user: {
   email: string;
   role: string;
   emailVerified?: string;
+  subscriptionStatus?: string;
 }) {
   return {
     id: user.id,
@@ -88,6 +105,7 @@ function publicUser(user: {
     email: user.email,
     role: user.role,
     emailVerified: user.emailVerified === "true",
+    subscriptionStatus: user.subscriptionStatus ?? "inactive",
   };
 }
 
@@ -137,7 +155,7 @@ export function registerHardenedAuthRoutes(app: Express): void {
       const user = await authenticateUser(username, password);
       if (!user) {
         const failed = await recordFailedLogin({ identifier: username, ip: req.ip });
-        await recordAuthEvent({
+        await recordAuthEventSafely({
           eventType: "login_failed",
           ...context,
           metadata: { identifierHash: sessionHash(username.toLowerCase()) },
@@ -153,10 +171,27 @@ export function registerHardenedAuthRoutes(app: Express): void {
       }
 
       await clearFailedLogins({ identifier: username, ip: req.ip });
+      if (user.emailVerified !== "true") {
+        await recordAuthEventSafely({
+          userId: user.id,
+          eventType: "login_email_verification_required",
+          ...context,
+        });
+        return res.status(403).json({
+          success: false,
+          error: "Verify your email before signing in.",
+          code: "EMAIL_VERIFICATION_REQUIRED",
+          emailVerificationRequired: true,
+          maskedEmail: maskEmail(user.email),
+        });
+      }
+
       const mfa = await getMfaStatus(user.id);
       const privilegedMfaRequired = mfaRequiredForRole(user.role);
 
-      if (privilegedMfaRequired && mfa.enabled) {
+      // Once a user enables MFA, it protects every login—not only staff
+      // accounts. Privileged roles additionally must enroll before access.
+      if (mfa.enabled) {
         const challenge = await issueSecurityToken({
           userId: user.id,
           purpose: "mfa_login",
@@ -165,7 +200,7 @@ export function registerHardenedAuthRoutes(app: Express): void {
           userAgent: context.userAgent,
           metadata: { role: user.role },
         });
-        await recordAuthEvent({
+        await recordAuthEventSafely({
           userId: user.id,
           eventType: "login_mfa_challenge_issued",
           ...context,
@@ -180,10 +215,10 @@ export function registerHardenedAuthRoutes(app: Express): void {
 
       const enrollmentRequired = privilegedMfaRequired && !mfa.enabled;
       await establishSession(req, user, {
-        mfaVerified: !privilegedMfaRequired,
+        mfaVerified: !privilegedMfaRequired && !mfa.enabled,
         mfaEnrollmentRequired: enrollmentRequired,
       });
-      await recordAuthEvent({
+      await recordAuthEventSafely({
         userId: user.id,
         eventType: enrollmentRequired ? "login_mfa_enrollment_required" : "login_succeeded",
         ...context,
@@ -191,7 +226,11 @@ export function registerHardenedAuthRoutes(app: Express): void {
       return res.json({
         success: true,
         mfaEnrollmentRequired: enrollmentRequired,
-        user: publicUser(user),
+        user: {
+          ...publicUser(user),
+          mfaVerified: !privilegedMfaRequired && !mfa.enabled,
+          mfaEnrollmentRequired: enrollmentRequired,
+        },
       });
     } catch (error) {
       captureException(error, "auth.hardened.login", context);
@@ -235,7 +274,7 @@ export function registerHardenedAuthRoutes(app: Express): void {
 
       const verified = await verifyMfaCode({ userId: challenge.userId, code });
       if (!verified.verified) {
-        await recordAuthEvent({
+        await recordAuthEventSafely({
           userId: challenge.userId,
           eventType: "login_mfa_failed",
           ...context,
@@ -249,16 +288,29 @@ export function registerHardenedAuthRoutes(app: Express): void {
       const user = await getUserById(challenge.userId);
       if (!user) return res.status(401).json({ error: "Invalid MFA challenge" });
       await establishSession(req, user, { mfaVerified: true });
-      await recordAuthEvent({
+      await recordAuthEventSafely({
         userId: user.id,
         eventType: "login_succeeded_mfa",
         ...context,
         metadata: { method: verified.method },
       });
-      return res.json({ success: true, user: publicUser(user) });
+      return res.json({
+        success: true,
+        user: {
+          ...publicUser(user),
+          mfaVerified: true,
+          mfaEnrollmentRequired: false,
+        },
+      });
     } catch (error) {
       captureException(error, "auth.hardened.mfa-login", context);
-      return res.status(500).json({ error: "MFA verification failed" });
+      const protectionUnavailable =
+        error instanceof Error && error.message.includes("Redis is offline");
+      return res.status(protectionUnavailable ? 503 : 500).json({
+        error: protectionUnavailable
+          ? "Authentication protection is temporarily unavailable"
+          : "MFA verification failed",
+      });
     }
   });
 
@@ -267,6 +319,16 @@ export function registerHardenedAuthRoutes(app: Express): void {
     try {
       const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
       if (!email) return res.status(400).json({ error: "Email is required" });
+      if (
+        runtimeEnv.NODE_ENV === "production" &&
+        !isPasswordResetDeliveryConfigured()
+      ) {
+        return res.status(503).json({
+          error:
+            "Password recovery is temporarily unavailable. Contact support.",
+          code: "PASSWORD_RESET_DELIVERY_UNAVAILABLE",
+        });
+      }
 
       const limit = await consumeAuthActionLimit({
         action: "password_reset",
@@ -283,7 +345,7 @@ export function registerHardenedAuthRoutes(app: Express): void {
       const user = await getUserByEmail(email);
       const response = { success: true, message: PASSWORD_RESET_SUCCESS_MESSAGE };
       if (!user) {
-        await recordAuthEvent({ eventType: "password_reset_unknown_account", ...context });
+        await recordAuthEventSafely({ eventType: "password_reset_unknown_account", ...context });
         return res.json(response);
       }
 
@@ -300,7 +362,7 @@ export function registerHardenedAuthRoutes(app: Express): void {
         origin: getRequestOrigin(req),
         requestId: context.requestId,
       });
-      await recordAuthEvent({
+      await recordAuthEventSafely({
         userId: user.id,
         eventType: "password_reset_requested",
         ...context,
@@ -314,10 +376,95 @@ export function registerHardenedAuthRoutes(app: Express): void {
           { email: maskEmail(user.email), requestId: context.requestId },
         );
       }
-      return res.json(response);
+      return res.json({
+        ...response,
+        ...(runtimeEnv.NODE_ENV !== "production" &&
+        delivery.mode === "admin-review" &&
+        delivery.resetUrl
+          ? {
+              debug: {
+                mode: delivery.mode,
+                resetUrl: delivery.resetUrl,
+                expiresAt: issued.expiresAt.toISOString(),
+              },
+            }
+          : {}),
+      });
     } catch (error) {
       captureException(error, "auth.hardened.forgot-password", context);
       return res.status(500).json({ error: "Failed to process request" });
+    }
+  });
+
+  app.post("/api/auth/resend-verification", async (req: Request, res: Response) => {
+    const context = requestContext(req);
+    const genericResponse = {
+      success: true,
+      message:
+        "If that account exists and still needs verification, a new link has been sent.",
+    };
+    try {
+      const email =
+        typeof req.body?.email === "string"
+          ? req.body.email.trim().toLowerCase()
+          : "";
+      if (!email) return res.status(400).json({ error: "Email is required" });
+      if (
+        runtimeEnv.NODE_ENV === "production" &&
+        !runtimeEnv.EMAIL_DELIVERY_WEBHOOK_URL &&
+        !runtimeEnv.PASSWORD_RESET_WEBHOOK_URL
+      ) {
+        return res.status(503).json({
+          error:
+            "Email verification delivery is temporarily unavailable. Contact support.",
+          code: "EMAIL_DELIVERY_UNAVAILABLE",
+        });
+      }
+
+      const limit = await consumeAuthActionLimit({
+        action: "verification",
+        identifier: email,
+        ip: req.ip,
+        max: 5,
+        windowSeconds: 60 * 60,
+      });
+      if (!limit.allowed) {
+        res.setHeader("Retry-After", String(limit.retryAfterSeconds));
+        return res.status(429).json({ error: "Too many verification requests" });
+      }
+
+      const user = await getUserByEmail(email);
+      if (!user || user.emailVerified === "true") {
+        await recordAuthEventSafely({
+          eventType: "email_verification_resend_noop",
+          ...context,
+        });
+        return res.json(genericResponse);
+      }
+
+      const issued = await issueEmailVerification({
+        userId: user.id,
+        email: user.email,
+        origin: getRequestOrigin(req),
+        requestId: context.requestId,
+      });
+      await recordAuthEventSafely({
+        userId: user.id,
+        eventType: "email_verification_resent",
+        ...context,
+        metadata: { delivery: issued.delivery },
+      });
+      return res.json({
+        ...genericResponse,
+        delivery: issued.delivery,
+        ...(runtimeEnv.NODE_ENV !== "production" &&
+        issued.delivery === "admin-review"
+          ? { debug: { verificationUrl: issued.verificationUrl } }
+          : {}),
+      });
+    } catch (error) {
+      captureException(error, "auth.hardened.resend-verification", context);
+      return res.status(500).json({ error: "Failed to resend verification" });
     }
   });
 
@@ -333,25 +480,66 @@ export function registerHardenedAuthRoutes(app: Express): void {
         return res.status(400).json({ error: PASSWORD_RULES_MESSAGE });
       }
 
-      const consumed = await consumeSecurityToken({ token, purpose: "password_reset" });
-      if (!consumed) return res.status(400).json({ error: "Invalid or expired reset token" });
-
+      const activeReset = await inspectActiveSecurityToken({
+        token,
+        purpose: "password_reset",
+      });
+      if (!activeReset) {
+        return res.status(400).json({ error: "Invalid or expired reset token" });
+      }
       const hashedPassword = await hashPassword(password);
-      await db
-        .update(usersTable)
-        .set({
-          password: hashedPassword,
-          passwordResetToken: null,
-          passwordResetExpiry: null,
-        })
-        .where(eq(usersTable.id, consumed.userId));
-      await revokeSecurityTokens({ userId: consumed.userId, exceptTokenId: consumed.tokenId });
-      const revokedSessions = await revokeUserSessions(consumed.userId);
-      await recordAuthEvent({
-        userId: consumed.userId,
+      const consumed = await consumeSecurityTokenWithAction({
+        token,
+        purpose: "password_reset",
+        action: async (client, securityToken) => {
+          const updated = await client.query(
+            `
+              UPDATE users
+              SET password = $1,
+                  password_reset_token = NULL,
+                  password_reset_expiry = NULL
+              WHERE id = $2
+            `,
+            [hashedPassword, securityToken.userId],
+          );
+          if (updated.rowCount !== 1) {
+            throw new Error("Password reset user no longer exists");
+          }
+          await client.query(
+            `
+              UPDATE security_tokens
+              SET revoked_at = now()
+              WHERE user_id = $1
+                AND id <> $2
+                AND used_at IS NULL
+                AND revoked_at IS NULL
+            `,
+            [securityToken.userId, securityToken.tokenId],
+          );
+          const sessionTable = await client.query<{ table_name: string | null }>(
+            `SELECT to_regclass('public.session')::text AS table_name`,
+          );
+          let revokedSessions = 0;
+          if (sessionTable.rows[0]?.table_name) {
+            const sessions = await client.query(
+              `DELETE FROM "session" WHERE sess->>'userId' = $1`,
+              [securityToken.userId],
+            );
+            revokedSessions = sessions.rowCount ?? 0;
+          }
+          return { revokedSessions };
+        },
+      });
+      if (!consumed) {
+        return res.status(400).json({ error: "Invalid or expired reset token" });
+      }
+      await recordAuthEventSafely({
+        userId: consumed.token.userId,
         eventType: "password_reset_completed",
         ...context,
-        metadata: { revokedSessions },
+        metadata: {
+          revokedSessions: consumed.result.revokedSessions,
+        },
       });
       return res.json({ success: true, message: "Password updated successfully" });
     } catch (error) {
@@ -365,24 +553,44 @@ export function registerHardenedAuthRoutes(app: Express): void {
     try {
       const token = typeof req.query.token === "string" ? req.query.token : "";
       if (!token) return res.status(400).json({ error: "Verification token is required" });
-      const consumed = await consumeSecurityToken({ token, purpose: "email_verification" });
-      if (!consumed) return res.status(400).json({ error: "Invalid or expired verification token" });
-
-      await db
-        .update(usersTable)
-        .set({
-          emailVerified: "true",
-          emailVerificationToken: null,
-          emailVerificationExpiry: null,
-        })
-        .where(eq(usersTable.id, consumed.userId));
-      await revokeSecurityTokens({
-        userId: consumed.userId,
+      const consumed = await consumeSecurityTokenWithAction({
+        token,
         purpose: "email_verification",
-        exceptTokenId: consumed.tokenId,
+        action: async (client, securityToken) => {
+          const updated = await client.query(
+            `
+              UPDATE users
+              SET email_verified = 'true',
+                  email_verification_token = NULL,
+                  email_verification_expiry = NULL
+              WHERE id = $1
+            `,
+            [securityToken.userId],
+          );
+          if (updated.rowCount !== 1) {
+            throw new Error("Email verification user no longer exists");
+          }
+          await client.query(
+            `
+              UPDATE security_tokens
+              SET revoked_at = now()
+              WHERE user_id = $1
+                AND purpose = 'email_verification'
+                AND id <> $2
+                AND used_at IS NULL
+                AND revoked_at IS NULL
+            `,
+            [securityToken.userId, securityToken.tokenId],
+          );
+        },
       });
-      await recordAuthEvent({
-        userId: consumed.userId,
+      if (!consumed) {
+        return res
+          .status(400)
+          .json({ error: "Invalid or expired verification token" });
+      }
+      await recordAuthEventSafely({
+        userId: consumed.token.userId,
         eventType: "email_verified",
         ...context,
       });
@@ -393,41 +601,63 @@ export function registerHardenedAuthRoutes(app: Express): void {
     }
   });
 
-  app.get("/api/auth/password-reset-preview", async (req: Request, res: Response) => {
-    try {
-      const userId = getSessionUserId(req);
-      if (!userId) return res.status(401).json({ error: "Authentication required" });
-      const actor = await getUserById(userId);
-      if (!actor || !["admin", "developer"].includes(actor.role)) {
-        return res.status(403).json({ error: "Insufficient permissions" });
+  app.get(
+    "/api/auth/password-reset-preview",
+    requireAdminOrDeveloper,
+    async (req: Request, res: Response) => {
+      try {
+        const email =
+          typeof req.query.email === "string"
+            ? req.query.email.trim().toLowerCase()
+            : "";
+        if (!email) {
+          return res.status(400).json({ error: "Email is required" });
+        }
+        const user = await getUserByEmail(email);
+        if (!user) {
+          return res
+            .status(404)
+            .json({ error: "No active password reset request found" });
+        }
+        const metadata = await getActiveSecurityTokenMetadata({
+          userId: user.id,
+          purpose: "password_reset",
+        });
+        if (!metadata) {
+          return res
+            .status(404)
+            .json({ error: "No active password reset request found" });
+        }
+        return res.json({
+          success: true,
+          email: maskEmail(user.email),
+          tokenId: metadata.tokenId,
+          issuedAt: metadata.issuedAt.toISOString(),
+          expiresAt: metadata.expiresAt.toISOString(),
+          note: "Raw reset tokens are never stored and cannot be previewed.",
+        });
+      } catch (error) {
+        captureException(
+          error,
+          "auth.hardened.password-reset-preview",
+          requestContext(req),
+        );
+        return res
+          .status(500)
+          .json({ error: "Failed to load reset metadata" });
       }
-      const email = typeof req.query.email === "string" ? req.query.email.trim().toLowerCase() : "";
-      if (!email) return res.status(400).json({ error: "Email is required" });
-      const user = await getUserByEmail(email);
-      if (!user) return res.status(404).json({ error: "No active password reset request found" });
-      const metadata = await getActiveSecurityTokenMetadata({
-        userId: user.id,
-        purpose: "password_reset",
-      });
-      if (!metadata) return res.status(404).json({ error: "No active password reset request found" });
-      return res.json({
-        success: true,
-        email: maskEmail(user.email),
-        tokenId: metadata.tokenId,
-        issuedAt: metadata.issuedAt.toISOString(),
-        expiresAt: metadata.expiresAt.toISOString(),
-        note: "Raw reset tokens are never stored and cannot be previewed.",
-      });
-    } catch (error) {
-      captureException(error, "auth.hardened.password-reset-preview", requestContext(req));
-      return res.status(500).json({ error: "Failed to load reset metadata" });
-    }
-  });
+    },
+  );
 
   app.get("/api/auth/mfa/status", async (req: Request, res: Response) => {
     const userId = getSessionUserId(req);
     if (!userId) return res.status(401).json({ error: "Authentication required" });
-    return res.json({ success: true, ...(await getMfaStatus(userId)) });
+    return res.json({
+      success: true,
+      ...(await getMfaStatus(userId)),
+      mfaVerified: req.session.mfaVerified === true,
+      enrollmentRequired: req.session.mfaEnrollmentRequired === true,
+    });
   });
 
   app.post("/api/auth/mfa/enroll", async (req: Request, res: Response) => {
@@ -437,11 +667,19 @@ export function registerHardenedAuthRoutes(app: Express): void {
       if (!userId) return res.status(401).json({ error: "Authentication required" });
       const user = await getUserById(userId);
       if (!user) return res.status(404).json({ error: "User not found" });
+      const status = await getMfaStatus(userId);
+      if (status.enabled) {
+        return res.status(409).json({
+          error:
+            "MFA is already enabled. Disable the existing factor before enrolling a replacement.",
+          code: "MFA_ALREADY_ENABLED",
+        });
+      }
       const enrollment = await beginTotpEnrollment({
         userId,
         accountLabel: user.email,
       });
-      await recordAuthEvent({ userId, eventType: "mfa_enrollment_started", ...context });
+      await recordAuthEventSafely({ userId, eventType: "mfa_enrollment_started", ...context });
       return res.json({ success: true, ...enrollment });
     } catch (error) {
       captureException(error, "auth.hardened.mfa-enroll", context);
@@ -456,6 +694,17 @@ export function registerHardenedAuthRoutes(app: Express): void {
       if (!userId) return res.status(401).json({ error: "Authentication required" });
       const code = typeof req.body?.code === "string" ? req.body.code : "";
       if (!code) return res.status(400).json({ error: "MFA code is required" });
+      const limit = await consumeAuthActionLimit({
+        action: "mfa",
+        identifier: `enrollment:${userId}`,
+        ip: req.ip,
+        max: 8,
+        windowSeconds: 5 * 60,
+      });
+      if (!limit.allowed) {
+        res.setHeader("Retry-After", String(limit.retryAfterSeconds));
+        return res.status(429).json({ error: "Too many MFA attempts" });
+      }
       const result = await verifyTotpEnrollment({ userId, code });
       if (!result.verified) return res.status(401).json({ error: "Invalid MFA code" });
       req.session.mfaVerified = true;
@@ -463,7 +712,23 @@ export function registerHardenedAuthRoutes(app: Express): void {
       await new Promise<void>((resolve, reject) =>
         req.session.save((error) => (error ? reject(error) : resolve())),
       );
-      await recordAuthEvent({ userId, eventType: "mfa_enrollment_completed", ...context });
+      try {
+        await pool.query(
+          `
+            DELETE FROM "session"
+            WHERE sess->>'userId' = $1
+              AND sid <> $2
+          `,
+          [userId, req.sessionID],
+        );
+      } catch (sessionCleanupError) {
+        captureException(
+          sessionCleanupError,
+          "auth.hardened.mfa-enrollment-session-cleanup",
+          context,
+        );
+      }
+      await recordAuthEventSafely({ userId, eventType: "mfa_enrollment_completed", ...context });
       return res.json({
         success: true,
         recoveryCodes: result.recoveryCodes,
@@ -482,19 +747,48 @@ export function registerHardenedAuthRoutes(app: Express): void {
       if (!userId) return res.status(401).json({ error: "Authentication required" });
       const password = typeof req.body?.password === "string" ? req.body.password : "";
       const code = typeof req.body?.code === "string" ? req.body.code : "";
+      const limit = await consumeAuthActionLimit({
+        action: "mfa",
+        identifier: `disable:${userId}`,
+        ip: req.ip,
+        max: 5,
+        windowSeconds: 15 * 60,
+      });
+      if (!limit.allowed) {
+        res.setHeader("Retry-After", String(limit.retryAfterSeconds));
+        return res.status(429).json({ error: "Too many MFA attempts" });
+      }
       const user = await getUserById(userId);
       if (!user || !(await authenticateUser(user.username, password))) {
         return res.status(401).json({ error: "Password reauthentication failed" });
       }
       const verified = await verifyMfaCode({ userId, code });
       if (!verified.verified) return res.status(401).json({ error: "Invalid MFA code" });
-      await disableMfa(userId);
+      if (!(await disableMfa(userId))) {
+        return res.status(409).json({ error: "MFA was already disabled" });
+      }
       req.session.mfaVerified = !mfaRequiredForRole(user.role);
       req.session.mfaEnrollmentRequired = mfaRequiredForRole(user.role);
       await new Promise<void>((resolve, reject) =>
         req.session.save((error) => (error ? reject(error) : resolve())),
       );
-      await recordAuthEvent({ userId, eventType: "mfa_disabled", ...context });
+      try {
+        await pool.query(
+          `
+            DELETE FROM "session"
+            WHERE sess->>'userId' = $1
+              AND sid <> $2
+          `,
+          [userId, req.sessionID],
+        );
+      } catch (sessionCleanupError) {
+        captureException(
+          sessionCleanupError,
+          "auth.hardened.mfa-disable-session-cleanup",
+          context,
+        );
+      }
+      await recordAuthEventSafely({ userId, eventType: "mfa_disabled", ...context });
       return res.json({ success: true, enrollmentRequired: req.session.mfaEnrollmentRequired });
     } catch (error) {
       captureException(error, "auth.hardened.mfa-disable", context);
@@ -535,7 +829,7 @@ export function registerHardenedAuthRoutes(app: Express): void {
     const target = result.rows.find((row) => sessionHash(row.sid) === req.params.sessionId);
     if (!target) return res.status(404).json({ error: "Session not found" });
     await pool.query(`DELETE FROM "session" WHERE sid = $1`, [target.sid]);
-    await recordAuthEvent({
+    await recordAuthEventSafely({
       userId,
       eventType: "session_revoked",
       ...requestContext(req),
@@ -554,7 +848,7 @@ export function registerHardenedAuthRoutes(app: Express): void {
           [userId, req.sessionID],
         )
       : await pool.query(`DELETE FROM "session" WHERE sess->>'userId' = $1`, [userId]);
-    await recordAuthEvent({
+    await recordAuthEventSafely({
       userId,
       eventType: "sessions_revoked",
       ...requestContext(req),

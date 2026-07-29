@@ -50,4 +50,16 @@ describe("route contracts", () => {
     expect(keys.has("GET /api/user/documents")).toBe(true);
     expect(keys.has("DELETE /api/user/documents/:id")).toBe(true);
   });
+
+  it("marks paid formation and funding engines as Pro-only", () => {
+    const contracts = new Map(
+      routeContracts.map((route) => [
+        `${route.method} ${route.path}`,
+        route.auth,
+      ]),
+    );
+    expect(contracts.get("POST /api/formation/plan")).toBe("pro");
+    expect(contracts.get("GET /api/formation/filings")).toBe("pro");
+    expect(contracts.get("GET /api/funding/eligibility")).toBe("pro");
+  });
 });

@@ -1,16 +1,10 @@
-export type UserRole = 'admin' | 'developer' | 'pro' | 'user';
+export type UserRole = "admin" | "developer" | "pro" | "user";
 
-export const EMAIL_ROLE_ASSIGNMENTS: Record<string, UserRole> = {
-  'jimmy.lampkin@ravdevtech.com': 'developer',
-  'bts@ravdevtech.com': 'admin',
-  'admin187@ravdevtech.com': 'user',
-};
-
-export function getRoleByEmail(email: string): UserRole {
-  const normalizedEmail = email.toLowerCase();
-  return EMAIL_ROLE_ASSIGNMENTS[normalizedEmail] || 'user';
-}
-
+/**
+ * Roles are assigned only by trusted provisioning, invitation, billing, or
+ * administrative workflows. Email addresses are identity attributes and must
+ * never imply authorization.
+ */
 export const ROLE_PERMISSIONS = {
   admin: {
     canManageUsers: true,
@@ -40,9 +34,12 @@ export const ROLE_PERMISSIONS = {
     canManageSettings: false,
     canAccessPro: false,
   },
-};
+} as const;
 
-export function hasPermission(role: UserRole, permission: keyof typeof ROLE_PERMISSIONS.admin): boolean {
+export function hasPermission(
+  role: UserRole,
+  permission: keyof (typeof ROLE_PERMISSIONS)["admin"],
+): boolean {
   return ROLE_PERMISSIONS[role]?.[permission] ?? false;
 }
 

@@ -99,7 +99,13 @@ app.use(
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "X-Request-Id"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-Request-Id",
+      "X-Organization-Id",
+      "X-VentureGuide-Client",
+    ],
     exposedHeaders: ["X-Request-Id"],
   }),
 );

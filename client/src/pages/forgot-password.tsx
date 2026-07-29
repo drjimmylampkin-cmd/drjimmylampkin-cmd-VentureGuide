@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { usePageMeta } from "@/hooks/use-page-meta";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Link } from "wouter";
+import { AlertCircle, CheckCircle2, Loader2, Mail } from "lucide-react";
 import { Layout } from "@/components/layout";
+import { usePageMeta } from "@/hooks/use-page-meta";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,8 +16,6 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Loader2, Mail, AlertCircle, CheckCircle2 } from "lucide-react";
-import { Link } from "wouter";
 import { authApi } from "@/lib/api";
 import {
   forgotPasswordFormSchema,
@@ -25,11 +25,15 @@ import {
 export default function ForgotPassword() {
   usePageMeta({
     title: "Forgot Password",
-    description: "Reset your VentureGuide account password to regain access to your business formation tools and documents.",
+    description:
+      "Reset your VentureGuide account password to regain access to your business formation tools and documents.",
     canonical: "https://ventureguide.com/forgot-password",
   });
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [developmentResetUrl, setDevelopmentResetUrl] = useState<string | null>(
+    null,
+  );
 
   const form = useForm<ForgotPasswordFormValues>({
     resolver: zodResolver(forgotPasswordFormSchema),
@@ -38,11 +42,15 @@ export default function ForgotPassword() {
 
   const onSubmit = async (values: ForgotPasswordFormValues) => {
     setSubmitError(null);
+    setDevelopmentResetUrl(null);
     try {
-      await authApi.forgotPassword(values.email);
+      const result = await authApi.forgotPassword(values.email);
+      setDevelopmentResetUrl(result.debug?.resetUrl ?? null);
       setSubmitted(true);
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Request failed");
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error ? error.message : "Request failed",
+      );
     }
   };
 
@@ -50,40 +58,50 @@ export default function ForgotPassword() {
 
   return (
     <Layout>
-      <div className="container mx-auto px-4 max-w-md py-20">
-        <Card className="border-slate-200 dark:border-slate-700 shadow-lg dark:bg-slate-800/50">
+      <div className="container mx-auto max-w-md px-4 py-20">
+        <Card className="border-slate-200 shadow-lg dark:border-slate-700 dark:bg-slate-800/50">
           <CardContent className="p-8">
-            <div className="text-center mb-8">
-              <div className="w-12 h-12 bg-brand-100 dark:bg-brand-900/50 rounded-xl flex items-center justify-center mx-auto mb-4">
+            <div className="mb-8 text-center">
+              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-100 dark:bg-brand-900/50">
                 <Mail className="h-6 w-6 text-brand-600 dark:text-brand-400" />
               </div>
               <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
                 Reset your password
               </h1>
-              <p className="text-slate-500 dark:text-slate-400 mt-2">
-                Enter your email and we'll send a reset link
+              <p className="mt-2 text-slate-500 dark:text-slate-400">
+                Enter your email and we’ll send a reset link
               </p>
             </div>
 
             {submitted ? (
               <div
                 role="status"
-                className="bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 rounded-lg p-4 flex items-start gap-3"
+                className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-900/30"
               >
-                <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                <p className="text-sm text-emerald-700 dark:text-emerald-300">
-                  If that email address is in our system, you'll receive a reset
-                  link shortly.
-                </p>
+                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <div>
+                  <p className="text-sm text-emerald-700 dark:text-emerald-300">
+                    If that email address is in our system, you’ll receive a
+                    reset link shortly.
+                  </p>
+                  {developmentResetUrl && (
+                    <a
+                      href={developmentResetUrl}
+                      className="mt-3 inline-block text-sm font-medium text-emerald-800 underline dark:text-emerald-200"
+                    >
+                      Open development reset link
+                    </a>
+                  )}
+                </div>
               </div>
             ) : (
               <>
                 {submitError && (
                   <div
                     role="alert"
-                    className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg p-3 mb-6 flex items-center gap-2"
+                    className="mb-6 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-800 dark:bg-red-900/30"
                   >
-                    <AlertCircle className="h-4 w-4 text-red-500 flex-shrink-0" />
+                    <AlertCircle className="h-4 w-4 shrink-0 text-red-500" />
                     <p className="text-sm text-red-700 dark:text-red-300">
                       {submitError}
                     </p>
@@ -116,13 +134,13 @@ export default function ForgotPassword() {
                     />
                     <Button
                       type="submit"
-                      className="w-full bg-slate-900 hover:bg-slate-800 dark:bg-brand-600 dark:hover:bg-brand-700 text-white"
+                      className="w-full bg-slate-900 text-white hover:bg-slate-800 dark:bg-brand-600 dark:hover:bg-brand-700"
                       disabled={loading}
                       data-testid="button-forgot-password-submit"
                     >
                       {loading ? (
                         <>
-                          <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                           Sending...
                         </>
                       ) : (
@@ -134,10 +152,10 @@ export default function ForgotPassword() {
               </>
             )}
 
-            <p className="text-center text-sm text-slate-500 dark:text-slate-400 mt-6">
+            <p className="mt-6 text-center text-sm text-slate-500 dark:text-slate-400">
               <Link
                 href="/login"
-                className="text-brand-600 dark:text-brand-400 hover:text-brand-700 font-medium"
+                className="font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400"
               >
                 Back to sign in
               </Link>

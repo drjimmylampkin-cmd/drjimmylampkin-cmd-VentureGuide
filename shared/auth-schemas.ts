@@ -5,8 +5,8 @@ import { z } from "zod";
  * Consumed by client React Hook Form resolvers and (optionally) by
  * server route handlers via `safeParse`.
  *
- * Keep these aligned with server/routes/auth.ts hand-written checks so
- * the client surfaces the same constraints the server enforces.
+ * Keep these aligned with the hardened server auth handlers so the client
+ * surfaces the same constraints the server enforces.
  */
 
 const trimmedLower = z
@@ -30,10 +30,11 @@ export const emailSchema = trimmedLower.pipe(
 
 export const strongPasswordSchema = z
   .string()
-  .min(8, "Password must be at least 8 characters")
+  .min(12, "Password must be at least 12 characters")
   .regex(/[A-Z]/, "Password must include an uppercase letter")
   .regex(/[a-z]/, "Password must include a lowercase letter")
-  .regex(/[0-9]/, "Password must include a number");
+  .regex(/[0-9]/, "Password must include a number")
+  .regex(/[^A-Za-z0-9]/, "Password must include a symbol");
 
 export const loginFormSchema = z.object({
   username: z.string().trim().min(1, "Username or email is required"),

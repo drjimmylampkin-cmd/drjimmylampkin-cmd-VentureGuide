@@ -33,6 +33,22 @@ describe("csrfOriginGuard", () => {
     expect(res.body.error).toMatch(/origin/i);
   });
 
+  it("allows a native app request carrying the non-simple client header", async () => {
+    const res = await request(buildApp())
+      .post("/api/wizard/progress")
+      .set("X-VentureGuide-Client", "mobile")
+      .send({});
+    expect(res.status).toBe(204);
+  });
+
+  it("does not trust an arbitrary native client header value", async () => {
+    const res = await request(buildApp())
+      .post("/api/wizard/progress")
+      .set("X-VentureGuide-Client", "browser")
+      .send({});
+    expect(res.status).toBe(403);
+  });
+
   it("rejects POST to /api/* with a foreign Origin header", async () => {
     const res = await request(buildApp())
       .post("/api/wizard/progress")

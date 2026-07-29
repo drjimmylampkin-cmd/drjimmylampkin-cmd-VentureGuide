@@ -15,8 +15,13 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Loader2, UserPlus, AlertCircle } from "lucide-react";
-import { useLocation, Link } from "wouter";
+import {
+  Loader2,
+  UserPlus,
+  AlertCircle,
+  CheckCircle2,
+} from "lucide-react";
+import { Link } from "wouter";
 import { useAuth } from "@/lib/auth";
 import {
   registerFormSchema,
@@ -30,7 +35,9 @@ export default function Register() {
     canonical: "https://ventureguide.com/register",
   });
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [, setLocation] = useLocation();
+  const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
+  const [developmentVerificationUrl, setDevelopmentVerificationUrl] =
+    useState<string | null>(null);
   const { register } = useAuth();
 
   const form = useForm<RegisterFormValues>({
@@ -47,7 +54,8 @@ export default function Register() {
     setSubmitError(null);
     const result = await register(values.username, values.email, values.password);
     if (result.success) {
-      setLocation("/");
+      setRegisteredEmail(result.user?.email ?? values.email);
+      setDevelopmentVerificationUrl(result.debug?.verificationUrl ?? null);
     } else {
       setSubmitError(result.error || "Registration failed");
     }
@@ -72,7 +80,48 @@ export default function Register() {
               </p>
             </div>
 
-            {submitError && (
+            {registeredEmail ? (
+              <div
+                role="status"
+                className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-900/30"
+              >
+                <div className="flex items-start gap-3">
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <div>
+                    <p className="font-medium text-emerald-800 dark:text-emerald-200">
+                      Account created
+                    </p>
+                    <p className="mt-1 text-sm text-emerald-700 dark:text-emerald-300">
+                      Verify {registeredEmail} using the link we sent, then
+                      sign in. Registration does not sign you in until your
+                      email is verified.
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                  <Link
+                    href="/login"
+                    className="rounded-md bg-emerald-700 px-4 py-2 text-center text-sm font-medium text-white hover:bg-emerald-800"
+                  >
+                    Go to sign in
+                  </Link>
+                  <Link
+                    href="/verify-email"
+                    className="rounded-md border border-emerald-300 px-4 py-2 text-center text-sm font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-700 dark:text-emerald-200 dark:hover:bg-emerald-900/50"
+                  >
+                    Resend verification
+                  </Link>
+                </div>
+                {developmentVerificationUrl && (
+                  <a
+                    href={developmentVerificationUrl}
+                    className="mt-3 inline-block text-sm font-medium text-emerald-800 underline dark:text-emerald-200"
+                  >
+                    Open development verification link
+                  </a>
+                )}
+              </div>
+            ) : submitError ? (
               <div
                 role="alert"
                 className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg p-3 mb-6 flex items-center gap-2"
@@ -82,10 +131,11 @@ export default function Register() {
                   {submitError}
                 </p>
               </div>
-            )}
+            ) : null}
 
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            {!registeredEmail && (
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                 <FormField
                   control={form.control}
                   name="username"
@@ -146,7 +196,8 @@ export default function Register() {
                         />
                       </FormControl>
                       <FormDescription>
-                        At least 8 characters with uppercase, lowercase, and a number
+                        At least 12 characters with uppercase, lowercase, a number,
+                        and a symbol
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
@@ -187,8 +238,9 @@ export default function Register() {
                     "Create account"
                   )}
                 </Button>
-              </form>
-            </Form>
+                </form>
+              </Form>
+            )}
 
             <p className="text-center text-sm text-slate-500 dark:text-slate-400 mt-6">
               Already have an account?{" "}

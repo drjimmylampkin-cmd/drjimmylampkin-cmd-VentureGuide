@@ -7,6 +7,7 @@ import { captureException } from "../lib/observability";
 import { issueEmailVerification } from "../services/email-verification";
 import { consumeAuthActionLimit } from "../services/auth-abuse.service";
 import { recordAuthEvent } from "../services/security-token.service";
+import { runtimeEnv } from "../env";
 
 function validPassword(value: string): boolean {
   return value.length >= 12 && /[A-Z]/.test(value) && /[a-z]/.test(value) && /[0-9]/.test(value) && /[^A-Za-z0-9]/.test(value);
@@ -29,6 +30,18 @@ export function registerSecureRegistration(app: Express): void {
         return res.status(400).json({ error: "Registration requires a valid username, email, and a 12-character mixed password." });
       }
 
+      if (
+        runtimeEnv.NODE_ENV === "production" &&
+        !runtimeEnv.EMAIL_DELIVERY_WEBHOOK_URL &&
+        !runtimeEnv.PASSWORD_RESET_WEBHOOK_URL
+      ) {
+        return res.status(503).json({
+          error:
+            "Account creation is temporarily unavailable because email verification delivery is not configured.",
+          code: "EMAIL_DELIVERY_UNAVAILABLE",
+        });
+      }
+
       const limit = await consumeAuthActionLimit({
         action: "verification",
         identifier: email,
@@ -45,16 +58,27 @@ export function registerSecureRegistration(app: Express): void {
       const duplicate = await db.select({ id: users.id }).from(users).where(eq(users.username, username)).limit(1);
       if (duplicate.length) return res.status(409).json({ error: "Account already exists" });
 
-      const user = await createUser(username, email, password);
+      // Public registration is always least privilege. Staff identities are
+      // provisioned only through the one-time administrator invitation flow or
+      // another trusted administrative path.
+      const user = await createUser(username, email, password, "user");
       const verification = await issueEmailVerification({ userId: user.id, email: user.email, origin: origin(req), requestId });
-      await recordAuthEvent({
-        userId: user.id,
-        eventType: "registration_verification_pending",
-        requestId,
-        ip: req.ip,
-        userAgent: req.get("user-agent") ?? undefined,
-        metadata: { delivery: verification.delivery },
-      });
+      try {
+        await recordAuthEvent({
+          userId: user.id,
+          eventType: "registration_verification_pending",
+          requestId,
+          ip: req.ip,
+          userAgent: req.get("user-agent") ?? undefined,
+          metadata: { delivery: verification.delivery },
+        });
+      } catch (auditError) {
+        captureException(
+          auditError,
+          "auth.secure-registration.audit-event",
+          { requestId, userId: user.id },
+        );
+      }
       return res.status(201).json({
         success: true,
         authenticationRequired: true,
@@ -64,6 +88,13 @@ export function registerSecureRegistration(app: Express): void {
         ...(process.env.NODE_ENV !== "production" && verification.delivery === "admin-review" ? { debug: { verificationUrl: verification.verificationUrl } } : {}),
       });
     } catch (error) {
+      const code =
+        error && typeof error === "object" && "code" in error
+          ? String((error as { code?: unknown }).code)
+          : "";
+      if (code === "23505") {
+        return res.status(409).json({ error: "Account already exists" });
+      }
       captureException(error, "auth.secure-registration", { requestId });
       return res.status(500).json({ error: "Registration failed" });
     }
