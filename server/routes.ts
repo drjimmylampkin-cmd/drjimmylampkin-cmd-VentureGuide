@@ -245,6 +245,8 @@ export async function registerRoutes(
     "/api/formation",
     "/api/user/funding-profile",
     "/api/user/saved-funding-options",
+    "/api/user/financing-recommendations",
+    "/api/user/financing-alerts",
     "/api/user/compliance-reminders",
   ]) {
     app.use(prefix, requireProAccess);

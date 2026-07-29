@@ -1,3 +1,15 @@
+import type {
+  FinancingAlert,
+  FinancingApplicationPackage,
+  FinancingCalculationInput,
+  FinancingCalculationResult,
+  FinancingPathId,
+  FinancingProfileInput,
+  FinancingReadinessReport,
+  FinancingRecommendationRun,
+  SavedFinancingRecommendation,
+} from "@shared/financing";
+
 /**
  * Central typed API SDK for VentureGuide.
  * All network calls go through this layer — no raw fetch() in components.
@@ -351,7 +363,135 @@ export const conversationsApi = {
 // ─── Funding ──────────────────────────────────────────────────────────────────
 
 export const fundingApi = {
-  list: () => request<{ data: FundingOption[] }>("GET", "/api/funding"),
+  list: () =>
+    request<{
+      data: FundingOption[];
+      total: number;
+      disclosure: string;
+    }>("GET", "/api/funding/directory"),
+  getProfile: () =>
+    request<{ data: FinancingProfileInput | null }>(
+      "GET",
+      "/api/user/funding-profile",
+    ),
+  saveProfile: (profile: FinancingProfileInput) =>
+    request<{ data: FinancingProfileInput }>(
+      "PUT",
+      "/api/user/funding-profile",
+      profile,
+    ),
+  getLatestRecommendations: () =>
+    request<{
+      data: FinancingRecommendationRun | null;
+      historyCount: number;
+      profileChangedSinceRun: boolean;
+    }>("GET", "/api/funding/recommendations"),
+  generateRecommendations: (profile?: FinancingProfileInput) =>
+    request<{ data: FinancingRecommendationRun }>(
+      "POST",
+      "/api/funding/recommendations",
+      profile ? { profile } : {},
+    ),
+  reEvaluate: (profile?: FinancingProfileInput) =>
+    request<{ data: FinancingRecommendationRun; message: string }>(
+      "POST",
+      "/api/funding/re-evaluate",
+      profile ? { profile } : {},
+    ),
+  getEligibility: () =>
+    request<{
+      data: {
+        readiness: FinancingReadinessReport;
+        paths: Array<{
+          pathId: FinancingPathId;
+          name: string;
+          fitScore: number;
+          eligibilityMet: string[];
+          readinessGaps: string[];
+        }>;
+        excludedPaths: Array<{ pathId: FinancingPathId; reason: string }>;
+        scoreMeaning: "relative_match_not_approval_probability";
+      };
+    }>("GET", "/api/funding/eligibility"),
+  calculate: (input: FinancingCalculationInput) =>
+    request<{ data: FinancingCalculationResult }>(
+      "POST",
+      "/api/funding/calculator",
+      input,
+    ),
+  buildApplicationPackage: (
+    selectedPaths: FinancingPathId[],
+    profile?: FinancingProfileInput,
+  ) =>
+    request<{ data: FinancingApplicationPackage }>(
+      "POST",
+      "/api/funding/application-package",
+      { selectedPaths, ...(profile ? { profile } : {}) },
+    ),
+  listSavedRecommendations: () =>
+    request<{ data: SavedFinancingRecommendation[] }>(
+      "GET",
+      "/api/user/financing-recommendations",
+    ),
+  saveRecommendation: (
+    pathId: FinancingPathId,
+    notes?: string | null,
+  ) =>
+    request<{ data: SavedFinancingRecommendation }>(
+      "POST",
+      "/api/user/financing-recommendations",
+      { pathId, notes },
+    ),
+  updateSavedRecommendation: (
+    id: string,
+    updates: {
+      notes?: string | null;
+      status?: SavedFinancingRecommendation["status"];
+    },
+  ) =>
+    request<{ data: SavedFinancingRecommendation }>(
+      "PATCH",
+      `/api/user/financing-recommendations/${encodeURIComponent(id)}`,
+      updates,
+    ),
+  deleteSavedRecommendation: (id: string) =>
+    request<void>(
+      "DELETE",
+      `/api/user/financing-recommendations/${encodeURIComponent(id)}`,
+    ),
+  listAlerts: () =>
+    request<{ data: FinancingAlert[] }>(
+      "GET",
+      "/api/user/financing-alerts",
+    ),
+  createAlert: (input: {
+    savedRecommendationId?: string | null;
+    title: string;
+    dueAt: string;
+  }) =>
+    request<{ data: FinancingAlert }>(
+      "POST",
+      "/api/user/financing-alerts",
+      input,
+    ),
+  updateAlert: (
+    id: string,
+    updates: {
+      title?: string;
+      dueAt?: string;
+      status?: FinancingAlert["status"];
+    },
+  ) =>
+    request<{ data: FinancingAlert }>(
+      "PATCH",
+      `/api/user/financing-alerts/${encodeURIComponent(id)}`,
+      updates,
+    ),
+  deleteAlert: (id: string) =>
+    request<void>(
+      "DELETE",
+      `/api/user/financing-alerts/${encodeURIComponent(id)}`,
+    ),
   refreshAgent: () =>
     request<{ success: boolean }>("POST", "/api/agents/funding/refresh"),
 };

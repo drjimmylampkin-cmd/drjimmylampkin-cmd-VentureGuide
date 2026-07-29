@@ -98,8 +98,28 @@ export const routeContracts: ReadonlyArray<RouteContract> = [
   { method: "DELETE", path: "/api/business-plans/:id", auth: "user", feature: "business-plan", implemented: true, tested: true },
   { method: "POST", path: "/api/business-plans/:id/score", auth: "user", feature: "business-plan", implemented: true, tested: true },
 
-  // Funding eligibility scoring
-  { method: "GET", path: "/api/funding/eligibility", auth: "pro", feature: "funding", implemented: true, tested: true },
+  // Deterministic financing recommendations and protected workspace
+  { method: "GET", path: "/api/funding", auth: "pro", feature: "funding", implemented: true, tested: true },
+  { method: "GET", path: "/api/funding/directory", auth: "pro", feature: "funding", implemented: true, tested: true, clientUsed: true },
+  { method: "GET", path: "/api/user/funding-profile", auth: "pro", feature: "funding", implemented: true, tested: true, clientUsed: true },
+  { method: "PUT", path: "/api/user/funding-profile", auth: "pro", feature: "funding", implemented: true, tested: true, clientUsed: true },
+  { method: "GET", path: "/api/funding/recommendations", auth: "pro", feature: "funding", implemented: true, tested: true, clientUsed: true },
+  { method: "POST", path: "/api/funding/recommendations", auth: "pro", feature: "funding", implemented: true, tested: true, clientUsed: true },
+  { method: "POST", path: "/api/funding/re-evaluate", auth: "pro", feature: "funding", implemented: true, tested: true, clientUsed: true },
+  { method: "GET", path: "/api/funding/eligibility", auth: "pro", feature: "funding", implemented: true, tested: true, clientUsed: true },
+  { method: "POST", path: "/api/funding/calculator", auth: "pro", feature: "funding", implemented: true, tested: true, clientUsed: true },
+  { method: "POST", path: "/api/funding/application-package", auth: "pro", feature: "funding", implemented: true, tested: true, clientUsed: true },
+  { method: "GET", path: "/api/user/financing-recommendations", auth: "pro", feature: "funding", implemented: true, tested: true, clientUsed: true },
+  { method: "POST", path: "/api/user/financing-recommendations", auth: "pro", feature: "funding", implemented: true, tested: true, clientUsed: true },
+  { method: "PATCH", path: "/api/user/financing-recommendations/:id", auth: "pro", feature: "funding", implemented: true, tested: true, clientUsed: true },
+  { method: "DELETE", path: "/api/user/financing-recommendations/:id", auth: "pro", feature: "funding", implemented: true, tested: true, clientUsed: true },
+  { method: "GET", path: "/api/user/financing-alerts", auth: "pro", feature: "funding", implemented: true, tested: true, clientUsed: true },
+  { method: "POST", path: "/api/user/financing-alerts", auth: "pro", feature: "funding", implemented: true, tested: true, clientUsed: true },
+  { method: "PATCH", path: "/api/user/financing-alerts/:id", auth: "pro", feature: "funding", implemented: true, tested: true, clientUsed: true },
+  { method: "DELETE", path: "/api/user/financing-alerts/:id", auth: "pro", feature: "funding", implemented: true, tested: true, clientUsed: true },
+  { method: "GET", path: "/api/user/saved-funding-options", auth: "pro", feature: "funding", implemented: true, tested: true },
+  { method: "POST", path: "/api/user/saved-funding-options", auth: "pro", feature: "funding", implemented: true, tested: true },
+  { method: "DELETE", path: "/api/user/saved-funding-options/:id", auth: "pro", feature: "funding", implemented: true, tested: true },
 
   // Tools (engine-backed name generator)
   { method: "GET", path: "/api/tools/usage", auth: "public", feature: "tools", implemented: true, tested: true },
