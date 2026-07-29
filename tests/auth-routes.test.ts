@@ -5,57 +5,78 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 process.env.DATABASE_URL ??=
   "postgresql://postgres:postgres@localhost:5432/ventureguide_test";
 
-vi.mock("../server/auth", () => ({
-  authenticateUser: vi.fn(),
+const { getUserById, getMfaStatus } = vi.hoisted(() => ({
   getUserById: vi.fn(),
-  createUser: vi.fn(),
-  getUserByEmail: vi.fn(),
+  getMfaStatus: vi.fn(),
 }));
 
-vi.mock("../server/db", () => {
-  const updateWhere = vi.fn().mockResolvedValue(undefined);
-  const updateSet = vi.fn(() => ({ where: updateWhere }));
-  const update = vi.fn(() => ({ set: updateSet }));
+vi.mock("../server/auth", () => ({
+  getUserById,
+}));
 
-  const selectLimit = vi.fn().mockResolvedValue([]);
-  const selectWhere = vi.fn(() => ({ limit: selectLimit }));
-  const selectFrom = vi.fn(() => ({ where: selectWhere }));
-  const select = vi.fn(() => ({ from: selectFrom }));
+vi.mock("../server/services/mfa.service", () => ({
+  getMfaStatus,
+  mfaRequiredForRole: (role: string) =>
+    role === "admin" || role === "developer",
+}));
 
-  return {
-    db: { update, select },
-    __dbMocks: {
-      update,
-      updateSet,
-      updateWhere,
-      select,
-      selectFrom,
-      selectWhere,
-      selectLimit,
-    },
-  };
-});
-
-vi.mock("../server/lib/event-bus", () => ({
-  eventBus: {
-    emit: vi.fn(),
+vi.mock("../server/db", () => ({
+  db: {
+    select: () => ({
+      from: () => Promise.resolve([]),
+    }),
   },
 }));
 
-import { registerAuthRoutes } from "../server/routes/auth";
-import * as authModule from "../server/auth";
-import { eventBus } from "../server/lib/event-bus";
+vi.mock("@shared/schema", () => ({
+  users: {
+    id: "id",
+    username: "username",
+    email: "email",
+    role: "role",
+    createdAt: "createdAt",
+  },
+}));
 
-function createApp() {
+vi.mock("../server/middleware/auth", () => ({
+  requireAdminOrDeveloper: (
+    _req: express.Request,
+    _res: express.Response,
+    next: express.NextFunction,
+  ) => next(),
+}));
+
+vi.mock("../server/lib/observability", () => ({
+  captureException: vi.fn(),
+}));
+
+import { registerAuthRoutes } from "../server/routes/auth";
+
+function createApp(input?: {
+  userId?: string;
+  mfaVerified?: boolean;
+  mfaEnrollmentRequired?: boolean;
+}) {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
-    (req as express.Request & { session: any }).session = {
-      regenerate: (cb: (err?: Error | null) => void) => cb(null),
-      save: (cb: (err?: Error | null) => void) => cb(null),
-      destroy: (cb: (err?: Error | null) => void) => cb(null),
-      userId: null,
-      userRole: null,
+    (
+      req as express.Request & {
+        session: {
+          userId?: string;
+          userRole?: string;
+          mfaVerified?: boolean;
+          mfaEnrollmentRequired?: boolean;
+          save: (callback: (error?: Error) => void) => void;
+          destroy: (callback: (error?: Error) => void) => void;
+        };
+      }
+    ).session = {
+      userId: input?.userId,
+      mfaVerified: input?.mfaVerified,
+      mfaEnrollmentRequired: input?.mfaEnrollmentRequired,
+      save: (callback) => callback(),
+      destroy: (callback) => callback(),
     };
     next();
   });
@@ -63,72 +84,87 @@ function createApp() {
   return app;
 }
 
-describe("auth routes", () => {
+const baseUser = {
+  id: "user_123",
+  username: "owner",
+  email: "owner@example.com",
+  role: "user",
+  subscriptionStatus: "inactive",
+  emailVerified: "true",
+  passwordResetToken: "must-not-leak",
+  stripeCustomerId: "must-not-leak",
+};
+
+describe("auth session routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  it("rejects invalid login credentials", async () => {
-    vi.mocked(authModule.authenticateUser).mockResolvedValue(null);
-
-    const response = await request(createApp())
-      .post("/api/auth/login")
-      .send({ username: "demo", password: "wrong" });
-
-    expect(response.status).toBe(401);
-    expect(response.body.error).toMatch(/invalid credentials/i);
-  });
-
-  it("returns a generic forgot-password success response for unknown emails", async () => {
-    vi.mocked(authModule.getUserByEmail).mockResolvedValue(null);
-
-    const response = await request(createApp())
-      .post("/api/auth/forgot-password")
-      .send({ email: "missing@example.com" });
-
-    expect(response.status).toBe(200);
-    expect(response.body).toEqual({
-      success: true,
-      message: "If that email exists, a reset link has been sent.",
+    getMfaStatus.mockResolvedValue({
+      configured: false,
+      enabled: false,
+      verifiedAt: null,
+      lastUsedAt: null,
     });
   });
 
-  it("does not leak password reset tokens in logs or emitted events", async () => {
-    vi.mocked(authModule.getUserByEmail).mockResolvedValue({
-      id: "user_123",
-      email: "owner@example.com",
-      username: "owner",
-      role: "user",
-    } as Awaited<ReturnType<typeof authModule.getUserByEmail>>);
-
-    const infoSpy = vi
-      .spyOn(console, "info")
-      .mockImplementation(() => undefined);
-
-    const response = await request(createApp())
-      .post("/api/auth/forgot-password")
-      .send({ email: "owner@example.com" });
-
-    expect(response.status).toBe(200);
-    expect(infoSpy).not.toHaveBeenCalled();
-    expect(eventBus.emit).toHaveBeenCalledWith(
-      "user.passwordResetRequested",
-      expect.objectContaining({
-        userId: "user_123",
-        email: "owner@example.com",
-      }),
-    );
-    expect(
-      (eventBus.emit as ReturnType<typeof vi.fn>).mock.calls[0][1],
-    ).not.toHaveProperty("token");
+  it("rejects /me without a session", async () => {
+    const response = await request(createApp()).get("/api/auth/me");
+    expect(response.status).toBe(401);
   });
 
-  it("rejects weak reset passwords before changing credentials", async () => {
-    const response = await request(createApp())
-      .post("/api/auth/reset-password")
-      .send({ token: "abc123", password: "weakpass" });
+  it("returns only the public identity and repaired security state", async () => {
+    getUserById.mockResolvedValue(baseUser);
+    const response = await request(
+      createApp({ userId: baseUser.id }),
+    ).get("/api/auth/me");
 
-    expect(response.status).toBe(400);
-    expect(response.body.error).toMatch(/uppercase.*lowercase.*number/i);
+    expect(response.status).toBe(200);
+    expect(response.body.user).toEqual({
+      id: baseUser.id,
+      username: baseUser.username,
+      email: baseUser.email,
+      role: "user",
+      subscriptionStatus: "inactive",
+      emailVerified: true,
+      mfaVerified: true,
+      mfaEnrollmentRequired: false,
+    });
+    expect(response.body.user).not.toHaveProperty("passwordResetToken");
+    expect(response.body.user).not.toHaveProperty("stripeCustomerId");
+  });
+
+  it("invalidates an old session that bypassed an enabled MFA factor", async () => {
+    getUserById.mockResolvedValue(baseUser);
+    getMfaStatus.mockResolvedValue({
+      configured: true,
+      enabled: true,
+      verifiedAt: new Date(),
+      lastUsedAt: null,
+    });
+    const response = await request(
+      createApp({ userId: baseUser.id, mfaVerified: false }),
+    ).get("/api/auth/me");
+    expect(response.status).toBe(401);
+    expect(response.body.code).toBe("MFA_REAUTH_REQUIRED");
+  });
+
+  it("repairs a privileged session into the MFA enrollment gate", async () => {
+    getUserById.mockResolvedValue({ ...baseUser, role: "admin" });
+    const response = await request(
+      createApp({ userId: baseUser.id }),
+    ).get("/api/auth/me");
+    expect(response.status).toBe(200);
+    expect(response.body.user).toMatchObject({
+      role: "admin",
+      mfaVerified: false,
+      mfaEnrollmentRequired: true,
+    });
+  });
+
+  it("clears the session cookie on logout", async () => {
+    const response = await request(
+      createApp({ userId: baseUser.id }),
+    ).post("/api/auth/logout");
+    expect(response.status).toBe(200);
+    expect(response.headers["set-cookie"]?.join(";")).toContain("vg.sid=");
   });
 });

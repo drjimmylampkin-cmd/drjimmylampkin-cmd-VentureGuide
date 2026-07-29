@@ -22,6 +22,10 @@ import { captureException } from "../lib/observability";
 import { getMetricsSnapshot } from "../observability";
 import { getJob, listJobs } from "../jobQueue";
 import {
+  getMfaStatus,
+  mfaRequiredForRole,
+} from "../services/mfa.service";
+import {
   cancelJob,
   getQueueMetrics,
   listDeadLetterJobs,
@@ -42,6 +46,26 @@ async function requireAdmin(req: Request, res: Response): Promise<boolean> {
   const user = await getUserById(userId);
   if (!user || !hasPermission(user.role as any, "canViewAnalytics")) {
     res.status(403).json({ error: "Insufficient permissions" });
+    return false;
+  }
+  if (user.emailVerified !== "true") {
+    res.status(403).json({
+      error: "Email verification is required for privileged access",
+      code: "EMAIL_VERIFICATION_REQUIRED",
+    });
+    return false;
+  }
+  const roleRequiresMfa = mfaRequiredForRole(user.role);
+  const mfa = await getMfaStatus(user.id);
+  if (
+    (roleRequiresMfa && !mfa.enabled) ||
+    (mfa.enabled && req.session.mfaVerified !== true)
+  ) {
+    res.status(403).json({
+      error: "Multi-factor authentication is required for privileged access",
+      code: "MFA_REQUIRED",
+      enrollmentRequired: roleRequiresMfa && !mfa.enabled,
+    });
     return false;
   }
   return true;

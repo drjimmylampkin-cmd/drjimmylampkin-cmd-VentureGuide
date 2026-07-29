@@ -132,12 +132,44 @@ export function getEnvStripePublishableKey(): string | undefined {
 }
 
 export function getAllowedOrigins(): string[] {
-  const raw = runtimeEnv.ALLOWED_ORIGINS;
-  if (!raw) return ["http://localhost:5000"];
-  return raw
-    .split(",")
-    .map((entry) => entry.trim())
-    .filter((entry) => entry.length > 0);
+  const origins = new Set<string>();
+  const addOrigin = (value: string | undefined) => {
+    const candidate = value?.trim();
+    if (!candidate) return;
+    try {
+      origins.add(new URL(candidate).origin);
+    } catch {
+      // Validation/logging of malformed configured entries happens at startup.
+    }
+  };
+
+  for (const entry of runtimeEnv.ALLOWED_ORIGINS?.split(",") ?? []) {
+    addOrigin(entry);
+  }
+
+  // Replit exposes deployed hostnames without a scheme. Including them here
+  // keeps same-origin login and setup requests working even when an operator
+  // uses REPLIT_DOMAINS as the canonical deployment source.
+  for (const domain of runtimeEnv.REPLIT_DOMAINS?.split(",") ?? []) {
+    const normalized = domain.trim();
+    if (normalized) addOrigin(`https://${normalized}`);
+  }
+
+  addOrigin(runtimeEnv.PASSWORD_RESET_BASE_URL);
+
+  if (origins.size === 0 && runtimeEnv.NODE_ENV !== "production") {
+    origins.add("http://localhost:5000");
+  }
+  return [...origins];
+}
+
+if (
+  runtimeEnv.NODE_ENV === "production" &&
+  getAllowedOrigins().length === 0
+) {
+  throw new Error(
+    "A production web origin is required. Configure ALLOWED_ORIGINS, REPLIT_DOMAINS, or PASSWORD_RESET_BASE_URL.",
+  );
 }
 
 export function isFeatureEnabled(
@@ -184,7 +216,15 @@ export function getEnvironmentWarnings(): string[] {
   }
   if (!runtimeEnv.PASSWORD_RESET_WEBHOOK_URL) {
     warnings.push(
-      "PASSWORD_RESET_WEBHOOK_URL is not set; password resets will queue for admin review.",
+      "PASSWORD_RESET_WEBHOOK_URL is not set; password recovery is unavailable.",
+    );
+  }
+  if (
+    !runtimeEnv.EMAIL_DELIVERY_WEBHOOK_URL &&
+    !runtimeEnv.PASSWORD_RESET_WEBHOOK_URL
+  ) {
+    warnings.push(
+      "No email delivery webhook is configured; public registration verification is unavailable.",
     );
   }
   if (!getOpenAIApiKey()) {

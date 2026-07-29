@@ -29,6 +29,8 @@ import { captureClientError } from "./lib/observability";
 import {
   requireAdminOrDeveloper,
   requireOperationsAccess,
+  requireProAccess,
+  requireVerifiedEmail,
 } from "./middleware/auth";
 import { featureStatus, requireFeature } from "./middleware/feature-flags";
 import { registerMobileRoutes } from "./routes/mobile";
@@ -212,6 +214,42 @@ export async function registerRoutes(
   registerAdminInvitationRoutes(app);
   registerAuthRoutes(app);
 
+  // Register the hardened compatibility handlers before older feature modules
+  // that still declare the same /api/agents/* paths. Express is first-match;
+  // reversing this order silently reactivated role-only handlers that skipped
+  // verified-email/MFA enforcement and the candidate-verification engines.
+  registerAgentCompatRoutes(app);
+
+  // Server-side gates mirror the browser routes. Every prefix is explicit so
+  // an auth refactor cannot accidentally protect the root-mounted public site.
+  for (const prefix of [
+    "/api/conversations",
+    "/api/user",
+    "/api/organizations",
+    "/api/business-plans",
+    "/api/licenses",
+    "/api/compliance/evaluate",
+    "/api/ai/tutor",
+    "/api/workflows",
+    "/api/ml/predict",
+    "/api/stripe/create-checkout-session",
+    "/api/stripe/create-portal-session",
+    "/api/stripe/reconcile",
+  ]) {
+    app.use(prefix, requireVerifiedEmail);
+  }
+
+  for (const prefix of [
+    "/api/funding",
+    "/api/wizard",
+    "/api/formation",
+    "/api/user/funding-profile",
+    "/api/user/saved-funding-options",
+    "/api/user/compliance-reminders",
+  ]) {
+    app.use(prefix, requireProAccess);
+  }
+
   registerOrganizationRoutes(app);
   registerConversationRoutes(app);
   registerFundingRoutes(app);
@@ -221,6 +259,9 @@ export async function registerRoutes(
   registerDocumentRoutes(app);
   registerToolRoutes(app);
   registerPartnerRoutes(app);
+  // The legacy email-lead reader had a role-only check. Apply the canonical
+  // staff guard first so verified email and MFA cannot be bypassed.
+  app.use("/api/admin/email-leads", requireAdminOrDeveloper);
   registerEmailLeadRoutes(app);
   registerWizardRoutes(app);
   registerStripeRoutes(app);
@@ -247,7 +288,6 @@ export async function registerRoutes(
   registerAdminAiRoutes(app);
   registerMlRoutes(app);
 
-  registerAgentCompatRoutes(app);
   registerActionRoutes(app);
   registerAdminActionRoutes(app);
   registerAdminActionRollupRoutes(app);

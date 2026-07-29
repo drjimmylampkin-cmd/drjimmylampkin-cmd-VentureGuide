@@ -125,14 +125,14 @@ export default function ResetPassword() {
                             <Input
                               type="password"
                               autoComplete="new-password"
-                              placeholder="At least 8 characters"
+                              placeholder="At least 12 characters"
                               disabled={disabled}
                               data-testid="input-reset-password"
                               {...field}
                             />
                           </FormControl>
                           <FormDescription>
-                            Include uppercase, lowercase, and a number.
+                            Include uppercase, lowercase, a number, and a symbol.
                           </FormDescription>
                           <FormMessage />
                         </FormItem>

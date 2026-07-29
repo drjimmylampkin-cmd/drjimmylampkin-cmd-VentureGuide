@@ -1,7 +1,7 @@
 import { db } from './db';
 import { users } from '@shared/schema';
 import { eq, or } from 'drizzle-orm';
-import { getRoleByEmail, type UserRole } from './roleConfig';
+import type { UserRole } from './roleConfig';
 import { hashPassword, verifyPassword } from './lib/passwords';
 
 export async function authenticateUser(identifier: string, password: string) {
@@ -36,7 +36,10 @@ export async function createUser(
   role?: UserRole
 ) {
   const hashedPassword = await hashPassword(password);
-  const assignedRole = role || getRoleByEmail(email);
+  // Public identity creation must never infer staff privileges from an email
+  // address. Bootstrap/invitation and other trusted provisioning paths pass an
+  // explicit role; every other caller receives the least-privileged role.
+  const assignedRole = role ?? 'user';
 
   const [newUser] = await db.insert(users).values({
     username,

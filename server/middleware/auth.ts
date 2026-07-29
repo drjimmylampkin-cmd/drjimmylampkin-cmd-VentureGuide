@@ -3,7 +3,10 @@ import { db } from "../db";
 import { users } from "@shared/schema";
 import { eq } from "drizzle-orm";
 import type { UserRole } from "@shared/schema";
-import { mfaRequiredForRole } from "../services/mfa.service";
+import {
+  getMfaStatus,
+  mfaRequiredForRole,
+} from "../services/mfa.service";
 
 type SecurityRole = UserRole | "deployment_smoke";
 
@@ -30,18 +33,36 @@ async function loadSessionSecurity(userId: string): Promise<SessionUserSecurity 
     : null;
 }
 
-/** Reject unauthenticated requests with 401. */
-export function requireAuth(
+async function enabledMfaNeedsProof(
+  userId: string,
+  req: Request,
+): Promise<boolean> {
+  if (req.session.mfaVerified === true) return false;
+  return (await getMfaStatus(userId)).enabled;
+}
+
+/** Reject missing or stale/deleted-user sessions with 401. */
+export async function requireAuth(
   req: Request,
   res: Response,
   next: NextFunction,
-): void {
+): Promise<void> {
   const userId = getSessionUserId(req);
   if (!userId) {
     res.status(401).json({ error: "Authentication required" });
     return;
   }
-  next();
+  try {
+    const security = await loadSessionSecurity(userId);
+    if (!security) {
+      req.session.destroy(() => {});
+      res.status(401).json({ error: "Invalid session" });
+      return;
+    }
+    next();
+  } catch (error) {
+    next(error);
+  }
 }
 
 /** Require an authenticated user whose email has been verified. */
@@ -65,6 +86,13 @@ export async function requireVerifiedEmail(
       res.status(403).json({
         error: "Email verification is required for this action",
         code: "EMAIL_VERIFICATION_REQUIRED",
+      });
+      return;
+    }
+    if (await enabledMfaNeedsProof(userId, req)) {
+      res.status(403).json({
+        error: "Multi-factor authentication is required for this session",
+        code: "MFA_REQUIRED",
       });
       return;
     }
@@ -108,11 +136,19 @@ export function requireRole(allowed: ReadonlyArray<SecurityRole>) {
         });
         return;
       }
-      if (mfaRequiredForRole(security.role) && req.session.mfaVerified !== true) {
+      const roleRequiresMfa = mfaRequiredForRole(security.role);
+      const mfa =
+        roleRequiresMfa || req.session.mfaVerified !== true
+          ? await getMfaStatus(userId)
+          : null;
+      if (
+        (roleRequiresMfa && !mfa?.enabled) ||
+        (mfa?.enabled && req.session.mfaVerified !== true)
+      ) {
         res.status(403).json({
           error: "Multi-factor authentication is required for privileged access",
           code: "MFA_REQUIRED",
-          enrollmentRequired: req.session.mfaEnrollmentRequired === true,
+          enrollmentRequired: roleRequiresMfa && !mfa?.enabled,
         });
         return;
       }
@@ -147,7 +183,15 @@ export async function requireSensitiveAccess(
       });
       return;
     }
-    if (mfaRequiredForRole(security.role) && req.session.mfaVerified !== true) {
+    const roleRequiresMfa = mfaRequiredForRole(security.role);
+    const mfa =
+      roleRequiresMfa || req.session.mfaVerified !== true
+        ? await getMfaStatus(userId)
+        : null;
+    if (
+      (roleRequiresMfa && !mfa?.enabled) ||
+      (mfa?.enabled && req.session.mfaVerified !== true)
+    ) {
       res.status(403).json({ error: "MFA verification is required", code: "MFA_REQUIRED" });
       return;
     }
@@ -159,6 +203,13 @@ export async function requireSensitiveAccess(
 
 /** Full administrative/content management access. */
 export const requireAdminOrDeveloper = requireRole(["admin", "developer"]);
+
+/** Paid product access. Always revalidates role, verification, and staff MFA. */
+export const requireProAccess = requireRole([
+  "pro",
+  "admin",
+  "developer",
+]);
 
 /**
  * Limited release-verification access. A deployment_smoke account can inspect

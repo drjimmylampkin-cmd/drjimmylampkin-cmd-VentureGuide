@@ -71,17 +71,17 @@ export const routeContracts: ReadonlyArray<RouteContract> = [
   { method: "GET", path: "/api/jobs/:jobId", auth: "admin", feature: "jobs", implemented: true, tested: true },
 
   // Formation (engine-backed)
-  { method: "POST", path: "/api/formation/plan", auth: "user", feature: "formation", implemented: true, tested: true },
-  { method: "GET", path: "/api/formation/packages", auth: "user", feature: "formation", implemented: true, tested: true },
-  { method: "GET", path: "/api/formation/packages/:id", auth: "user", feature: "formation", implemented: true, tested: true },
-  { method: "DELETE", path: "/api/formation/packages/:id", auth: "user", feature: "formation", implemented: true, tested: true },
+  { method: "POST", path: "/api/formation/plan", auth: "pro", feature: "formation", implemented: true, tested: true },
+  { method: "GET", path: "/api/formation/packages", auth: "pro", feature: "formation", implemented: true, tested: true },
+  { method: "GET", path: "/api/formation/packages/:id", auth: "pro", feature: "formation", implemented: true, tested: true },
+  { method: "DELETE", path: "/api/formation/packages/:id", auth: "pro", feature: "formation", implemented: true, tested: true },
 
   // Formation filing execution (provider-backed, honest manual fallback)
-  { method: "GET", path: "/api/formation/providers", auth: "user", feature: "formation", implemented: true, tested: true },
-  { method: "GET", path: "/api/formation/filings", auth: "user", feature: "formation", implemented: true, tested: true },
-  { method: "GET", path: "/api/formation/filings/:id", auth: "user", feature: "formation", implemented: true, tested: true },
-  { method: "POST", path: "/api/formation/filings", auth: "user", feature: "formation", implemented: true, tested: true },
-  { method: "POST", path: "/api/formation/filings/:id/refresh-status", auth: "user", feature: "formation", implemented: true, tested: true },
+  { method: "GET", path: "/api/formation/providers", auth: "pro", feature: "formation", implemented: true, tested: true },
+  { method: "GET", path: "/api/formation/filings", auth: "pro", feature: "formation", implemented: true, tested: true },
+  { method: "GET", path: "/api/formation/filings/:id", auth: "pro", feature: "formation", implemented: true, tested: true },
+  { method: "POST", path: "/api/formation/filings", auth: "pro", feature: "formation", implemented: true, tested: true },
+  { method: "POST", path: "/api/formation/filings/:id/refresh-status", auth: "pro", feature: "formation", implemented: true, tested: true },
 
   // Compliance (state requirements engine)
   { method: "GET", path: "/api/compliance/requirements", auth: "public", feature: "compliance", implemented: true, tested: true },
@@ -99,7 +99,7 @@ export const routeContracts: ReadonlyArray<RouteContract> = [
   { method: "POST", path: "/api/business-plans/:id/score", auth: "user", feature: "business-plan", implemented: true, tested: true },
 
   // Funding eligibility scoring
-  { method: "GET", path: "/api/funding/eligibility", auth: "user", feature: "funding", implemented: true, tested: true },
+  { method: "GET", path: "/api/funding/eligibility", auth: "pro", feature: "funding", implemented: true, tested: true },
 
   // Tools (engine-backed name generator)
   { method: "GET", path: "/api/tools/usage", auth: "public", feature: "tools", implemented: true, tested: true },

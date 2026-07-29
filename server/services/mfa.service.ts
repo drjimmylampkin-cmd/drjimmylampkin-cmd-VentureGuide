@@ -18,7 +18,11 @@ function encryptionKey(): Buffer {
     throw new Error("MFA_ENCRYPTION_KEY is required in production");
   }
   return createHash("sha256")
-    .update(raw || runtimeEnv.SESSION_SECRET || "ventureguide-development-mfa-key")
+    .update(
+      raw ||
+        runtimeEnv.SESSION_SECRET ||
+        "ventureguide-development-mfa-key",
+    )
     .digest();
 }
 
@@ -51,14 +55,21 @@ function decodeBase32(value: string): Buffer {
 function encryptSecret(secret: string): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", encryptionKey(), iv);
-  const ciphertext = Buffer.concat([cipher.update(secret, "utf8"), cipher.final()]);
+  const ciphertext = Buffer.concat([
+    cipher.update(secret, "utf8"),
+    cipher.final(),
+  ]);
   const tag = cipher.getAuthTag();
-  return [iv, tag, ciphertext].map((part) => part.toString("base64url")).join(".");
+  return [iv, tag, ciphertext]
+    .map((part) => part.toString("base64url"))
+    .join(".");
 }
 
 function decryptSecret(ciphertext: string): string {
   const [ivEncoded, tagEncoded, bodyEncoded] = ciphertext.split(".");
-  if (!ivEncoded || !tagEncoded || !bodyEncoded) throw new Error("Invalid MFA secret ciphertext");
+  if (!ivEncoded || !tagEncoded || !bodyEncoded) {
+    throw new Error("Invalid MFA secret ciphertext");
+  }
   const decipher = createDecipheriv(
     "aes-256-gcm",
     encryptionKey(),
@@ -74,7 +85,9 @@ function decryptSecret(ciphertext: string): string {
 function hotp(secret: string, counter: number): string {
   const counterBuffer = Buffer.alloc(8);
   counterBuffer.writeBigUInt64BE(BigInt(counter));
-  const digest = createHmac("sha1", decodeBase32(secret)).update(counterBuffer).digest();
+  const digest = createHmac("sha1", decodeBase32(secret))
+    .update(counterBuffer)
+    .digest();
   const offset = digest[digest.length - 1] & 0x0f;
   const value =
     ((digest[offset] & 0x7f) << 24) |
@@ -84,30 +97,45 @@ function hotp(secret: string, counter: number): string {
   return String(value % 1_000_000).padStart(6, "0");
 }
 
-export function verifyTotp(secret: string, code: string, now = Date.now()): boolean {
+export function verifyTotp(
+  secret: string,
+  code: string,
+  now = Date.now(),
+): boolean {
   const normalized = code.replace(/\s/g, "");
   if (!/^\d{6}$/.test(normalized)) return false;
   const counter = Math.floor(now / 30_000);
   for (const offset of [-1, 0, 1]) {
     const expected = Buffer.from(hotp(secret, counter + offset));
     const provided = Buffer.from(normalized);
-    if (expected.length === provided.length && timingSafeEqual(expected, provided)) return true;
+    if (
+      expected.length === provided.length &&
+      timingSafeEqual(expected, provided)
+    ) {
+      return true;
+    }
   }
   return false;
 }
 
 function generateRecoveryCodes(): string[] {
-  return Array.from({ length: 10 }, () =>
-    randomBytes(6).toString("hex").toUpperCase().match(/.{1,4}/g)?.join("-") ?? "",
+  return Array.from(
+    { length: 10 },
+    () =>
+      randomBytes(6)
+        .toString("hex")
+        .toUpperCase()
+        .match(/.{1,4}/g)
+        ?.join("-") ?? "",
   );
 }
 
 export function mfaRequiredForRole(role: string): boolean {
-  const configured = process.env.MFA_ENFORCE_PRIVILEGED;
-  const enabled = configured === undefined
-    ? runtimeEnv.NODE_ENV === "production"
-    : configured === "true";
-  return enabled && (role === "admin" || role === "developer");
+  if (role !== "admin" && role !== "developer") return false;
+  // Privileged MFA is a production invariant, not an environment toggle that
+  // can be accidentally disabled by copying a development .env file.
+  if (runtimeEnv.NODE_ENV === "production") return true;
+  return process.env.MFA_ENFORCE_PRIVILEGED === "true";
 }
 
 export async function beginTotpEnrollment(input: {
@@ -116,7 +144,7 @@ export async function beginTotpEnrollment(input: {
 }): Promise<{ secret: string; otpauthUri: string }> {
   const secret = encodeBase32(randomBytes(20));
   const encrypted = encryptSecret(secret);
-  await pool.query(
+  const written = await pool.query(
     `
       INSERT INTO mfa_factors (
         user_id, factor_type, secret_ciphertext, recovery_code_hashes,
@@ -131,14 +159,21 @@ export async function beginTotpEnrollment(input: {
         created_at = now(),
         verified_at = NULL,
         disabled_at = NULL
+      WHERE mfa_factors.enabled = false
+         OR mfa_factors.disabled_at IS NOT NULL
     `,
     [input.userId, encrypted],
   );
+  if (written.rowCount !== 1) {
+    throw new Error("An enabled MFA factor cannot be overwritten");
+  }
   const issuer = encodeURIComponent("VentureGuide");
   const label = encodeURIComponent(`VentureGuide:${input.accountLabel}`);
   return {
     secret,
-    otpauthUri: `otpauth://totp/${label}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`,
+    otpauthUri:
+      `otpauth://totp/${label}?secret=${secret}&issuer=${issuer}` +
+      "&algorithm=SHA1&digits=6&period=30",
   };
 }
 
@@ -146,29 +181,57 @@ export async function verifyTotpEnrollment(input: {
   userId: string;
   code: string;
 }): Promise<{ verified: boolean; recoveryCodes?: string[] }> {
-  const result = await pool.query<{ secret_ciphertext: string }>(
-    `SELECT secret_ciphertext FROM mfa_factors WHERE user_id = $1 AND disabled_at IS NULL LIMIT 1`,
-    [input.userId],
-  );
-  const row = result.rows[0];
-  if (!row || !verifyTotp(decryptSecret(row.secret_ciphertext), input.code)) {
-    return { verified: false };
-  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query<{ secret_ciphertext: string }>(
+      `
+        SELECT secret_ciphertext
+        FROM mfa_factors
+        WHERE user_id = $1
+          AND enabled = false
+          AND disabled_at IS NULL
+        FOR UPDATE
+      `,
+      [input.userId],
+    );
+    const row = result.rows[0];
+    if (
+      !row ||
+      !verifyTotp(decryptSecret(row.secret_ciphertext), input.code)
+    ) {
+      await client.query("ROLLBACK");
+      return { verified: false };
+    }
 
-  const recoveryCodes = generateRecoveryCodes();
-  const hashes = recoveryCodes.map((code) => hashSecurityToken(`recovery:${code}`));
-  await pool.query(
-    `
-      UPDATE mfa_factors
-      SET enabled = true,
-          recovery_code_hashes = $2::jsonb,
-          verified_at = now(),
-          disabled_at = NULL
-      WHERE user_id = $1
-    `,
-    [input.userId, JSON.stringify(hashes)],
-  );
-  return { verified: true, recoveryCodes };
+    const recoveryCodes = generateRecoveryCodes();
+    const hashes = recoveryCodes.map((code) =>
+      hashSecurityToken(`recovery:${code}`),
+    );
+    const updated = await client.query(
+      `
+        UPDATE mfa_factors
+        SET enabled = true,
+            recovery_code_hashes = $2::jsonb,
+            verified_at = now(),
+            disabled_at = NULL
+        WHERE user_id = $1
+          AND enabled = false
+          AND disabled_at IS NULL
+      `,
+      [input.userId, JSON.stringify(hashes)],
+    );
+    if (updated.rowCount !== 1) {
+      throw new Error("MFA enrollment was completed concurrently");
+    }
+    await client.query("COMMIT");
+    return { verified: true, recoveryCodes };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function getMfaStatus(userId: string): Promise<{
@@ -182,7 +245,12 @@ export async function getMfaStatus(userId: string): Promise<{
     verified_at: Date | null;
     last_used_at: Date | null;
   }>(
-    `SELECT enabled, verified_at, last_used_at FROM mfa_factors WHERE user_id = $1 AND disabled_at IS NULL LIMIT 1`,
+    `
+      SELECT enabled, verified_at, last_used_at
+      FROM mfa_factors
+      WHERE user_id = $1 AND disabled_at IS NULL
+      LIMIT 1
+    `,
     [userId],
   );
   const row = result.rows[0];
@@ -200,13 +268,14 @@ export async function verifyMfaCode(input: {
 }): Promise<{ verified: boolean; method?: "totp" | "recovery" }> {
   const result = await pool.query<{
     secret_ciphertext: string;
-    recovery_code_hashes: string[];
     enabled: boolean;
   }>(
     `
-      SELECT secret_ciphertext, recovery_code_hashes, enabled
+      SELECT secret_ciphertext, enabled
       FROM mfa_factors
-      WHERE user_id = $1 AND enabled = true AND disabled_at IS NULL
+      WHERE user_id = $1
+        AND enabled = true
+        AND disabled_at IS NULL
       LIMIT 1
     `,
     [input.userId],
@@ -215,29 +284,37 @@ export async function verifyMfaCode(input: {
   if (!row?.enabled) return { verified: false };
 
   if (verifyTotp(decryptSecret(row.secret_ciphertext), input.code)) {
-    await pool.query(`UPDATE mfa_factors SET last_used_at = now() WHERE user_id = $1`, [input.userId]);
+    await pool.query(
+      `UPDATE mfa_factors SET last_used_at = now() WHERE user_id = $1`,
+      [input.userId],
+    );
     return { verified: true, method: "totp" };
   }
 
-  const recoveryHash = hashSecurityToken(`recovery:${input.code.trim().toUpperCase()}`);
-  const hashes = Array.isArray(row.recovery_code_hashes) ? row.recovery_code_hashes : [];
-  const matched = hashes.find((hash) => {
-    const expected = Buffer.from(hash);
-    const provided = Buffer.from(recoveryHash);
-    return expected.length === provided.length && timingSafeEqual(expected, provided);
-  });
-  if (!matched) return { verified: false };
-
-  await pool.query(
+  const recoveryHash = hashSecurityToken(
+    `recovery:${input.code.trim().toUpperCase()}`,
+  );
+  // Remove the recovery code in a single row-locked UPDATE. This prevents
+  // concurrent requests from restoring one another's consumed code.
+  const recovered = await pool.query(
     `
       UPDATE mfa_factors
-      SET recovery_code_hashes = $2::jsonb,
+      SET recovery_code_hashes = (
+            SELECT COALESCE(jsonb_agg(code), '[]'::jsonb)
+            FROM jsonb_array_elements(recovery_code_hashes) AS codes(code)
+            WHERE code #>> '{}' <> $2
+          ),
           last_used_at = now()
       WHERE user_id = $1
+        AND enabled = true
+        AND disabled_at IS NULL
+        AND recovery_code_hashes ? $2
     `,
-    [input.userId, JSON.stringify(hashes.filter((hash) => hash !== matched))],
+    [input.userId, recoveryHash],
   );
-  return { verified: true, method: "recovery" };
+  return recovered.rowCount === 1
+    ? { verified: true, method: "recovery" }
+    : { verified: false };
 }
 
 export async function disableMfa(userId: string): Promise<boolean> {

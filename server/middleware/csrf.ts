@@ -2,12 +2,13 @@ import type { Request, Response, NextFunction } from "express";
 import { captureMessage } from "../lib/observability";
 
 const UNSAFE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const NATIVE_CLIENT_HEADER = "x-ventureguide-client";
 
 /**
  * Paths that legitimately receive cross-origin POSTs and must NOT have
  * origin/referer pinning applied:
  *
- *   - /api/stripe/webhook            — Stripe's servers send these
+ *   - /api/stripe/webhook             — Stripe's servers send these
  *   - /api/observability/client-error — embedded reporters from any page
  */
 const EXEMPT_PATHS = new Set<string>([
@@ -43,21 +44,20 @@ function originHostnameMatches(
 }
 
 /**
+ * Native React Native requests do not consistently include Origin/Referer.
+ * They must instead carry a non-simple custom header. Browser attackers
+ * cannot attach that header without a CORS preflight, and CORS only permits
+ * configured first-party origins.
+ */
+function isTrustedNativeRequest(req: Request): boolean {
+  return req.get(NATIVE_CLIENT_HEADER) === "mobile";
+}
+
+/**
  * CSRF mitigation via Origin/Referer pinning (OWASP CSRF Prevention Cheat
  * Sheet §6.2). For any unsafe HTTP method on /api/*, require that the
  * request carry an Origin or Referer header whose origin matches one of
- * the configured allowedOrigins.
- *
- * Why not csurf? csurf is deprecated, and the SPA already speaks to
- * /api/* with `credentials: "include"` — adding token plumbing on every
- * mutation is heavier than what same-origin enforcement buys us. SameSite
- * cookies cover most attacks; origin pinning closes the gap for cases
- * SameSite=Lax does not (top-level form POSTs and middleware-mode
- * extensions).
- *
- * Webhook and observability endpoints are exempt — they intentionally
- * accept cross-origin POSTs and have their own validation (Stripe
- * signature, rate-limit + body validation respectively).
+ * the configured allowedOrigins, or the native-app proof header above.
  */
 export function createCsrfOriginGuard(allowedOrigins: ReadonlyArray<string>) {
   return function csrfOriginGuard(
@@ -82,11 +82,15 @@ export function createCsrfOriginGuard(allowedOrigins: ReadonlyArray<string>) {
 
     const origin = req.headers.origin;
     const referer = req.headers.referer;
-
     const candidate =
       (typeof origin === "string" && origin) ||
       (typeof referer === "string" && referer) ||
       null;
+
+    if (!candidate && isTrustedNativeRequest(req)) {
+      next();
+      return;
+    }
 
     if (!candidate) {
       captureMessage(

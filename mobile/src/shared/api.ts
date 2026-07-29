@@ -11,9 +11,6 @@ const expoExtra = (Constants.expoConfig?.extra ?? {}) as {
 
 const normalizeUrl = (value: string): string => value.replace(/\/$/, "");
 
-// Build-time env vars (EXPO_PUBLIC_*) take precedence over the static
-// values baked into app.json so EAS profiles (preview, production) can
-// point at different backends without rebuilding the manifest.
 const envApiUrl = process.env.EXPO_PUBLIC_API_URL;
 const envWebUrl = process.env.EXPO_PUBLIC_WEB_URL;
 const envPrivacyUrl = process.env.EXPO_PUBLIC_PRIVACY_URL;
@@ -29,51 +26,81 @@ export const TERMS_URL =
 
 const getBaseUrl = (): string => {
   if (__DEV__) {
-    // Dev override: EXPO_PUBLIC_API_URL still wins, e.g. when pointing at
-    // a tunnel for testing on a physical device.
     if (envApiUrl) return normalizeUrl(envApiUrl);
-    if (Platform.OS === "android") {
-      return "http://10.0.2.2:5000";
-    }
+    if (Platform.OS === "android") return "http://10.0.2.2:5000";
     return "http://localhost:5000";
   }
-
   return normalizeUrl(envApiUrl || expoExtra.apiUrl || WEB_BASE_URL);
 };
 
 export const API_BASE_URL = getBaseUrl();
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+function getErrorDetails(payload: unknown): {
+  message?: string;
+  code?: string;
+} {
+  if (!payload || typeof payload !== "object") return {};
+  const value = payload as {
+    error?: string | { message?: string; code?: string };
+    message?: string;
+    code?: string;
+  };
+  if (typeof value.error === "string") {
+    return { message: value.error, code: value.code };
+  }
+  if (value.error && typeof value.error === "object") {
+    return {
+      message: value.error.message,
+      code: value.error.code ?? value.code,
+    };
+  }
+  return { message: value.message, code: value.code };
+}
 
 export async function apiRequest<T>(
   method: string,
   endpoint: string,
   data?: unknown,
 ): Promise<T> {
-  const url = `${API_BASE_URL}${endpoint}`;
-
-  const headers: HeadersInit = {
-    "Content-Type": "application/json",
-    Accept: "application/json",
-  };
-
-  const config: RequestInit = {
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     method,
-    headers,
-    body: data ? JSON.stringify(data) : undefined,
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      "X-VentureGuide-Client": "mobile",
+    },
+    body: data === undefined ? undefined : JSON.stringify(data),
     credentials: "include",
-  };
+  });
 
-  const response = await fetch(url, config);
+  const isJson = response.headers
+    .get("content-type")
+    ?.includes("application/json");
+  const payload = isJson
+    ? await response.json()
+    : await response.text();
 
   if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`${response.status}: ${errorText || response.statusText}`);
+    const details = getErrorDetails(payload);
+    throw new ApiError(
+      details.message || response.statusText || "Request failed",
+      response.status,
+      details.code,
+    );
   }
 
-  if (response.headers.get("content-type")?.includes("application/json")) {
-    return response.json();
-  }
-
-  return response.text() as unknown as T;
+  return payload as T;
 }
 
 export async function streamingRequest(
@@ -81,43 +108,39 @@ export async function streamingRequest(
   data: unknown,
   onChunk: (chunk: string) => void,
 ): Promise<void> {
-  const url = `${API_BASE_URL}${endpoint}`;
-
-  const response = await fetch(url, {
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Accept: "text/event-stream",
+      "X-VentureGuide-Client": "mobile",
     },
     body: JSON.stringify(data),
+    credentials: "include",
   });
 
   if (!response.ok) {
-    throw new Error(`${response.status}: ${response.statusText}`);
+    throw new ApiError(
+      response.statusText || "Streaming request failed",
+      response.status,
+    );
   }
 
   const reader = response.body?.getReader();
   if (!reader) throw new Error("No response body");
 
   const decoder = new TextDecoder();
-
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
-
-    const text = decoder.decode(value);
-    const lines = text.split("\n");
-
+    const lines = decoder.decode(value).split("\n");
     for (const line of lines) {
-      if (line.startsWith("data: ")) {
-        try {
-          const json = JSON.parse(line.slice(6));
-          if (json.content) {
-            onChunk(json.content);
-          }
-        } catch (parseError) {
-          console.warn("api: dropped malformed SSE chunk", parseError);
-        }
+      if (!line.startsWith("data: ")) continue;
+      try {
+        const json = JSON.parse(line.slice(6));
+        if (json.content) onChunk(json.content);
+      } catch (parseError) {
+        console.warn("api: dropped malformed SSE chunk", parseError);
       }
     }
   }

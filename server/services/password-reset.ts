@@ -4,6 +4,10 @@ import { deliverEmail } from "./email-delivery";
 
 export type PasswordResetDeliveryMode = "email" | "admin-review";
 
+export function isPasswordResetDeliveryConfigured(): boolean {
+  return Boolean(runtimeEnv.PASSWORD_RESET_WEBHOOK_URL?.trim());
+}
+
 function normalizeBaseUrl(origin?: string): string {
   const configuredBase = runtimeEnv.PASSWORD_RESET_BASE_URL?.trim();
   const fallbackBase = origin?.trim() || "http://localhost:5000";
@@ -36,7 +40,14 @@ export async function deliverPasswordResetEmail({
     requestId,
   });
 
-  if (delivery.status !== "sent" || !runtimeEnv.PASSWORD_RESET_WEBHOOK_URL) {
+  // Delivery is intentionally asynchronous. A queued webhook-outbox event is
+  // a successful email handoff; treating every queued event as admin review
+  // made configured password recovery appear broken and produced false alerts.
+  if (
+    !isPasswordResetDeliveryConfigured() ||
+    delivery.provider !== "webhook-outbox" ||
+    delivery.status === "failed"
+  ) {
     return { mode: "admin-review", resetUrl };
   }
 

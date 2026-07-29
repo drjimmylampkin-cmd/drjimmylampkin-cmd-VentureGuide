@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { useForm } from "react-hook-form";
 import { usePageMeta } from "@/hooks/use-page-meta";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -14,9 +14,9 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Loader2, LogIn, AlertCircle } from "lucide-react";
-import { useLocation, Link } from "wouter";
-import { useAuth } from "@/lib/auth";
+import { Loader2, LogIn, AlertCircle, ShieldCheck } from "lucide-react";
+import { useLocation, Link, useSearch } from "wouter";
+import { useAuth, type User } from "@/lib/auth";
 import {
   loginFormSchema,
   type LoginFormValues,
@@ -29,25 +29,60 @@ export default function Login() {
     canonical: "https://ventureguide.com/login",
   });
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [verificationRequired, setVerificationRequired] = useState(false);
+  const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaSubmitting, setMfaSubmitting] = useState(false);
   const [, setLocation] = useLocation();
-  const { login } = useAuth();
+  const search = useSearch();
+  const { login, verifyMfaLogin } = useAuth();
 
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginFormSchema),
     defaultValues: { username: "", password: "" },
   });
 
+  const destinationAfterLogin = (user: User) => {
+    const requested = new URLSearchParams(search).get("next");
+    const safeDestination =
+      requested?.startsWith("/") && !requested.startsWith("//")
+      ? requested
+      : "/dashboard";
+    return user.mfaEnrollmentRequired
+      ? `/mfa-setup?next=${encodeURIComponent(safeDestination)}`
+      : safeDestination;
+  };
+
   const onSubmit = async (values: LoginFormValues) => {
     setSubmitError(null);
+    setVerificationRequired(false);
     const result = await login(values.username, values.password);
-    if (result.success) {
-      setLocation("/dashboard");
+    if (result.mfaRequired && result.challengeToken) {
+      setChallengeToken(result.challengeToken);
+      setMfaCode("");
+    } else if (result.success && result.user) {
+      setLocation(destinationAfterLogin(result.user));
     } else {
       setSubmitError(result.error || "Login failed");
+      setVerificationRequired(result.emailVerificationRequired === true);
     }
   };
 
-  const loading = form.formState.isSubmitting;
+  const onMfaSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!challengeToken || !mfaCode.trim()) return;
+    setSubmitError(null);
+    setMfaSubmitting(true);
+    const result = await verifyMfaLogin(challengeToken, mfaCode.trim());
+    setMfaSubmitting(false);
+    if (result.success && result.user) {
+      setLocation(destinationAfterLogin(result.user));
+      return;
+    }
+    setSubmitError(result.error || "MFA verification failed");
+  };
+
+  const loading = form.formState.isSubmitting || mfaSubmitting;
 
   return (
     <Layout>
@@ -56,13 +91,19 @@ export default function Login() {
           <CardContent className="p-8">
             <div className="text-center mb-8">
               <div className="w-12 h-12 bg-brand-100 dark:bg-brand-900/50 rounded-xl flex items-center justify-center mx-auto mb-4">
-                <LogIn className="h-6 w-6 text-brand-600 dark:text-brand-400" />
+                {challengeToken ? (
+                  <ShieldCheck className="h-6 w-6 text-brand-600 dark:text-brand-400" />
+                ) : (
+                  <LogIn className="h-6 w-6 text-brand-600 dark:text-brand-400" />
+                )}
               </div>
               <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
-                Welcome back
+                {challengeToken ? "Verify your sign in" : "Welcome back"}
               </h1>
               <p className="text-slate-500 dark:text-slate-400 mt-2">
-                Sign in to your VentureGuide account
+                {challengeToken
+                  ? "Enter your authenticator or recovery code"
+                  : "Sign in to your VentureGuide account"}
               </p>
             </div>
 
@@ -78,8 +119,71 @@ export default function Login() {
               </div>
             )}
 
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            {verificationRequired && (
+              <p className="mb-6 text-center text-sm text-slate-600 dark:text-slate-300">
+                Need another link?{" "}
+                <Link
+                  href="/verify-email"
+                  className="font-medium text-brand-600 dark:text-brand-400"
+                >
+                  Resend verification
+                </Link>
+              </p>
+            )}
+
+            {challengeToken ? (
+              <form onSubmit={onMfaSubmit} className="space-y-4">
+                <div className="space-y-2">
+                  <label
+                    htmlFor="mfa-code"
+                    className="text-sm font-medium text-slate-900 dark:text-white"
+                  >
+                    Authentication code
+                  </label>
+                  <Input
+                    id="mfa-code"
+                    value={mfaCode}
+                    onChange={(event) => setMfaCode(event.target.value)}
+                    autoComplete="one-time-code"
+                    inputMode="text"
+                    placeholder="6-digit code or recovery code"
+                    disabled={loading}
+                    autoFocus
+                    data-testid="input-login-mfa-code"
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  className="w-full bg-slate-900 hover:bg-slate-800 dark:bg-brand-600 dark:hover:bg-brand-700 text-white"
+                  disabled={loading || !mfaCode.trim()}
+                  data-testid="button-login-mfa-submit"
+                >
+                  {mfaSubmitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                      Verifying...
+                    </>
+                  ) : (
+                    "Verify and sign in"
+                  )}
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="w-full"
+                  onClick={() => {
+                    setChallengeToken(null);
+                    setMfaCode("");
+                    setSubmitError(null);
+                  }}
+                  disabled={loading}
+                >
+                  Use a different account
+                </Button>
+              </form>
+            ) : (
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                 <FormField
                   control={form.control}
                   name="username"
@@ -143,8 +247,9 @@ export default function Login() {
                     "Sign in"
                   )}
                 </Button>
-              </form>
-            </Form>
+                </form>
+              </Form>
+            )}
 
             <p className="text-center text-sm text-slate-500 dark:text-slate-400 mt-6">
               Don't have an account?{" "}
