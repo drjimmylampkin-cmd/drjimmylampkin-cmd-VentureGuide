@@ -505,50 +505,284 @@ export const openApiSpec: OpenAPIV3_1.Document = {
     "/funding": {
       get: {
         tags: ["Funding"],
-        summary: "List available funding options (Pro)",
-        parameters: [
-          { name: "state", in: "query", schema: { type: "string" } },
-          { name: "type", in: "query", schema: { type: "string" } },
-        ],
+        summary: "List curated provider directory entries (legacy path)",
+        description:
+          "Pro-only provider and affiliate directory. Directory entries are separate from educational recommendation scores.",
         responses: {
-          "200": { description: "Funding options", content: { "application/json": { schema: { type: "array", items: { $ref: "#/components/schemas/FundingOption" } } } } },
+          "200": { description: "Curated provider directory entries" },
           "401": { description: "Unauthenticated" },
-          "403": { description: "Pro subscription required" },
+          "403": { description: "Pro access required" },
+        },
+      },
+    },
+    "/funding/directory": {
+      get: {
+        tags: ["Funding"],
+        summary: "List curated provider directory entries",
+        description:
+          "Pro-only provider and affiliate directory. Directory entries never affect deterministic recommendation scores.",
+        responses: {
+          "200": { description: "Curated provider directory entries and disclosure" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Pro access required" },
         },
       },
     },
     "/user/funding-profile": {
       get: {
         tags: ["Funding"],
-        summary: "Get the user's funding personalization profile",
-        responses: { "200": { description: "Funding profile" }, "401": { description: "Unauthenticated" } },
+        summary: "Get the authenticated user's financing profile",
+        responses: {
+          "200": { description: "Complete financing profile or null" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Pro access required" },
+        },
       },
       put: {
         tags: ["Funding"],
-        summary: "Update the user's funding personalization profile",
-        responses: { "200": { description: "Updated profile" }, "401": { description: "Unauthenticated" } },
+        summary: "Validate and save the complete financing profile",
+        description:
+          "Collects funding need, use, stage, revenue, cash flow, credit band, debt, collateral, preferences, adverse events, and document readiness. Voluntary ownership filters require consent.",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: { type: "object", additionalProperties: true },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Validated financing profile" },
+          "400": { description: "Validation error" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Pro access required" },
+        },
       },
     },
     "/funding/recommendations": {
       get: {
         tags: ["Funding"],
-        summary: "List personalized funding recommendations",
-        responses: { "200": { description: "Recommended funding options" }, "401": { description: "Unauthenticated" } },
+        summary: "Get the latest persisted financing recommendation run",
+        responses: {
+          "200": { description: "Latest run, history count, and profile-change status" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Pro access required" },
+        },
+      },
+      post: {
+        tags: ["Funding"],
+        summary: "Generate and persist three to five financing paths",
+        description:
+          "Applies hard gates, then the deterministic 30/25/15/10/10/10 ranking model. Fit is relative and is not a provider decision probability.",
+        responses: {
+          "201": { description: "Persisted deterministic recommendation run" },
+          "400": { description: "Profile missing or invalid" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Pro access required" },
+        },
+      },
+    },
+    "/funding/re-evaluate": {
+      post: {
+        tags: ["Funding"],
+        summary: "Re-evaluate financing paths after profile changes",
+        responses: {
+          "201": { description: "New persisted recommendation run" },
+          "400": { description: "Profile missing or invalid" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Pro access required" },
+        },
+      },
+    },
+    "/funding/eligibility": {
+      get: {
+        tags: ["Funding"],
+        summary: "Get funding-readiness and hard-gate results",
+        description:
+          "Returns readiness, relative path fit, requirements already met, gaps, and excluded paths without claiming a provider decision.",
+        responses: {
+          "200": { description: "Funding-readiness and gate summary" },
+          "400": { description: "Funding profile is required" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Pro access required" },
+        },
+      },
+    },
+    "/funding/calculator": {
+      post: {
+        tags: ["Funding"],
+        summary: "Calculate amortizing or factor-rate financing cost",
+        description:
+          "Uses only user- or provider-supplied terms. Factor-rate annualization is explicitly not APR.",
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                oneOf: [
+                  {
+                    type: "object",
+                    required: ["calculationType", "principal", "annualPercentageRate", "termMonths"],
+                    properties: {
+                      calculationType: { const: "amortizing" },
+                      principal: { type: "number", exclusiveMinimum: 0 },
+                      annualPercentageRate: { type: "number", minimum: 0, maximum: 100 },
+                      termMonths: { type: "integer", minimum: 1, maximum: 600 },
+                    },
+                  },
+                  {
+                    type: "object",
+                    required: ["calculationType", "advanceAmount", "factorRate", "estimatedTermDays"],
+                    properties: {
+                      calculationType: { const: "factor_rate" },
+                      advanceAmount: { type: "number", exclusiveMinimum: 0 },
+                      factorRate: { type: "number", exclusiveMinimum: 1, maximum: 5 },
+                      estimatedTermDays: { type: "integer", minimum: 1, maximum: 3650 },
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+        responses: {
+          "200": { description: "Payment, financing cost, and total repayment" },
+          "400": { description: "Invalid calculation terms" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Pro access required" },
+        },
+      },
+    },
+    "/funding/application-package": {
+      post: {
+        tags: ["Funding"],
+        summary: "Build an educational application-preparation package",
+        description:
+          "Returns a use-of-funds statement, selected paths, document checklist, provider questions, and 30/60/90-day plan. It does not submit an application.",
+        responses: {
+          "201": { description: "Application-preparation package" },
+          "400": { description: "Profile or selected paths are invalid" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Pro access required" },
+        },
+      },
+    },
+    "/user/financing-recommendations": {
+      get: {
+        tags: ["Funding"],
+        summary: "List saved server-generated financing paths",
+        responses: {
+          "200": { description: "Saved financing paths" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Pro access required" },
+        },
+      },
+      post: {
+        tags: ["Funding"],
+        summary: "Save a path from a persisted engine run",
+        description:
+          "Accepts a path id; client-supplied scores or recommendation objects are ignored.",
+        responses: {
+          "201": { description: "Saved financing path" },
+          "400": { description: "No persisted recommendation for the path" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Pro access required" },
+        },
+      },
+    },
+    "/user/financing-recommendations/{id}": {
+      patch: {
+        tags: ["Funding"],
+        summary: "Update notes or preparation status for a saved path",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        responses: {
+          "200": { description: "Updated saved path" },
+          "400": { description: "Validation error" },
+          "404": { description: "Saved path not found" },
+        },
+      },
+      delete: {
+        tags: ["Funding"],
+        summary: "Delete a saved financing path and its attached alerts",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        responses: {
+          "204": { description: "Deleted" },
+          "404": { description: "Saved path not found" },
+        },
+      },
+    },
+    "/user/financing-alerts": {
+      get: {
+        tags: ["Funding"],
+        summary: "List financing deadlines and follow-up alerts",
+        responses: {
+          "200": { description: "Financing alerts" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Pro access required" },
+        },
+      },
+      post: {
+        tags: ["Funding"],
+        summary: "Create a financing deadline or follow-up alert",
+        responses: {
+          "201": { description: "Created alert" },
+          "400": { description: "Validation error" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Pro access required" },
+        },
+      },
+    },
+    "/user/financing-alerts/{id}": {
+      patch: {
+        tags: ["Funding"],
+        summary: "Update a financing alert",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        responses: {
+          "200": { description: "Updated alert" },
+          "400": { description: "Validation error" },
+          "404": { description: "Alert not found" },
+        },
+      },
+      delete: {
+        tags: ["Funding"],
+        summary: "Delete a financing alert",
+        parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+        responses: {
+          "204": { description: "Deleted" },
+          "404": { description: "Alert not found" },
+        },
       },
     },
     "/user/saved-funding-options": {
+      get: {
+        tags: ["Funding"],
+        summary: "List legacy provider-directory bookmarks",
+        responses: {
+          "200": { description: "Saved provider-directory bookmarks" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Pro access required" },
+        },
+      },
       post: {
         tags: ["Funding"],
-        summary: "Save a funding option",
-        responses: { "201": { description: "Saved" }, "401": { description: "Unauthenticated" } },
+        summary: "Save a legacy provider-directory bookmark",
+        responses: {
+          "201": { description: "Saved provider bookmark" },
+          "400": { description: "Validation error" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Pro access required" },
+        },
       },
     },
     "/user/saved-funding-options/{id}": {
       delete: {
         tags: ["Funding"],
-        summary: "Remove a saved funding option",
+        summary: "Delete a legacy provider-directory bookmark",
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
-        responses: { "200": { description: "Removed" }, "404": { description: "Not found" } },
+        responses: {
+          "204": { description: "Deleted" },
+          "404": { description: "Bookmark not found" },
+        },
       },
     },
     "/agents/funding/refresh": {
@@ -1551,18 +1785,6 @@ export const openApiSpec: OpenAPIV3_1.Document = {
           "401": { description: "Unauthenticated" },
           "404": { description: "Not found" },
           "422": { description: "Filing has no external provider id" },
-        },
-      },
-    },
-    "/funding/eligibility": {
-      get: {
-        tags: ["Funding"],
-        summary: "Score funding options against the user's funding profile",
-        description:
-          "Deterministic eligibility scoring. Returns each option with a score, supporting reasons, and blockers.",
-        responses: {
-          "200": { description: "Scored funding options" },
-          "401": { description: "Unauthenticated" },
         },
       },
     },
