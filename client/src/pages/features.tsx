@@ -46,7 +46,7 @@ const features: Feature[] = [
     eyebrow: "Plan with clarity",
     title: "10-Step Business Formation Wizard",
     description:
-      "Turn a complex launch into a guided plan. VentureGuide walks you from entity selection and state requirements through EIN, banking, licenses, and post-formation setup.",
+      "Turn a complex launch into a guided plan. VentureGuide helps you prepare formation steps from entity selection and state requirements through EIN, banking, licenses, and post-formation setup. You review and submit filings through official channels.",
     benefits: [
       "Personalized steps based on your state and business structure",
       "Save progress and return whenever you are ready",
@@ -89,17 +89,17 @@ const features: Feature[] = [
   },
   {
     eyebrow: "Stay in good standing",
-    title: "50-State Compliance Data & Alerts",
+    title: "50-State Compliance Guidance & Alerts",
     description:
-      "Understand the filings, fees, licenses, and recurring obligations that apply to your business, with reminders that keep important dates visible.",
+      "Review generalized filing, fee, licensing, and recurring-obligation guidance, with reminders that keep potential dates visible. Verify requirements with official state and local authorities before acting.",
     benefits: [
-      "State-specific requirements across all 50 states",
-      "Deadline and renewal visibility",
-      "Actionable compliance checklists in plain language",
+      "Generalized guidance covering all 50 states",
+      "Planning visibility for deadlines and renewals",
+      "Official-source verification required before filing",
     ],
     href: "/compliance",
     cta: "Explore compliance requirements",
-    badge: "All 50 states",
+    badge: "50-state guidance",
     illustration: "compliance",
   },
   {
