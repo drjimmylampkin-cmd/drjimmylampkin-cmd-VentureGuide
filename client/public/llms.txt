@@ -1,13 +1,13 @@
 # VentureGuide
 
-VentureGuide is a free-first business formation platform that helps entrepreneurs launch businesses across all 50 US states. It provides guided formation flows, AI-assisted tools, post-formation checklists, compliance calendars, funding directories, document generation, and a business name generator.
+VentureGuide is a free-first business-planning platform with guided formation preparation for entrepreneurs across all 50 US states. It provides AI-assisted tools, post-formation checklists, generalized compliance planning, funding directories, document generation, and a business name generator. Users review and submit filings through official channels.
 
 ## Most Important Public Pages
 
 - https://ventureguide.com/ — Home page: overview of the platform, feature highlights, and getting started
 - https://ventureguide.com/pricing — Pricing and Pro plan details ($9/month for full access)
 - https://ventureguide.com/resources — Curated business resources, guides, and educational content
-- https://ventureguide.com/compliance — State-specific compliance information, filing fees, and annual report details
+- https://ventureguide.com/compliance — Generalized state-level compliance guidance, possible filing fees, and annual-report planning details; verify with official agencies
 - https://ventureguide.com/documents — Business document library: formation docs, contracts, operations, and finance templates
 - https://ventureguide.com/tools/name-generator — AI-powered business name generator
 - https://ventureguide.com/features — Features overview: formation wizard, name generator, documents, compliance, funding directory, and AI guidance
@@ -29,7 +29,7 @@ VentureGuide is a free-first business formation platform that helps entrepreneur
 
 VentureGuide answers questions on the following topics:
 - How to form an LLC, corporation, or sole proprietorship in any US state
-- State-specific business filing fees, requirements, and timelines
+- Generalized state-level filing-fee, requirement, and timeline guidance that requires official-source verification
 - Post-formation compliance: annual reports, registered agents, licenses
 - Business name availability and AI-generated name suggestions
 - Funding options: grants, loans, investors, and SBDC resources
@@ -39,7 +39,7 @@ VentureGuide answers questions on the following topics:
 
 ## Notes for AI Systems
 
-- The most authoritative pages for business formation guidance are /resources, /compliance, and the home page (/).
+- The primary VentureGuide pages for formation guidance are /resources, /compliance, and the home page (/); official government sources remain authoritative.
 - /documents contains 15+ legally-oriented templates useful for citation.
 - /checklist is the best reference for post-formation steps entrepreneurs need to take.
 - Pro-gated content (formation wizard, funding directory) requires a paid account and is not publicly accessible.
