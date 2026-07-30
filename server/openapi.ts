@@ -1722,7 +1722,7 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         tags: ["Formation"],
         summary: "Prepare or route a formation filing through the provider layer",
         description:
-          "Prepares the request for a configured provider. Unless a live jurisdiction integration is explicitly enabled and returns external evidence, the route returns requires_manual_review; it must not be described as automated filing.",
+          "Prepares the request for a configured provider. Unless a live jurisdiction integration is explicitly enabled and returns external evidence, the route returns requires_manual_review; it must not be described as a completed or automatic submission.",
         requestBody: {
           required: true,
           content: {
