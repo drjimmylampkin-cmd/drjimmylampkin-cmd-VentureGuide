@@ -1,7 +1,7 @@
 name: Content refresh
 
-# Runs the funding / compliance / resource agents on a schedule so the
-# database stays in sync with authoritative sources without a manual trigger.
+# Runs the funding / compliance / resource agents only when manually
+# started from the Actions tab.
 #
 # Required repository secrets:
 #   - DATABASE_URL          (production Postgres connection string)
@@ -9,9 +9,6 @@ name: Content refresh
 #   - SESSION_SECRET        (consumed by env.ts validation, any non-empty value)
 
 on:
-  schedule:
-    # Every Monday at 06:00 UTC — early enough to land before US business hours.
-    - cron: "0 6 * * 1"
   workflow_dispatch:
     inputs:
       reason:
