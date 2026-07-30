@@ -20,7 +20,7 @@ import { useEffect, useState } from "react";
 import { usePageMeta } from "@/hooks/use-page-meta";
 
 const FREE_FEATURES = [
-  "50-state compliance data",
+  "Generalized 50-state compliance guidance",
   "AI Business Name Generator (5/day)",
   "Basic post-formation checklist",
   "Resource library",
@@ -74,7 +74,7 @@ const TESTIMONIALS = [
   {
     name: "Marcus J.",
     role: "Startup Founder, Delaware",
-    text: "The compliance alerts keep me on track. I never miss a filing deadline anymore.",
+    text: "The compliance reminders help me track dates and verify requirements with the relevant agency.",
     rating: 5,
   },
   {
