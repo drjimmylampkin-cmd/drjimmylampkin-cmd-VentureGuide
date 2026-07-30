@@ -1498,7 +1498,7 @@ export default function Funding() {
                       <div className="flex flex-wrap items-center justify-between gap-4">
                         <div>
                           <CardTitle>
-                            Funding-readiness score:{" "}
+                            Funding preparation score:{" "}
                             {latestRun.bundle.readiness.score}/100
                           </CardTitle>
                           <CardDescription>
