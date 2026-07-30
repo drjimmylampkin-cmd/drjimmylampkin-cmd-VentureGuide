@@ -112,7 +112,7 @@ function getDeadlines(state: StateComplianceAPI, entityType: string) {
 export default function Compliance() {
   usePageMeta({
     title: "State Compliance",
-    description: "State-specific filing fees, annual report deadlines, and compliance requirements for LLCs and corporations across all 50 US states.",
+    description: "Generalized state-level filing-fee, annual-report, and compliance guidance for LLCs and corporations across all 50 US states. Verify current requirements with official state and local authorities.",
     canonical: "https://ventureguide.com/compliance",
   });
   const urlParams = new URLSearchParams(window.location.search);
@@ -186,7 +186,7 @@ export default function Compliance() {
           </h1>
           <p className="text-slate-600 dark:text-slate-400 text-lg max-w-2xl">
             Know exactly what it costs to form and maintain your business in any US state.
-            See deadlines, fees, and filing links — all in one place.
+            Plan around possible deadlines and fees, then verify and file through official agency links.
           </p>
         </div>
       </div>
