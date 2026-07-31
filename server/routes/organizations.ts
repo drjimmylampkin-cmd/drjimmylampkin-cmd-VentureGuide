@@ -260,7 +260,7 @@ export function registerOrganizationRoutes(app: Express): void {
       try {
         outcome = await withOrganizationLock<HandlerResult>(
           organizationId,
-        async (client) => {
+          async (client) => {
           const actorRole = await membershipRole(currentUserId, organizationId, client);
           if (!hasRole(actorRole, ["owner", "admin"])) return FORBIDDEN;
           if (parsed.data.role === "owner" && actorRole !== "owner") {
@@ -309,7 +309,10 @@ export function registerOrganizationRoutes(app: Express): void {
             `,
             [organizationId, targetUserId, parsed.data.role],
           );
-          return { status: 201, body: { ok: true, data: { member: result.rows[0] } } };
+            return {
+              status: 201,
+              body: { ok: true, data: { member: result.rows[0] } },
+            };
           },
         );
       } catch (error) {
