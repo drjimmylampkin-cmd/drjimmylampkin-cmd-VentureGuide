@@ -1156,8 +1156,25 @@ export default function Funding() {
     }
   }, [profileQuery.data]);
 
+  // Surface schema failures: the mutations below parse before issuing a
+  // request, so an unreported ZodError looks like a dead button.
+  const parseProfile = (): FinancingProfileInput => {
+    const parsed = financingProfileSchema.safeParse(profile);
+    if (parsed.success) return parsed.data;
+    const issue = parsed.error.issues[0];
+    if (!issue) {
+      throw new Error("Complete the funding profile before continuing.");
+    }
+    const field = issue.path.join(".");
+    throw new Error(
+      field
+        ? `Complete the funding profile before continuing (${field}: ${issue.message})`
+        : `Complete the funding profile before continuing: ${issue.message}`,
+    );
+  };
+
   const saveProfileMutation = useMutation({
-    mutationFn: () => fundingApi.saveProfile(financingProfileSchema.parse(profile)),
+    mutationFn: () => fundingApi.saveProfile(parseProfile()),
     onSuccess: async () => {
       toast.success("Funding profile saved");
       await Promise.all([
@@ -1170,7 +1187,7 @@ export default function Funding() {
 
   const generateMutation = useMutation({
     mutationFn: async () => {
-      const parsed = financingProfileSchema.parse(profile);
+      const parsed = parseProfile();
       await fundingApi.saveProfile(parsed);
       return fundingApi.generateRecommendations(parsed);
     },
@@ -1191,8 +1208,7 @@ export default function Funding() {
   });
 
   const reEvaluateMutation = useMutation({
-    mutationFn: () =>
-      fundingApi.reEvaluate(financingProfileSchema.parse(profile)),
+    mutationFn: () => fundingApi.reEvaluate(parseProfile()),
     onSuccess: async () => {
       toast.success("Recommendations recalculated");
       await queryClient.invalidateQueries({ queryKey: ["funding", "latest"] });
