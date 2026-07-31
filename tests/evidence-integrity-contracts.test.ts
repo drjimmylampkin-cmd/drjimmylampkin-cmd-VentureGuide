@@ -41,8 +41,14 @@ describe("evidence integrity contracts", () => {
     expect(migration).toContain("organization_members_limit_reached");
     expect(migration).toContain("organization_business_plans_limit_reached");
 
-    const journal = JSON.parse(source("migrations/meta/_journal.json"));
-    expect(journal.entries.at(-1)?.tag).toBe(
+    const journal = JSON.parse(source("migrations/meta/_journal.json")) as {
+      entries: Array<{ idx: number; tag: string }>;
+    };
+    const entry = journal.entries.find(
+      (candidate) => candidate.tag === "0017_entitlement_limit_enforcement",
+    );
+    expect(entry).toBeDefined();
+    expect(journal.entries[entry!.idx]?.tag).toBe(
       "0017_entitlement_limit_enforcement",
     );
   });

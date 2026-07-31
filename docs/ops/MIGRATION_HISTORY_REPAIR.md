@@ -65,7 +65,7 @@ rolled back and no bookkeeping row is written.
 `0014` originally ended with `CREATE INDEX ai_runs_user_created_idx ON ai_runs`,
 but no migration created `ai_runs`, so the migration Job could never complete on
 a database built from the journal. That statement moved to
-`0017_ai_and_telemetry_tables`, which changes the file hash of `0014`.
+`0018_ai_and_telemetry_tables`, which changes the file hash of `0014`.
 
 Only a database whose `ai_runs` table came from `drizzle-kit push` can have
 applied `0014` successfully. On such a database `npm run db:migrations:preflight`
