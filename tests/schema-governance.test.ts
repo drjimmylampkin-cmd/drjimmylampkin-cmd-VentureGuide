@@ -102,6 +102,42 @@ describe("database schema governance", () => {
     );
   });
 
+  it("creates every declared table in a migration, before anything indexes it", () => {
+    const journal = JSON.parse(
+      readFileSync(resolve(process.cwd(), "migrations/meta/_journal.json"), "utf8"),
+    ) as { entries: Array<{ idx: number; tag: string }> };
+
+    const created = new Set<string>();
+    const indexedTooEarly: string[] = [];
+
+    for (const entry of journal.entries) {
+      const sql = readFileSync(
+        resolve(process.cwd(), `migrations/${entry.tag}.sql`),
+        "utf8",
+      );
+      for (const match of sql.matchAll(
+        /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([a-z_][a-z0-9_]*)"?/gi,
+      )) {
+        created.add(match[1].toLowerCase());
+      }
+      for (const match of sql.matchAll(
+        /CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?"?[a-z_][a-z0-9_]*"?\s+ON\s+"?([a-z_][a-z0-9_]*)"?/gi,
+      )) {
+        const table = match[1].toLowerCase();
+        if (!created.has(table)) {
+          indexedTooEarly.push(`${entry.tag}: ${table}`);
+        }
+      }
+    }
+
+    expect(indexedTooEarly).toEqual([]);
+
+    const declared = [...schemaSource.matchAll(/pgTable\(\s*\n?\s*"([a-z_]+)"/g)].map(
+      (match) => match[1],
+    );
+    expect(declared.filter((table) => !created.has(table))).toEqual([]);
+  });
+
   it("permits only one champion model per governed model", () => {
     expect(mlMigration).toContain("ml_one_champion_per_model_idx");
     expect(mlMigration).toContain("WHERE stage = 'champion'");
