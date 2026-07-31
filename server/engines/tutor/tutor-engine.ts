@@ -35,6 +35,7 @@ export function buildTutorOpening(
 }
 
 export interface TutorReplyInput {
+  userId: string;
   topic: string;
   skillLevel: string;
   goal?: string | null;
@@ -73,6 +74,7 @@ export async function generateTutorReply(
   input: TutorReplyInput,
 ): Promise<LLMTextResult> {
   return generateLLMText({
+    userId: input.userId,
     purpose: "tutor",
     messages: [
       { role: "system", content: buildSystemPrompt(input) },
