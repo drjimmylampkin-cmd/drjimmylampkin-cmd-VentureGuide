@@ -12,6 +12,10 @@ import {
 } from "../middleware/tenant-context";
 import { captureException } from "../lib/observability";
 import {
+  organizationLimitMessage,
+  organizationLimitViolation,
+} from "../services/organization-entitlement-limits";
+import {
   BusinessPlanScoreInputSchema,
   scoreBusinessPlan,
 } from "../engines/business-plan/business-plan-score-engine";
@@ -135,6 +139,16 @@ export function registerBusinessPlanRoutes(app: Express): void {
 
         sendOk(res, { plan }, 201);
       } catch (error) {
+        const violation = organizationLimitViolation(error);
+        if (violation === "businessPlans") {
+          sendError(
+            res,
+            409,
+            "ENTITLEMENT_LIMIT_REACHED",
+            organizationLimitMessage(violation),
+          );
+          return;
+        }
         captureException(error, "route.business-plans.create", {
           organizationId: context.organizationId,
         });
