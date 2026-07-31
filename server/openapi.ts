@@ -827,7 +827,7 @@ export const openApiSpec: OpenAPIV3_1.Document = {
     "/compliance/states": {
       get: {
         tags: ["Compliance"],
-        summary: "List compliance data for all 50 US states",
+        summary: "List generalized compliance guidance for all 50 US states",
         responses: { "200": { description: "State compliance data" } },
       },
     },
@@ -1720,9 +1720,9 @@ export const openApiSpec: OpenAPIV3_1.Document = {
       },
       post: {
         tags: ["Formation"],
-        summary: "Submit a formation filing through the provider layer",
+        summary: "Prepare or route a formation filing through the provider layer",
         description:
-          "Routes the request to the state's provider. Jurisdictions without a live integration honestly return requires_manual_review instead of claiming a filing.",
+          "Prepares the request for a configured provider. Unless a live jurisdiction integration is explicitly enabled and returns external evidence, the route returns requires_manual_review; it must not be described as a completed or automatic submission.",
         requestBody: {
           required: true,
           content: {
@@ -1860,9 +1860,9 @@ export const openApiSpec: OpenAPIV3_1.Document = {
     "/business-plans/{id}/score": {
       post: {
         tags: ["BusinessPlans"],
-        summary: "Score a business plan for investor readiness",
+        summary: "Score business-plan preparation completeness",
         description:
-          "Runs the deterministic scoring rubric over the stored plan data (request-body fields override per call). Persists score and breakdown.",
+          "Runs a deterministic detail-and-completeness rubric over stored plan data (request-body fields override per call). The result is preparation guidance, not investor validation or a prediction of funding success. Persists score and breakdown.",
         parameters: [{ name: "id", in: "path", required: true, schema: { type: "integer" } }],
         responses: {
           "200": { description: "Scored plan" },
@@ -2080,7 +2080,7 @@ export const openApiSpec: OpenAPIV3_1.Document = {
     "/admin/ml/health": {
       get: {
         tags: ["ML"],
-        summary: "Check the ML model service health",
+        summary: "Check the advisory ML service health",
         responses: {
           "200": { description: "ML service status snapshot" },
           "401": { description: "Unauthenticated" },
