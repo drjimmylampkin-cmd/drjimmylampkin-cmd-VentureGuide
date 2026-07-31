@@ -32,13 +32,11 @@ const FREE_FEATURES = {
 const PRO_LIMITS = {
   members: 10,
   businessPlans: 100,
-  monthlyAiRuns: 2000,
 } as const;
 
 const FREE_LIMITS = {
   members: 3,
   businessPlans: 10,
-  monthlyAiRuns: 100,
 } as const;
 
 const ENTITLED_STATUSES = new Set(["active", "trialing", "past_due"]);
