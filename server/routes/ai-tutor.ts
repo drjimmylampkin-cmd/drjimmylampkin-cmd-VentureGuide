@@ -141,6 +141,7 @@ export function registerAiTutorRoutes(app: Express): void {
         .returning();
 
       const result = await generateTutorReply({
+        userId,
         topic: session.topic,
         skillLevel: session.skillLevel,
         goal: session.goal,
