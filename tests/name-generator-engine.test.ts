@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../server/engines/ai/ai-gateway", () => ({
-  generateAiText: vi.fn(),
+vi.mock("../server/llm/llm-gateway", () => ({
+  generateLLMText: vi.fn(),
 }));
 
-import { generateAiText } from "../server/engines/ai/ai-gateway";
+import { generateLLMText } from "../server/llm/llm-gateway";
 import {
   buildUserPrompt,
   filterNameSuggestions,
@@ -53,7 +53,7 @@ describe("name generator engine — pure helpers", () => {
 
 describe("name generator engine — generateBusinessNames", () => {
   it("returns an empty result with provenance when the AI is disabled", async () => {
-    vi.mocked(generateAiText).mockResolvedValueOnce({
+    vi.mocked(generateLLMText).mockResolvedValueOnce({
       text: "",
       provenance: {
         aiMode: "disabled",
@@ -73,7 +73,7 @@ describe("name generator engine — generateBusinessNames", () => {
   });
 
   it("raises NameGeneratorError on non-JSON output", async () => {
-    vi.mocked(generateAiText).mockResolvedValueOnce({
+    vi.mocked(generateLLMText).mockResolvedValueOnce({
       text: "I cannot do that",
       provenance: {
         aiMode: "live",
@@ -100,7 +100,7 @@ describe("name generator engine — generateBusinessNames", () => {
       { name: "Echo", risk: "low", explanation: "x" },
       { name: "Foxtrot", risk: "low", explanation: "x" },
     ]);
-    vi.mocked(generateAiText).mockResolvedValueOnce({
+    vi.mocked(generateLLMText).mockResolvedValueOnce({
       text: tooFew,
       provenance: {
         aiMode: "live",
@@ -127,7 +127,7 @@ describe("name generator engine — generateBusinessNames", () => {
       { name: "Delta Holdings", risk: "low", explanation: "x" },
       { name: "Echo Group", risk: "low", explanation: "x" },
     ]);
-    vi.mocked(generateAiText).mockResolvedValueOnce({
+    vi.mocked(generateLLMText).mockResolvedValueOnce({
       text: good,
       provenance: {
         aiMode: "live",
@@ -144,7 +144,9 @@ describe("name generator engine — generateBusinessNames", () => {
     const result = await generateBusinessNames({
       data: { industry: "software" },
       isPro: false,
+      userId: "user-1",
     });
+    expect(vi.mocked(generateLLMText).mock.calls[0][0].userId).toBe("user-1");
     expect(result.suggestions.length).toBe(5);
     expect(result.provenance.aiMode).toBe("live");
     expect(result.warnings.some((w) => w.toLowerCase().includes("trademark"))).toBe(true);
