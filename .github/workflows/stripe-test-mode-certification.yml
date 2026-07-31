@@ -1,0 +1,78 @@
+name: Stripe test-mode certification
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: Exact 40-character PR head SHA to certify
+        required: true
+        type: string
+      pull_request_number:
+        description: Pull request whose evidence block and head SHA must match
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ventureguide-stripe-${{ inputs.candidate_sha }}
+  cancel-in-progress: false
+
+jobs:
+  subscribe-cancel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: stripe-test-mode
+    env:
+      EXPECTED_SHA: ${{ inputs.candidate_sha }}
+      EVIDENCE_COMMIT_SHA: ${{ inputs.candidate_sha }}
+      STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+      STRIPE_PRO_PRICE_ID: ${{ secrets.STRIPE_PRO_PRICE_ID }}
+    steps:
+      - name: Validate immutable inputs
+        env:
+          PR_NUMBER: ${{ inputs.pull_request_number }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "candidate_sha must be a lowercase 40-character commit SHA" >&2; exit 1; }
+          [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || { echo "pull_request_number must be numeric" >&2; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.candidate_sha }}
+
+      - name: Verify candidate and pull request claim
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pull_request_number }}
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          [ "$actual" = "$EXPECTED_SHA" ] || { echo "Expected $EXPECTED_SHA, checked out $actual" >&2; exit 1; }
+          curl --fail --silent --show-error --location \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" \
+            > /tmp/candidate-pr.json
+          node scripts/verify-pr-evidence-claims.mjs --pr-json=/tmp/candidate-pr.json --expected-sha="$EXPECTED_SHA"
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+      - name: Exercise real Stripe test-mode subscribe and cancel
+        run: npx tsx scripts/certify-stripe-test-mode.ts
+
+      - name: Upload immutable Stripe lifecycle evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: stripe-test-lifecycle-${{ inputs.candidate_sha }}
+          path: evidence/stripe-test-mode/lifecycle.json
+          if-no-files-found: error
+          retention-days: 90
