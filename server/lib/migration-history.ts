@@ -30,6 +30,7 @@ export interface StripeEventsSchemaSnapshot {
     dataType: string;
     isNullable: string;
     columnDefault: string | null;
+    characterMaximumLength?: number | null;
   }>;
   primaryKeyDefinitions: string[];
   indexes: Array<{
@@ -112,6 +113,50 @@ export function findMissingMigrations(
   );
 }
 
+export interface MigrationHistoryClassification {
+  /** Journal entries newer than everything applied; the migration job runs these. */
+  pending: MigrationManifestEntry[];
+  /** Journal entries older than the newest applied record and never recorded. */
+  historicalGaps: MigrationManifestEntry[];
+  /**
+   * Journal entries whose timestamp is already recorded under a different hash:
+   * the SQL file was edited after being applied. Repairing bookkeeping would
+   * hide the divergence, so these are reported separately.
+   */
+  rewritten: MigrationManifestEntry[];
+}
+
+export function classifyMigrationHistory(
+  manifest: MigrationManifestEntry[],
+  applied: AppliedMigrationRecord[],
+): MigrationHistoryClassification {
+  const missing = findMissingMigrations(manifest, applied);
+  const latestApplied = applied.reduce(
+    (latest, record) => Math.max(latest, record.createdAt),
+    0,
+  );
+  const appliedByTimestamp = new Map(
+    applied.map((record) => [record.createdAt, record.hash.trim().toLowerCase()]),
+  );
+
+  const rewritten: MigrationManifestEntry[] = [];
+  const historicalGaps: MigrationManifestEntry[] = [];
+  const pending: MigrationManifestEntry[] = [];
+
+  for (const migration of missing) {
+    const recordedHash = appliedByTimestamp.get(migration.when);
+    if (recordedHash && recordedHash !== migration.hash.toLowerCase()) {
+      rewritten.push(migration);
+    } else if (migration.when <= latestApplied) {
+      historicalGaps.push(migration);
+    } else {
+      pending.push(migration);
+    }
+  }
+
+  return { pending, historicalGaps, rewritten };
+}
+
 export function migrationHistoryError(
   manifest: MigrationManifestEntry[],
   applied: AppliedMigrationRecord[],
@@ -119,15 +164,14 @@ export function migrationHistoryError(
   const missing = findMissingMigrations(manifest, applied);
   if (missing.length === 0) return null;
 
-  const latestApplied = applied.reduce(
-    (latest, record) => Math.max(latest, record.createdAt),
-    0,
+  const { pending, historicalGaps, rewritten } = classifyMigrationHistory(
+    manifest,
+    applied,
   );
-  const historicalGaps = missing.filter(
-    (migration) => migration.when <= latestApplied,
-  );
-  const pending = missing.filter((migration) => migration.when > latestApplied);
   const details = [
+    rewritten.length > 0
+      ? `rewritten after apply: ${rewritten.map((entry) => entry.tag).join(", ")}`
+      : null,
     historicalGaps.length > 0
       ? `history gaps: ${historicalGaps.map((entry) => entry.tag).join(", ")}`
       : null,
@@ -154,6 +198,10 @@ export function validateStripeEventsSchema(
   const columns = new Map(
     snapshot.columns.map((column) => [column.columnName, column]),
   );
+  // Stripe event identifiers are currently 66 characters at their longest
+  // documented form; anything narrower silently truncates and breaks replay
+  // de-duplication, so the attested width is asserted explicitly.
+  const MINIMUM_EVENT_ID_WIDTH = 66;
   const expectedColumns = [
     { name: "id", type: "character varying", defaultRequired: false },
     { name: "type", type: "text", defaultRequired: false },
@@ -181,6 +229,17 @@ export function validateStripeEventsSchema(
     if (expected.defaultRequired && !column.columnDefault) {
       errors.push(`stripe_events.${expected.name} must have a default`);
     }
+  }
+
+  const idColumn = columns.get("id");
+  if (
+    idColumn &&
+    typeof idColumn.characterMaximumLength === "number" &&
+    idColumn.characterMaximumLength < MINIMUM_EVENT_ID_WIDTH
+  ) {
+    errors.push(
+      `stripe_events.id holds ${idColumn.characterMaximumLength} characters; Stripe event ids require at least ${MINIMUM_EVENT_ID_WIDTH}`,
+    );
   }
 
   const hasIdPrimaryKey = snapshot.primaryKeyDefinitions.some((definition) =>

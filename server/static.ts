@@ -257,13 +257,11 @@ export function injectRouteMeta(html: string, meta: RouteMeta): string {
         `<meta property="og:url" content="${escapeHtml(meta.canonical)}" />`,
       );
   } else {
+    // Routes without a canonical URL (for example the 404 response) must not
+    // advertise one, so the tags are removed rather than re-inserted.
     result = result
       .replace(/\s*<link rel="canonical"[^>]*>/, "")
       .replace(/\s*<meta property="og:url"[^>]*>/, "");
-    result = result.replace(
-      "</head>",
-      `<link rel="canonical" href="${escapeHtml(meta.canonical)}" />\n</head>`,
-    );
   }
 
   result = result.replace(
@@ -274,12 +272,17 @@ export function injectRouteMeta(html: string, meta: RouteMeta): string {
   return result;
 }
 
-const NOT_FOUND_META: RouteMeta = {
+export const NOT_FOUND_META: RouteMeta = {
   title: "Page Not Found | VentureGuide",
   description: "The page you requested could not be found. Return to VentureGuide to explore business formation, compliance, funding, and document resources.",
   h1: "Page Not Found",
   body: "The page you requested could not be found. Return to the VentureGuide home page to explore business formation guidance, compliance tools, funding resources, and document templates.",
 };
+
+/** Renders the 404 shell: real HTML, no canonical URL, no og:url. */
+export function renderNotFoundHtml(baseHtml: string): string {
+  return injectRouteMeta(baseHtml, NOT_FOUND_META);
+}
 
 export function normalizeRoutePath(pathname: string): string {
   if (pathname === "/") return "/";
@@ -295,8 +298,8 @@ export function getRouteMeta(pathname: string): RouteMeta | undefined {
     : undefined;
 }
 
-export function serveStatic(app: Express) {
-  const distPath = path.resolve(__dirname, "public");
+export function serveStatic(app: Express, distPathOverride?: string) {
+  const distPath = distPathOverride ?? path.resolve(__dirname, "public");
   if (!fs.existsSync(distPath)) {
     throw new Error(
       `Could not find the build directory: ${distPath}, make sure to build the client first`,
@@ -309,7 +312,10 @@ export function serveStatic(app: Express) {
   app.use(express.static(distPath));
 
   app.use("*", (req, res) => {
-    const meta = getRouteMeta(req.path);
+    // Inside a wildcard mount `req.path` is always "/", so the requested route
+    // has to be read from the original URL.
+    const requestedPath = req.originalUrl.split("?")[0].split("#")[0];
+    const meta = getRouteMeta(requestedPath);
 
     if (meta) {
       return res
@@ -321,6 +327,7 @@ export function serveStatic(app: Express) {
     res
       .status(404)
       .set("Content-Type", "text/html")
-      .send(injectRouteMeta(baseHtml, NOT_FOUND_META));
+      .set("X-Robots-Tag", "noindex")
+      .send(renderNotFoundHtml(baseHtml));
   });
 }

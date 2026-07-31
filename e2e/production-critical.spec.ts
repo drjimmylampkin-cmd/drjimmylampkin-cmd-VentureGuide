@@ -117,15 +117,34 @@ test("formation plan and business-plan scoring persist", async () => {
   expect(scored.data.scoring.maxScore).toBe(100);
 });
 
+/** Matches shared/financing.ts financingProfileSchema. */
+const financingProfile = {
+  fundingAmount: 40000,
+  intendedUse: "working_capital",
+  intendedUseDetails: "Inventory and payroll for an operating services firm.",
+  businessStage: "early_revenue",
+  formationStatus: "formed",
+  monthsInBusiness: 24,
+  monthlyRevenue: 25000,
+  annualRevenue: 300000,
+  monthlyCashFlow: 4000,
+  profitable: true,
+  creditBand: "700_749",
+  existingMonthlyDebtPayments: 500,
+  industry: "Professional Services",
+  state: "NV",
+  desiredFundingSpeed: "within_30_days",
+  personalGuaranteeWilling: true,
+  equityWilling: false,
+  canDocumentIncome: true,
+  canProvideBankStatements: true,
+  revenuePredictability: "moderate",
+  preferredPaths: ["cdfi_microloan"],
+};
+
 test("funding and compliance engines return deterministic results", async () => {
   const profile = await userApi.put("/api/user/funding-profile", {
-    data: {
-      businessStage: "operating",
-      monthlyRevenue: 25000,
-      creditScoreRange: "good",
-      fundingNeed: 40000,
-      preferredCategories: ["microloan"],
-    },
+    data: { profile: financingProfile },
   });
   expect(profile.ok()).toBe(true);
 

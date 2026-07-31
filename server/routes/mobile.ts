@@ -107,6 +107,18 @@ export function registerMobileRoutes(app: Express): void {
         });
       }
 
+      // Re-read factor state immediately before the session is created so an
+      // enrollment completed during this request cannot yield an
+      // MFA-unverified session.
+      const factorBeforeSession = await getMfaStatus(user.id);
+      if (factorBeforeSession.enabled) {
+        return res.status(409).json({
+          error: "Multi-factor authentication was enabled; sign in again.",
+          code: "WEB_SECURITY_STEP_REQUIRED",
+          webLoginRequired: true,
+        });
+      }
+
       return req.session.regenerate((regenerateErr) => {
         if (regenerateErr) {
           captureException(regenerateErr, "mobile.auth.session-regeneration");
@@ -116,6 +128,7 @@ export function registerMobileRoutes(app: Express): void {
         req.session.userId = user.id;
         req.session.userRole = user.role;
         req.session.mfaVerified = true;
+        req.session.mfaFactorVersion = factorBeforeSession.factorVersion;
         req.session.mfaEnrollmentRequired = false;
         req.session.save((saveErr) => {
           if (saveErr) {

@@ -2,7 +2,7 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ include "ventureguide.fullname" . }}-migrate-{{ .Values.env.RELEASE_SHA | trunc 12 }}
+  name: {{ include "ventureguide.fullname" . }}-migrate-{{ .Values.env.RELEASE_SHA | default .Values.image.tag | default .Chart.AppVersion | trunc 12 | trimSuffix "-" | lower }}
   labels:
     app: {{ include "ventureguide.name" . }}
     app.kubernetes.io/component: migration

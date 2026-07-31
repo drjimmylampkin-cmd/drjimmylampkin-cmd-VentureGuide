@@ -28,7 +28,7 @@
 - [ ] Fresh backup identifier recorded
 - [ ] Restore drill passed in an isolated environment
 - [ ] Migration-history preflight passed
-- [ ] Guarded `0013` history repair completed if required
+- [ ] Guarded `0009_stripe_events` history repair completed if required
 - [ ] Production migration job passed and artifact retained
 - [ ] Web and workers verify schema and do not mutate it
 - [ ] Prior release remains schema-compatible for rollback

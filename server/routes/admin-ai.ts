@@ -7,6 +7,7 @@ import { listAgents } from "../agents/agent-registry";
 import { sendOk } from "../lib/api-response";
 import { asyncHandler } from "../lib/async-handler";
 import { requireAdminOrDeveloper } from "../middleware/auth";
+import { getCostSummary } from "../lib/ai-cost-tracker";
 
 export function registerAdminAiRoutes(app: Express): void {
   app.get(
@@ -35,6 +36,20 @@ export function registerAdminAiRoutes(app: Express): void {
         .orderBy(desc(aiRuns.createdAt))
         .limit(limit);
       sendOk(res, { runs, count: runs.length });
+    }),
+  );
+
+  app.get(
+    "/api/admin/ai/costs",
+    requireAdminOrDeveloper,
+    asyncHandler(async (req: Request, res: Response) => {
+      const rawDays = Number(req.query.days ?? 30);
+      const days = Math.min(
+        Math.max(Number.isFinite(rawDays) ? Math.floor(rawDays) : 30, 1),
+        365,
+      );
+      const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      sendOk(res, await getCostSummary(since));
     }),
   );
 }

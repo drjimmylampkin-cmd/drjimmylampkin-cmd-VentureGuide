@@ -29,7 +29,7 @@ export async function runFundingAgent(): Promise<{
 
   if (verifiedOptions.length < 5) {
     throw new Error(
-      `Only ${verifiedOptions.length} curated directory options passed URL checks; the live directory was not changed`,
+      `Only ${verifiedOptions.length} verified funding options after URL checks — refusing to refresh the live catalog with too few rows; the live directory was not changed`,
     );
   }
 

@@ -27,8 +27,8 @@ describe("registerFormSchema", () => {
   const valid = {
     username: "alice_99",
     email: "Alice@Example.com",
-    password: "StrongPass1",
-    confirmPassword: "StrongPass1",
+    password: "Str0ngPass!2026",
+    confirmPassword: "Str0ngPass!2026",
   };
 
   it("accepts a fully valid payload and lower-cases the email", () => {
@@ -53,10 +53,26 @@ describe("registerFormSchema", () => {
     expect(result.success).toBe(false);
   });
 
+  it("rejects passwords shorter than twelve characters or without a symbol", () => {
+    const short = registerFormSchema.safeParse({
+      ...valid,
+      password: "Str0ngPass!",
+      confirmPassword: "Str0ngPass!",
+    });
+    const noSymbol = registerFormSchema.safeParse({
+      ...valid,
+      password: "Str0ngPassword",
+      confirmPassword: "Str0ngPassword",
+    });
+
+    expect(short.success).toBe(false);
+    expect(noSymbol.success).toBe(false);
+  });
+
   it("rejects mismatched confirmPassword", () => {
     const result = registerFormSchema.safeParse({
       ...valid,
-      confirmPassword: "DifferentPass1",
+      confirmPassword: "D1fferentPass!2026",
     });
     expect(result.success).toBe(false);
     if (!result.success) {
@@ -79,16 +95,16 @@ describe("forgotPasswordFormSchema", () => {
 describe("resetPasswordFormSchema", () => {
   it("rejects mismatched passwords", () => {
     const result = resetPasswordFormSchema.safeParse({
-      password: "StrongPass1",
-      confirmPassword: "Different1",
+      password: "Str0ngPass!2026",
+      confirmPassword: "D1fferent!2026",
     });
     expect(result.success).toBe(false);
   });
 
   it("accepts matching strong passwords", () => {
     const result = resetPasswordFormSchema.safeParse({
-      password: "StrongPass1",
-      confirmPassword: "StrongPass1",
+      password: "Str0ngPass!2026",
+      confirmPassword: "Str0ngPass!2026",
     });
     expect(result.success).toBe(true);
   });

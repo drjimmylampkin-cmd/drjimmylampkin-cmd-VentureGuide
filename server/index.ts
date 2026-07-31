@@ -14,7 +14,13 @@ import { selfHealingAgent } from "./agents/self-healing";
 import { runMigrations } from "stripe-replit-sync";
 import { getStripeSync, getUncachableStripeClient } from "./stripeClient";
 import { reconcileAllStripeSubscriptions } from "./services/stripe-subscriptions";
-import { getAllowedOrigins, getEnvironmentWarnings, getLogFormat, runtimeEnv } from "./env";
+import {
+  getAllowedOrigins,
+  getEnvironmentWarnings,
+  getLogFormat,
+  getTrustProxyHops,
+  runtimeEnv,
+} from "./env";
 import { createCsrfOriginGuard } from "./middleware/csrf";
 import { applyPendingMigrations } from "./lib/migrations";
 import { captureException, captureMessage } from "./lib/observability";
@@ -41,13 +47,10 @@ const SESSION_SECRET =
       })()
     : crypto.randomBytes(32).toString("hex"));
 
-// Trust the first proxy hop. On Replit (and Render, Cloudflare, etc.)
-// requests always pass through exactly one proxy that sets
-// X-Forwarded-For in both dev and production, so req.ip, the secure
-// cookie path, and express-rate-limit's client identification resolve
-// correctly. The single-hop setting still ignores additional spoofed
-// XFF entries beyond the trusted proxy.
-app.set("trust proxy", 1);
+// The number of trusted proxy hops decides how req.ip, the secure cookie path,
+// and rate-limit client identification read X-Forwarded-For. Production must
+// declare it through TRUST_PROXY; development defaults to a single hop.
+app.set("trust proxy", getTrustProxyHops());
 
 for (const warning of getEnvironmentWarnings()) {
   captureMessage("warn", "env", warning);
@@ -156,7 +159,9 @@ app.use(
   session({
     store: new PgStore({
       conString: runtimeEnv.DATABASE_URL,
-      createTableIfMissing: true,
+      // Migration 0016 owns the session table. Web replicas must not issue DDL
+      // in production; development keeps the convenience of auto-creation.
+      createTableIfMissing: runtimeEnv.NODE_ENV !== "production",
       pruneSessionInterval: 60 * 60, // prune expired sessions every hour
     }),
     secret: SESSION_SECRET,
@@ -353,6 +358,9 @@ process.on("unhandledRejection", (reason) => {
 
 process.on("uncaughtException", (error) => {
   captureException(error, "process.uncaughtException");
+  // An uncaught exception leaves the process in an undefined state. Terminate
+  // so the orchestrator replaces the replica instead of serving from it.
+  setTimeout(() => process.exit(1), 250).unref();
 });
 
 app.use((req, res, next) => {
@@ -415,9 +423,16 @@ app.use((req, res, next) => {
     log(`User seeding skipped or failed: ${message}`);
   }
 
+  // Vendor DDL, webhook registration, backfill, and reconciliation are
+  // singleton startup work. Running them on every web replica duplicates DDL
+  // and Stripe API load, so they only run where explicitly enabled.
+  const runsSingletonStartupTasks =
+    runtimeEnv.NODE_ENV !== "production" ||
+    process.env.RUN_STRIPE_SINGLETON_STARTUP === "true";
+
   try {
     const databaseUrl = runtimeEnv.DATABASE_URL;
-    if (databaseUrl) {
+    if (databaseUrl && runsSingletonStartupTasks) {
       // stripe-replit-sync owns its internal Stripe event tables; keep this
       // vendor migration separate from the app's Drizzle migration journal.
       await runMigrations({ databaseUrl });
@@ -452,6 +467,12 @@ app.use((req, res, next) => {
       }
 
       log("Stripe sync initialized successfully");
+    } else if (databaseUrl) {
+      captureMessage(
+        "info",
+        "stripe.init",
+        "Skipping singleton Stripe startup tasks; the scheduled reconciliation worker owns them.",
+      );
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

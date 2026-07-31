@@ -43,6 +43,7 @@ declare module "express-session" {
   interface SessionData {
     mfaVerified?: boolean;
     mfaEnrollmentRequired?: boolean;
+    mfaFactorVersion?: number;
   }
 }
 
@@ -112,7 +113,11 @@ function publicUser(user: {
 async function establishSession(
   req: Request,
   user: { id: string; role: string },
-  input: { mfaVerified: boolean; mfaEnrollmentRequired?: boolean },
+  input: {
+    mfaVerified: boolean;
+    mfaEnrollmentRequired?: boolean;
+    mfaFactorVersion: number;
+  },
 ): Promise<void> {
   await new Promise<void>((resolve, reject) => {
     req.session.regenerate((error) => {
@@ -120,6 +125,7 @@ async function establishSession(
       req.session.userId = user.id;
       req.session.userRole = user.role;
       req.session.mfaVerified = input.mfaVerified;
+      req.session.mfaFactorVersion = input.mfaFactorVersion;
       req.session.mfaEnrollmentRequired = input.mfaEnrollmentRequired ?? false;
       req.session.save((saveError) => (saveError ? reject(saveError) : resolve()));
     });
@@ -214,9 +220,26 @@ export function registerHardenedAuthRoutes(app: Express): void {
       }
 
       const enrollmentRequired = privilegedMfaRequired && !mfa.enabled;
+      // Re-read factor state immediately before the session exists: enrollment
+      // may have completed between the check above and this point, in which
+      // case the password alone must not create a verified session.
+      const factorBeforeSession = await getMfaStatus(user.id);
+      if (factorBeforeSession.enabled) {
+        await recordAuthEventSafely({
+          userId: user.id,
+          eventType: "login_mfa_race_detected",
+          ...context,
+        });
+        return res.status(409).json({
+          success: false,
+          error: "Multi-factor authentication was enabled; sign in again.",
+          code: "MFA_REAUTH_REQUIRED",
+        });
+      }
       await establishSession(req, user, {
         mfaVerified: !privilegedMfaRequired && !mfa.enabled,
         mfaEnrollmentRequired: enrollmentRequired,
+        mfaFactorVersion: factorBeforeSession.factorVersion,
       });
       await recordAuthEventSafely({
         userId: user.id,
@@ -287,7 +310,30 @@ export function registerHardenedAuthRoutes(app: Express): void {
 
       const user = await getUserById(challenge.userId);
       if (!user) return res.status(401).json({ error: "Invalid MFA challenge" });
-      await establishSession(req, user, { mfaVerified: true });
+
+      // The factor must still be the same enabled factor that produced the
+      // verified code; a disable or re-enrollment in between invalidates it.
+      const factorBeforeSession = await getMfaStatus(user.id);
+      if (
+        !factorBeforeSession.enabled ||
+        (verified.factorVersion !== undefined &&
+          factorBeforeSession.factorVersion !== verified.factorVersion)
+      ) {
+        await recordAuthEventSafely({
+          userId: user.id,
+          eventType: "login_mfa_factor_changed",
+          ...context,
+        });
+        return res.status(409).json({
+          error: "Multi-factor configuration changed; sign in again.",
+          code: "MFA_REAUTH_REQUIRED",
+        });
+      }
+
+      await establishSession(req, user, {
+        mfaVerified: true,
+        mfaFactorVersion: factorBeforeSession.factorVersion,
+      });
       await recordAuthEventSafely({
         userId: user.id,
         eventType: "login_succeeded_mfa",
@@ -709,6 +755,7 @@ export function registerHardenedAuthRoutes(app: Express): void {
       if (!result.verified) return res.status(401).json({ error: "Invalid MFA code" });
       req.session.mfaVerified = true;
       req.session.mfaEnrollmentRequired = false;
+      req.session.mfaFactorVersion = (await getMfaStatus(userId)).factorVersion;
       await new Promise<void>((resolve, reject) =>
         req.session.save((error) => (error ? reject(error) : resolve())),
       );
@@ -769,6 +816,7 @@ export function registerHardenedAuthRoutes(app: Express): void {
       }
       req.session.mfaVerified = !mfaRequiredForRole(user.role);
       req.session.mfaEnrollmentRequired = mfaRequiredForRole(user.role);
+      req.session.mfaFactorVersion = (await getMfaStatus(userId)).factorVersion;
       await new Promise<void>((resolve, reject) =>
         req.session.save((error) => (error ? reject(error) : resolve())),
       );

@@ -53,7 +53,10 @@ async function buildAll() {
       "worker-ai": "server/workers/ai-worker.ts",
       "worker-actions": "server/workers/action-rollup-worker.ts",
       "worker-outbox": "server/workers/outbox-worker.ts",
+      "worker-stripe-reconciliation":
+        "server/workers/stripe-reconciliation-worker.ts",
       migrate: "scripts/run-production-migrations.ts",
+      "migration-preflight": "scripts/migration-preflight.ts",
       "repair-migration-history": "scripts/repair-migration-history.ts",
       "bootstrap-admin": "scripts/bootstrap-admin.ts",
       "provision-deployment-smoke": "scripts/provision-deployment-smoke.ts",

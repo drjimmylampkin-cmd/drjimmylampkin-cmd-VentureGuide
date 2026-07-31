@@ -18,6 +18,8 @@ vi.mock("@shared/schema", () => ({
     period: "period",
     usedRequests: "usedRequests",
     usedTokens: "usedTokens",
+    maxRequests: "maxRequests",
+    maxTokens: "maxTokens",
   },
 }));
 
@@ -28,7 +30,11 @@ vi.mock("drizzle-orm", () => ({
 }));
 
 import { db } from "../server/db";
-import { checkAiQuota, currentQuotaPeriod } from "../server/services/ai/ai-quota.service";
+import {
+  checkAiQuota,
+  currentQuotaPeriod,
+  reserveAiQuota,
+} from "../server/services/ai/ai-quota.service";
 
 function mockExistingQuota(quota: unknown) {
   vi.mocked(db.select).mockReturnValue({
@@ -38,6 +44,16 @@ function mockExistingQuota(quota: unknown) {
       }),
     }),
   } as any);
+}
+
+function mockConditionalUpdate(rows: unknown[]) {
+  const returning = vi.fn().mockResolvedValue(rows);
+  vi.mocked(db.update).mockReturnValue({
+    set: vi.fn().mockReturnValue({
+      where: vi.fn().mockReturnValue({ returning }),
+    }),
+  } as any);
+  return returning;
 }
 
 describe("ai quota service", () => {
@@ -82,5 +98,38 @@ describe("ai quota service", () => {
     const result = await checkAiQuota("user-1");
     expect(result.allowed).toBe(false);
     expect(result.reason).toMatch(/token quota exceeded/i);
+  });
+
+  it("reserves a request slot with a single conditional update", async () => {
+    mockExistingQuota({
+      maxRequests: 200,
+      maxTokens: 500000,
+      usedRequests: 1,
+      usedTokens: 10,
+    });
+    const returning = mockConditionalUpdate([
+      { maxRequests: 200, maxTokens: 500000, usedRequests: 2, usedTokens: 10 },
+    ]);
+
+    const reservation = await reserveAiQuota("user-1");
+
+    expect(reservation.reserved).toBe(true);
+    expect(reservation.quota?.usedRequests).toBe(2);
+    expect(returning).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses to reserve when the conditional update matches no row", async () => {
+    mockExistingQuota({
+      maxRequests: 5,
+      maxTokens: 500000,
+      usedRequests: 5,
+      usedTokens: 10,
+    });
+    mockConditionalUpdate([]);
+
+    const reservation = await reserveAiQuota("user-1");
+
+    expect(reservation.reserved).toBe(false);
+    expect(reservation.reason).toMatch(/request quota exceeded/i);
   });
 });

@@ -50,6 +50,14 @@ async function resolveProPriceId(stripe: Stripe): Promise<string | undefined> {
     );
   }
 
+  if (runtimeEnv.NODE_ENV === "production") {
+    // Production billing must be pinned to a reviewed price. Discovering a
+    // price by product search could silently charge a different amount.
+    throw new Error(
+      "STRIPE_PRO_PRICE_ID must be configured in production; price discovery by product search is not permitted.",
+    );
+  }
+
   const products = await stripe.products.search({
     query: "name:'VentureGuide Pro' AND active:'true'",
   });

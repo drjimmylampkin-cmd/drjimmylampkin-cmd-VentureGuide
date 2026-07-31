@@ -48,9 +48,19 @@ export function evaluateComplianceRules(
 ): ComplianceRuleResult {
   const parsed = ComplianceRuleInputSchema.parse(input);
   const stateAbbr = parsed.stateAbbr.toUpperCase();
+  // A periodic-report deadline can only be derived from a real formation date.
+  // Substituting "today" would present a fabricated legal deadline.
   const formationDate = parsed.formationDate
     ? new Date(parsed.formationDate)
-    : new Date();
+    : null;
+  const warnings = [
+    "Compliance engine output is informational and must be verified with official sources.",
+  ];
+  if (!formationDate) {
+    warnings.push(
+      "No formation date was provided, so no periodic report due date was calculated.",
+    );
+  }
 
   const obligations: ComplianceObligation[] = [
     {
@@ -69,12 +79,15 @@ export function evaluateComplianceRules(
       title: "Check annual report or periodic report requirements",
       category: "annual",
       required: true,
-      dueDate: addMonths(formationDate, 12).toISOString(),
+      ...(formationDate
+        ? { dueDate: addMonths(formationDate, 12).toISOString() }
+        : {}),
       authority: `${stateAbbr} Secretary of State`,
       explanation:
         "Most states require periodic reports, franchise filings, or entity information updates.",
-      disclaimer:
-        "Deadlines vary by state, entity type, and formation date. Verify against the state authority.",
+      disclaimer: formationDate
+        ? "Deadlines vary by state, entity type, and formation date. Verify against the state authority."
+        : "No due date is shown because no formation date was provided. Deadlines vary by state, entity type, and formation date.",
     },
   ];
 
@@ -111,12 +124,14 @@ export function evaluateComplianceRules(
       id: "local-business-license",
       title: "Check city/county business license requirements",
       category: "license",
-      required: true,
+      // Local licensing is jurisdiction-specific: this is a verification step,
+      // not a universally required obligation.
+      required: false,
       authority: "Local city or county licensing office",
       explanation:
-        "Local jurisdictions may require a business license, zoning approval, or occupancy permit.",
+        "Many local jurisdictions require a business license, zoning approval, or occupancy permit, but the requirement depends on the specific city and county.",
       disclaimer:
-        "Local rules can change frequently and must be verified with the local office.",
+        "Whether a local license applies must be confirmed with the city and county offices for the business address.",
     });
   }
 
@@ -124,8 +139,6 @@ export function evaluateComplianceRules(
     stateAbbr,
     entityType: parsed.entityType,
     obligations,
-    warnings: [
-      "Compliance engine output is informational and must be verified with official sources.",
-    ],
+    warnings,
   };
 }

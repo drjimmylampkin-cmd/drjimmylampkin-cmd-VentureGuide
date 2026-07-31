@@ -1,8 +1,18 @@
 import type { Express, Request, Response } from "express";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import type { PoolClient } from "pg";
 import { pool } from "../db";
 import { requireAuth, requireVerifiedEmail } from "../middleware/auth";
+import {
+  countOrganizationMembers,
+  countOrganizationOwners,
+  evaluateLimit,
+  FREE_PLAN_FEATURES,
+  FREE_PLAN_LIMITS,
+  getOrganizationEntitlements,
+  lockOrganization,
+} from "../services/organization-entitlements.service";
 
 const createOrganizationSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -29,8 +39,12 @@ function slugify(name: string): string {
     .slice(0, 70);
 }
 
-async function membershipRole(user: string, organizationId: string): Promise<string | null> {
-  const result = await pool.query<{ role: string }>(
+async function membershipRole(
+  user: string,
+  organizationId: string,
+  client: Pick<PoolClient, "query"> = pool,
+): Promise<string | null> {
+  const result = await client.query<{ role: string }>(
     `
       SELECT role FROM organization_members
       WHERE organization_id = $1 AND user_id = $2
@@ -41,12 +55,61 @@ async function membershipRole(user: string, organizationId: string): Promise<str
   return result.rows[0]?.role ?? null;
 }
 
+/**
+ * Run membership mutations in a transaction that holds the organization row
+ * lock, so role changes, member limits, and the final-owner rule are evaluated
+ * against a state no concurrent request can change underneath them.
+ */
+async function withOrganizationLock<T>(
+  organizationId: string,
+  handler: (client: PoolClient) => Promise<T>,
+): Promise<T | "organization-not-found"> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    if (!(await lockOrganization(organizationId, client))) {
+      await client.query("ROLLBACK");
+      return "organization-not-found";
+    }
+    const result = await handler(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 function requireRole(role: string | null, allowed: string[], res: Response): boolean {
   if (!role || !allowed.includes(role)) {
     res.status(403).json({ error: "Insufficient organization permissions" });
     return false;
   }
   return true;
+}
+
+interface HandlerResult {
+  status: number;
+  body: Record<string, unknown>;
+}
+
+const FORBIDDEN: HandlerResult = {
+  status: 403,
+  body: { error: "Insufficient organization permissions" },
+};
+
+function hasRole(role: string | null, allowed: string[]): boolean {
+  return role !== null && allowed.includes(role);
+}
+
+function send(res: Response, result: HandlerResult | "organization-not-found"): void {
+  if (result === "organization-not-found") {
+    res.status(404).json({ error: "Organization not found" });
+    return;
+  }
+  res.status(result.status).json(result.body);
 }
 
 export function registerOrganizationRoutes(app: Express): void {
@@ -114,8 +177,8 @@ export function registerOrganizationRoutes(app: Express): void {
           `,
           [
             organizationId,
-            JSON.stringify({ collaboration: true, liveFilings: false, productionMl: false }),
-            JSON.stringify({ members: 3, businessPlans: 10, monthlyAiRuns: 100 }),
+            JSON.stringify(FREE_PLAN_FEATURES),
+            JSON.stringify(FREE_PLAN_LIMITS),
           ],
         );
         await client.query("COMMIT");
@@ -186,35 +249,68 @@ export function registerOrganizationRoutes(app: Express): void {
     requireVerifiedEmail,
     async (req: Request, res: Response) => {
       const currentUserId = userId(req)!;
-      const actorRole = await membershipRole(currentUserId, req.params.organizationId);
-      if (!requireRole(actorRole, ["owner", "admin"], res)) return;
+      const organizationId = req.params.organizationId;
       const parsed = addMemberSchema.safeParse(req.body);
       if (!parsed.success) {
         return res.status(400).json({ error: "Invalid member", details: parsed.error.flatten() });
       }
-      if (parsed.data.role === "owner" && actorRole !== "owner") {
-        return res.status(403).json({ error: "Only an owner may add another owner" });
-      }
-      const target = await pool.query<{ id: string }>(
-        `SELECT id FROM users WHERE lower(email) = lower($1) LIMIT 1`,
-        [parsed.data.email],
+
+      const outcome = await withOrganizationLock<HandlerResult>(
+        organizationId,
+        async (client) => {
+          const actorRole = await membershipRole(currentUserId, organizationId, client);
+          if (!hasRole(actorRole, ["owner", "admin"])) return FORBIDDEN;
+          if (parsed.data.role === "owner" && actorRole !== "owner") {
+            return { status: 403, body: { error: "Only an owner may add another owner" } };
+          }
+
+          const target = await client.query<{ id: string }>(
+            `SELECT id FROM users WHERE lower(email) = lower($1) LIMIT 1`,
+            [parsed.data.email],
+          );
+          const targetUserId = target.rows[0]?.id;
+          if (!targetUserId) {
+            return {
+              status: 404,
+              body: {
+                error:
+                  "User not found. Organization invitations require a registered, verified account.",
+              },
+            };
+          }
+
+          const existingRole = await membershipRole(targetUserId, organizationId, client);
+          if (!existingRole) {
+            const entitlements = await getOrganizationEntitlements(organizationId, client);
+            const members = await countOrganizationMembers(organizationId, client);
+            const decision = evaluateLimit(members, entitlements.limits.members);
+            if (!decision.allowed) {
+              return {
+                status: 409,
+                body: {
+                  error: `The ${entitlements.plan} plan allows ${decision.limit} organization members.`,
+                  limit: decision.limit,
+                  used: decision.used,
+                },
+              };
+            }
+          }
+
+          const result = await client.query(
+            `
+              INSERT INTO organization_members (organization_id, user_id, role)
+              VALUES ($1, $2, $3)
+              ON CONFLICT (organization_id, user_id)
+              DO UPDATE SET role = EXCLUDED.role
+              RETURNING organization_id, user_id, role, created_at
+            `,
+            [organizationId, targetUserId, parsed.data.role],
+          );
+          return { status: 201, body: { ok: true, data: { member: result.rows[0] } } };
+        },
       );
-      if (!target.rows[0]) {
-        return res.status(404).json({
-          error: "User not found. Organization invitations require a registered, verified account.",
-        });
-      }
-      const result = await pool.query(
-        `
-          INSERT INTO organization_members (organization_id, user_id, role)
-          VALUES ($1, $2, $3)
-          ON CONFLICT (organization_id, user_id)
-          DO UPDATE SET role = EXCLUDED.role
-          RETURNING organization_id, user_id, role, created_at
-        `,
-        [req.params.organizationId, target.rows[0].id, parsed.data.role],
-      );
-      return res.status(201).json({ ok: true, data: { member: result.rows[0] } });
+
+      return send(res, outcome);
     },
   );
 
@@ -224,28 +320,52 @@ export function registerOrganizationRoutes(app: Express): void {
     requireVerifiedEmail,
     async (req: Request, res: Response) => {
       const currentUserId = userId(req)!;
-      const actorRole = await membershipRole(currentUserId, req.params.organizationId);
-      if (!requireRole(actorRole, ["owner", "admin"], res)) return;
+      const { organizationId, memberUserId } = req.params;
       const parsed = updateMemberSchema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ error: "Invalid role" });
-      if (parsed.data.role === "owner" && actorRole !== "owner") {
-        return res.status(403).json({ error: "Only an owner may assign ownership" });
-      }
-      const targetRole = await membershipRole(req.params.memberUserId, req.params.organizationId);
-      if (targetRole === "owner" && actorRole !== "owner") {
-        return res.status(403).json({ error: "Only an owner may modify another owner" });
-      }
-      const result = await pool.query(
-        `
-          UPDATE organization_members
-          SET role = $3
-          WHERE organization_id = $1 AND user_id = $2
-          RETURNING organization_id, user_id, role, created_at
-        `,
-        [req.params.organizationId, req.params.memberUserId, parsed.data.role],
+
+      const outcome = await withOrganizationLock<HandlerResult>(
+        organizationId,
+        async (client) => {
+          const actorRole = await membershipRole(currentUserId, organizationId, client);
+          if (!hasRole(actorRole, ["owner", "admin"])) return FORBIDDEN;
+          if (parsed.data.role === "owner" && actorRole !== "owner") {
+            return { status: 403, body: { error: "Only an owner may assign ownership" } };
+          }
+          const targetRole = await membershipRole(memberUserId, organizationId, client);
+          if (!targetRole) {
+            return { status: 404, body: { error: "Organization member not found" } };
+          }
+          if (targetRole === "owner" && actorRole !== "owner") {
+            return { status: 403, body: { error: "Only an owner may modify another owner" } };
+          }
+          if (targetRole === "owner" && parsed.data.role !== "owner") {
+            const owners = await countOrganizationOwners(organizationId, client);
+            if (owners <= 1) {
+              return {
+                status: 409,
+                body: { error: "The final organization owner cannot be demoted" },
+              };
+            }
+          }
+
+          const result = await client.query(
+            `
+              UPDATE organization_members
+              SET role = $3
+              WHERE organization_id = $1 AND user_id = $2
+              RETURNING organization_id, user_id, role, created_at
+            `,
+            [organizationId, memberUserId, parsed.data.role],
+          );
+          if (!result.rows[0]) {
+            return { status: 404, body: { error: "Organization member not found" } };
+          }
+          return { status: 200, body: { ok: true, data: { member: result.rows[0] } } };
+        },
       );
-      if (!result.rows[0]) return res.status(404).json({ error: "Organization member not found" });
-      return res.json({ ok: true, data: { member: result.rows[0] } });
+
+      return send(res, outcome);
     },
   );
 
@@ -255,27 +375,38 @@ export function registerOrganizationRoutes(app: Express): void {
     requireVerifiedEmail,
     async (req: Request, res: Response) => {
       const currentUserId = userId(req)!;
-      const actorRole = await membershipRole(currentUserId, req.params.organizationId);
-      if (!requireRole(actorRole, ["owner", "admin"], res)) return;
-      const targetRole = await membershipRole(req.params.memberUserId, req.params.organizationId);
-      if (!targetRole) return res.status(404).json({ error: "Organization member not found" });
-      if (targetRole === "owner") {
-        const owners = await pool.query<{ value: number }>(
-          `SELECT count(*)::int AS value FROM organization_members WHERE organization_id = $1 AND role = 'owner'`,
-          [req.params.organizationId],
-        );
-        if (Number(owners.rows[0]?.value ?? 0) <= 1) {
-          return res.status(409).json({ error: "The final organization owner cannot be removed" });
-        }
-        if (actorRole !== "owner") {
-          return res.status(403).json({ error: "Only an owner may remove another owner" });
-        }
-      }
-      await pool.query(
-        `DELETE FROM organization_members WHERE organization_id = $1 AND user_id = $2`,
-        [req.params.organizationId, req.params.memberUserId],
+      const { organizationId, memberUserId } = req.params;
+
+      const outcome = await withOrganizationLock<HandlerResult>(
+        organizationId,
+        async (client) => {
+          const actorRole = await membershipRole(currentUserId, organizationId, client);
+          if (!hasRole(actorRole, ["owner", "admin"])) return FORBIDDEN;
+          const targetRole = await membershipRole(memberUserId, organizationId, client);
+          if (!targetRole) {
+            return { status: 404, body: { error: "Organization member not found" } };
+          }
+          if (targetRole === "owner") {
+            if (actorRole !== "owner") {
+              return { status: 403, body: { error: "Only an owner may remove another owner" } };
+            }
+            const owners = await countOrganizationOwners(organizationId, client);
+            if (owners <= 1) {
+              return {
+                status: 409,
+                body: { error: "The final organization owner cannot be removed" },
+              };
+            }
+          }
+          await client.query(
+            `DELETE FROM organization_members WHERE organization_id = $1 AND user_id = $2`,
+            [organizationId, memberUserId],
+          );
+          return { status: 200, body: { ok: true, data: { removedUserId: memberUserId } } };
+        },
       );
-      return res.json({ ok: true, data: { removedUserId: req.params.memberUserId } });
+
+      return send(res, outcome);
     },
   );
 
@@ -285,33 +416,34 @@ export function registerOrganizationRoutes(app: Express): void {
     requireVerifiedEmail,
     async (req: Request, res: Response) => {
       const currentUserId = userId(req)!;
-      const actorRole = await membershipRole(currentUserId, req.params.organizationId);
-      if (!requireRole(actorRole, ["owner"], res)) return;
+      const organizationId = req.params.organizationId;
       const targetUserId = typeof req.body?.userId === "string" ? req.body.userId : "";
       if (!targetUserId || targetUserId === currentUserId) {
         return res.status(400).json({ error: "A different organization member is required" });
       }
-      const targetRole = await membershipRole(targetUserId, req.params.organizationId);
-      if (!targetRole) return res.status(404).json({ error: "Target organization member not found" });
-      const client = await pool.connect();
-      try {
-        await client.query("BEGIN");
-        await client.query(
-          `UPDATE organization_members SET role = 'owner' WHERE organization_id = $1 AND user_id = $2`,
-          [req.params.organizationId, targetUserId],
-        );
-        await client.query(
-          `UPDATE organization_members SET role = 'admin' WHERE organization_id = $1 AND user_id = $2`,
-          [req.params.organizationId, currentUserId],
-        );
-        await client.query("COMMIT");
-        return res.json({ ok: true, data: { ownerUserId: targetUserId } });
-      } catch (error) {
-        await client.query("ROLLBACK");
-        throw error;
-      } finally {
-        client.release();
-      }
+
+      const outcome = await withOrganizationLock<HandlerResult>(
+        organizationId,
+        async (client) => {
+          const actorRole = await membershipRole(currentUserId, organizationId, client);
+          if (!hasRole(actorRole, ["owner"])) return FORBIDDEN;
+          const targetRole = await membershipRole(targetUserId, organizationId, client);
+          if (!targetRole) {
+            return { status: 404, body: { error: "Target organization member not found" } };
+          }
+          await client.query(
+            `UPDATE organization_members SET role = 'owner' WHERE organization_id = $1 AND user_id = $2`,
+            [organizationId, targetUserId],
+          );
+          await client.query(
+            `UPDATE organization_members SET role = 'admin' WHERE organization_id = $1 AND user_id = $2`,
+            [organizationId, currentUserId],
+          );
+          return { status: 200, body: { ok: true, data: { ownerUserId: targetUserId } } };
+        },
+      );
+
+      return send(res, outcome);
     },
   );
 }

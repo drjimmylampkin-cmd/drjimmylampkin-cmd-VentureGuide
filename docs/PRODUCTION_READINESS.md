@@ -28,7 +28,7 @@ The repository contains substantial production-hardening code, but production re
 2. Restore/confirm GitHub Actions execution and require every relevant check for that SHA.
 3. Rotate the exposed Redis credential and configure a private `rediss://` URL.
 4. Configure independent `SESSION_SECRET`, `AUTH_TOKEN_PEPPER`, and `MFA_ENCRYPTION_KEY` values.
-5. Run the production migration preflight. If the known `0013` history mismatch is reported, execute the guarded repair before the normal migration job.
+5. Run the production migration preflight. If the known `0009_stripe_events` history mismatch is reported, execute the guarded repair before the normal migration job.
 6. Run production-configuration validation without revealing secret values.
 7. Build, scan, attest, sign, and publish immutable image digests.
 8. Restore a recent backup into an isolated environment and verify schema, auth, and critical business records.

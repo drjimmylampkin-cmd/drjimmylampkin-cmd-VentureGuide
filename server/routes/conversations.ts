@@ -11,6 +11,9 @@ import { eventBus } from "../lib/event-bus";
 import { moderateContent, sanitizeAIResponse } from "../lib/ai-moderation";
 import { trackUsage } from "../lib/ai-cost-tracker";
 import { getOpenAIApiKey, getOpenAIBaseUrl } from "../env";
+import { getLLMStatus, streamLLMText } from "../llm/llm-gateway";
+import type { LLMMessage } from "../llm/llm-types";
+import { checkAiQuota } from "../services/ai/ai-quota.service";
 
 // Re-export openai for tools.ts compatibility
 export { openai };
@@ -201,8 +204,7 @@ export function registerConversationRoutes(app: Express): void {
         // event-stream headers first and then tried to return a 503 JSON
         // response, which produced a malformed HTTP response. Keep all
         // failure-mode responses above this line.
-        const openai = getOpenAIClient();
-        if (!openai) {
+        if (!getLLMStatus().configured) {
           await conversationService.saveAssistantMessage(
             conversationId,
             "AI chat is currently unavailable because the AI provider is not configured.",
@@ -233,47 +235,50 @@ export function registerConversationRoutes(app: Express): void {
           });
         }
 
+        const quota = await checkAiQuota(access.userId);
+        if (!quota.allowed) {
+          return res.status(429).json({
+            ok: false,
+            error: {
+              code: "RATE_LIMITED",
+              message: quota.reason ?? "AI quota exceeded.",
+            },
+          });
+        }
+
         res.setHeader("Content-Type", "text/event-stream");
         res.setHeader("Cache-Control", "no-cache");
         res.setHeader("Connection", "keep-alive");
 
-        const AI_STREAM_TIMEOUT_MS = 60_000;
-        const streamAbort = new AbortController();
-        const streamTimer = setTimeout(() => streamAbort.abort(), AI_STREAM_TIMEOUT_MS);
+        const outcome = await streamLLMText(
+          {
+            purpose: "chat",
+            messages: chatMessages as LLMMessage[],
+            maxTokens: 1024,
+            userId: access.userId,
+          },
+          (delta) => {
+            res.write(`data: ${JSON.stringify({ content: delta })}\n\n`);
+          },
+        );
 
-        let stream;
-        try {
-          stream = await openai.chat.completions.create(
-            {
-              model: "gpt-4.1",
-              messages: chatMessages,
-              stream: true,
-              max_tokens: 1024,
-            },
-            { signal: streamAbort.signal },
+        if (!outcome.streamed) {
+          res.write(
+            `data: ${JSON.stringify({
+              done: true,
+              userMessage,
+              error:
+                outcome.failureCode === "quota_exceeded"
+                  ? "AI quota exceeded."
+                  : "Failed to get response",
+              provenance: outcome.provenance,
+            })}\n\n`,
           );
-        } catch (abortErr) {
-          clearTimeout(streamTimer);
-          if ((abortErr as Error).name === "AbortError") {
-            return res.status(504).json({ error: "AI request timed out" });
-          }
-          throw abortErr;
+          res.end();
+          return;
         }
 
-        let fullResponse = "";
-
-        try {
-          for await (const chunk of stream) {
-            const delta = chunk.choices[0]?.delta?.content ?? "";
-            if (delta) {
-              fullResponse += delta;
-              res.write(`data: ${JSON.stringify({ content: delta })}\n\n`);
-            }
-          }
-        } finally {
-          clearTimeout(streamTimer);
-        }
-
+        const fullResponse = outcome.text;
         const moderation = moderateContent(fullResponse);
         const sanitized = sanitizeAIResponse(fullResponse);
 
@@ -291,24 +296,17 @@ export function registerConversationRoutes(app: Express): void {
           sanitized,
         );
 
-        trackUsage("gpt-4.1", 0, Math.ceil(sanitized.length / 4));
+        trackUsage(
+          outcome.provenance.model ?? getLLMStatus().model,
+          outcome.usage?.inputTokens ?? 0,
+          outcome.usage?.outputTokens ?? Math.ceil(sanitized.length / 4),
+        );
 
         res.write(
           `data: ${JSON.stringify({
             done: true,
             userMessage,
-            provenance: {
-              aiMode: "live",
-              provider: "openai",
-              model: process.env.OPENAI_MODEL || "gpt-4.1",
-              purpose: "chat",
-              generatedAt: new Date().toISOString(),
-              confidence: "medium",
-              warnings: [
-                "AI output is informational and should be reviewed before use.",
-              ],
-              citations: [],
-            },
+            provenance: outcome.provenance,
           })}\n\n`,
         );
         res.end();

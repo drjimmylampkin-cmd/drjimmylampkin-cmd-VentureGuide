@@ -60,9 +60,10 @@ export async function login(
   if (response.mfaEnrollmentRequired || response.user?.mfaEnrollmentRequired) {
     try {
       await logout();
-    } catch {
+    } catch (error) {
       // The app still must remain signed out locally and show the web setup
       // gate even if the cleanup request loses connectivity.
+      console.warn("Sign-out during MFA enrollment gating failed.", error);
     }
     return { status: "setup_required" };
   }

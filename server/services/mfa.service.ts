@@ -158,7 +158,8 @@ export async function beginTotpEnrollment(input: {
         enabled = false,
         created_at = now(),
         verified_at = NULL,
-        disabled_at = NULL
+        disabled_at = NULL,
+        factor_version = mfa_factors.factor_version + 1
       WHERE mfa_factors.enabled = false
          OR mfa_factors.disabled_at IS NOT NULL
     `,
@@ -214,7 +215,8 @@ export async function verifyTotpEnrollment(input: {
         SET enabled = true,
             recovery_code_hashes = $2::jsonb,
             verified_at = now(),
-            disabled_at = NULL
+            disabled_at = NULL,
+            factor_version = factor_version + 1
         WHERE user_id = $1
           AND enabled = false
           AND disabled_at IS NULL
@@ -234,19 +236,28 @@ export async function verifyTotpEnrollment(input: {
   }
 }
 
-export async function getMfaStatus(userId: string): Promise<{
+export interface MfaStatus {
   configured: boolean;
   enabled: boolean;
   verifiedAt: Date | null;
   lastUsedAt: Date | null;
-}> {
+  /**
+   * Increments whenever the factor is re-enrolled, verified, or disabled.
+   * Sessions carry the version they authenticated against so a factor change
+   * invalidates them instead of leaving a session verified by a stale factor.
+   */
+  factorVersion: number;
+}
+
+export async function getMfaStatus(userId: string): Promise<MfaStatus> {
   const result = await pool.query<{
     enabled: boolean;
     verified_at: Date | null;
     last_used_at: Date | null;
+    factor_version: number;
   }>(
     `
-      SELECT enabled, verified_at, last_used_at
+      SELECT enabled, verified_at, last_used_at, factor_version
       FROM mfa_factors
       WHERE user_id = $1 AND disabled_at IS NULL
       LIMIT 1
@@ -259,19 +270,25 @@ export async function getMfaStatus(userId: string): Promise<{
     enabled: Boolean(row?.enabled),
     verifiedAt: row?.verified_at ?? null,
     lastUsedAt: row?.last_used_at ?? null,
+    factorVersion: Number(row?.factor_version ?? 0),
   };
 }
 
 export async function verifyMfaCode(input: {
   userId: string;
   code: string;
-}): Promise<{ verified: boolean; method?: "totp" | "recovery" }> {
+}): Promise<{
+  verified: boolean;
+  method?: "totp" | "recovery";
+  factorVersion?: number;
+}> {
   const result = await pool.query<{
     secret_ciphertext: string;
     enabled: boolean;
+    factor_version: number;
   }>(
     `
-      SELECT secret_ciphertext, enabled
+      SELECT secret_ciphertext, enabled, factor_version
       FROM mfa_factors
       WHERE user_id = $1
         AND enabled = true
@@ -288,7 +305,11 @@ export async function verifyMfaCode(input: {
       `UPDATE mfa_factors SET last_used_at = now() WHERE user_id = $1`,
       [input.userId],
     );
-    return { verified: true, method: "totp" };
+    return {
+      verified: true,
+      method: "totp",
+      factorVersion: Number(row.factor_version),
+    };
   }
 
   const recoveryHash = hashSecurityToken(
@@ -313,7 +334,11 @@ export async function verifyMfaCode(input: {
     [input.userId, recoveryHash],
   );
   return recovered.rowCount === 1
-    ? { verified: true, method: "recovery" }
+    ? {
+        verified: true,
+        method: "recovery",
+        factorVersion: Number(row.factor_version),
+      }
     : { verified: false };
 }
 
@@ -323,7 +348,8 @@ export async function disableMfa(userId: string): Promise<boolean> {
       UPDATE mfa_factors
       SET enabled = false,
           recovery_code_hashes = '[]'::jsonb,
-          disabled_at = now()
+          disabled_at = now(),
+          factor_version = factor_version + 1
       WHERE user_id = $1 AND disabled_at IS NULL
     `,
     [userId],

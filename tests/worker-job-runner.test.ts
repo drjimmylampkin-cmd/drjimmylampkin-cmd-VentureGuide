@@ -12,7 +12,16 @@ vi.mock("../server/db", () => {
       }),
     }),
   };
-  return { db: { select: () => empty } };
+  // claimDueJobs leases jobs through the pool directly, so the mock has to
+  // provide a client that yields an empty batch.
+  const client = {
+    query: async () => ({ rows: [], rowCount: 0 }),
+    release: () => {},
+  };
+  return {
+    db: { select: () => empty },
+    pool: { connect: async () => client },
+  };
 });
 
 import {

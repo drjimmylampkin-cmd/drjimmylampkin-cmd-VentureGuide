@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  classifyMigrationHistory,
   findMissingMigrations,
   migrationHistoryError,
   readMigrationManifest,
@@ -103,7 +104,7 @@ describe("migration history manifest", () => {
       },
     ];
     const applied = [
-      { hash: "unrelated", createdAt: 1000 },
+      { hash: "unrelated", createdAt: 1500 },
       { hash: "expected-b", createdAt: 2000 },
     ];
 
@@ -112,6 +113,51 @@ describe("migration history manifest", () => {
     ]);
     expect(migrationHistoryError(manifest, applied)?.message).toContain(
       "history gaps: 0000_example",
+    );
+  });
+
+  it("separates rewritten migrations from genuine gaps and pending tails", () => {
+    const manifest: MigrationManifestEntry[] = [
+      {
+        idx: 0,
+        tag: "0000_rewritten",
+        when: 1000,
+        filePath: "/migrations/0000_rewritten.sql",
+        hash: "edited-after-apply",
+      },
+      {
+        idx: 1,
+        tag: "0001_gap",
+        when: 2000,
+        filePath: "/migrations/0001_gap.sql",
+        hash: "never-recorded",
+      },
+      {
+        idx: 2,
+        tag: "0002_applied",
+        when: 3000,
+        filePath: "/migrations/0002_applied.sql",
+        hash: "recorded",
+      },
+      {
+        idx: 3,
+        tag: "0003_pending",
+        when: 4000,
+        filePath: "/migrations/0003_pending.sql",
+        hash: "not-yet-applied",
+      },
+    ];
+    const applied = [
+      { hash: "original-bytes", createdAt: 1000 },
+      { hash: "recorded", createdAt: 3000 },
+    ];
+
+    const history = classifyMigrationHistory(manifest, applied);
+    expect(history.rewritten.map(({ tag }) => tag)).toEqual(["0000_rewritten"]);
+    expect(history.historicalGaps.map(({ tag }) => tag)).toEqual(["0001_gap"]);
+    expect(history.pending.map(({ tag }) => tag)).toEqual(["0003_pending"]);
+    expect(migrationHistoryError(manifest, applied)?.message).toContain(
+      "rewritten after apply: 0000_rewritten",
     );
   });
 });
@@ -127,6 +173,7 @@ describe("stripe_events schema attestation", () => {
             dataType: "character varying",
             isNullable: "NO",
             columnDefault: null,
+            characterMaximumLength: 255,
           },
           {
             columnName: "type",
@@ -151,6 +198,45 @@ describe("stripe_events schema attestation", () => {
         ],
       }),
     ).toEqual([]);
+  });
+
+  it("refuses a stripe_events.id column narrower than a Stripe event id", () => {
+    expect(
+      validateStripeEventsSchema({
+        tableName: "stripe_events",
+        columns: [
+          {
+            columnName: "id",
+            dataType: "character varying",
+            isNullable: "NO",
+            columnDefault: null,
+            characterMaximumLength: 32,
+          },
+          {
+            columnName: "type",
+            dataType: "text",
+            isNullable: "NO",
+            columnDefault: null,
+          },
+          {
+            columnName: "processed_at",
+            dataType: "timestamp without time zone",
+            isNullable: "NO",
+            columnDefault: "CURRENT_TIMESTAMP",
+          },
+        ],
+        primaryKeyDefinitions: ["PRIMARY KEY (id)"],
+        indexes: [
+          {
+            indexName: "stripe_events_type_idx",
+            indexDefinition:
+              "CREATE INDEX stripe_events_type_idx ON public.stripe_events USING btree (type)",
+          },
+        ],
+      }),
+    ).toEqual([
+      "stripe_events.id holds 32 characters; Stripe event ids require at least 66",
+    ]);
   });
 
   it("refuses bookkeeping repair when required objects are missing", () => {

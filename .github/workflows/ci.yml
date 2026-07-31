@@ -97,13 +97,21 @@ jobs:
         run: python3 -m pip install --requirement ml_service/requirements.txt
 
       - name: Apply versioned database migrations
-        run: npm run db:migrate
+        run: |
+          npm run db:migrations:preflight > migration-preflight.json || true
+          cat migration-preflight.json
+          npm run db:migrate
+          npm run db:migrations:preflight > migration-preflight-after.json
+          cat migration-preflight-after.json
 
       - name: TypeScript type-check
         run: npm run check
 
       - name: ESLint static analysis
         run: npm run lint
+
+      - name: ESLint warning report (non-blocking)
+        run: npm run lint -- --format json --output-file eslint-report.json || true
 
       - name: Unit, integration, and coverage gate
         run: npm run test:coverage
@@ -170,8 +178,24 @@ jobs:
             --severity HIGH,CRITICAL \
             --ignore-unfixed \
             --exit-code 1 \
-            --format table \
+            --format json \
+            --output trivy-filesystem.json \
             .
+          trivy convert --format table trivy-filesystem.json
+
+      - name: Python ML service dependency and code scan
+        run: |
+          trivy fs \
+            --scanners vuln,secret,misconfig \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --exit-code 1 \
+            --format json \
+            --output trivy-ml-service.json \
+            ml_service
+          trivy convert --format table trivy-ml-service.json
+          python3 -m pip install bandit
+          python3 -m bandit --recursive ml_service --severity-level medium --format json --output bandit-ml-service.json
 
       - name: Build application and operational entrypoints
         run: npm run build
@@ -202,6 +226,27 @@ jobs:
           grep -q "kind: Job" /tmp/ventureguide-manifests.yaml
           grep -q "worker-outbox" /tmp/ventureguide-manifests.yaml
           grep -q "readOnlyRootFilesystem: true" /tmp/ventureguide-manifests.yaml
+          cp /tmp/ventureguide-manifests.yaml ventureguide-manifests.yaml
+
+      - name: Upload verification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ci-evidence-${{ github.sha }}
+          if-no-files-found: warn
+          retention-days: 30
+          path: |
+            coverage/**
+            playwright-report/**
+            test-results/**
+            migration-preflight.json
+            migration-preflight-after.json
+            eslint-report.json
+            trivy-filesystem.json
+            trivy-ml-service.json
+            bandit-ml-service.json
+            ventureguide-manifests.yaml
+            /tmp/ventureguide-worker.log
 
   production-configuration:
     name: Validate production configuration
@@ -348,6 +393,11 @@ jobs:
       contents: read
       id-token: write
 
+    # Secrets are not available in job/step `if:` expressions, so the audience
+    # is promoted to job-level env and the OIDC step gates on env instead.
+    env:
+      DEPLOY_OIDC_AUDIENCE: ${{ secrets.DEPLOY_OIDC_AUDIENCE }}
+
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -359,10 +409,10 @@ jobs:
       - run: npm ci --ignore-scripts
 
       - name: Obtain cloud deployment identity
-        if: ${{ secrets.DEPLOY_OIDC_AUDIENCE != '' }}
+        if: env.DEPLOY_OIDC_AUDIENCE != ''
         id: oidc
         env:
-          AUDIENCE: ${{ secrets.DEPLOY_OIDC_AUDIENCE }}
+          AUDIENCE: ${{ env.DEPLOY_OIDC_AUDIENCE }}
         run: |
           response=$(curl --fail --silent --show-error \
             --header "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
@@ -444,6 +494,15 @@ jobs:
           }
           JSON
           cat release-metadata/release.json
+
+      - name: Upload release metadata and digests
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-metadata-${{ github.sha }}
+          if-no-files-found: warn
+          retention-days: 90
+          path: release-metadata/**
 
       - name: Roll back failed deployment
         if: failure()

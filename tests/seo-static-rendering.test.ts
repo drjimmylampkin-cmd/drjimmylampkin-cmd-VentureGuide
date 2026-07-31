@@ -1,11 +1,17 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import express from "express";
+import request from "supertest";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import {
   getRouteMeta,
   injectRouteMeta,
   normalizeRoutePath,
+  renderNotFoundHtml,
   ROUTE_META,
+  serveStatic,
 } from "../server/static";
 
 const repositoryRoot = process.cwd();
@@ -25,6 +31,14 @@ const pageMetaSource = readFileSync(
   path.join(repositoryRoot, "client/src/hooks/use-page-meta.ts"),
   "utf-8",
 );
+
+function staticApp() {
+  const distPath = mkdtempSync(path.join(tmpdir(), "vg-static-"));
+  writeFileSync(path.join(distPath, "index.html"), indexHtml, "utf-8");
+  const app = express();
+  serveStatic(app, distPath);
+  return app;
+}
 
 describe("accessible HTML shell", () => {
   it("allows browser zoom for WCAG 2.2 resize text support", () => {
@@ -112,6 +126,38 @@ describe("server-rendered public route metadata", () => {
     expect(normalizeRoutePath("/")).toBe("/");
     expect(normalizeRoutePath("/features/")).toBe("/features");
     expect(normalizeRoutePath("/pricing///")).toBe("/pricing");
+  });
+
+  it("renders the 404 shell without advertising a canonical URL", () => {
+    const rendered = renderNotFoundHtml(indexHtml);
+
+    expect(rendered).toContain("<title>Page Not Found | VentureGuide</title>");
+    expect(rendered).toContain('<div id="root"><section id="prerender-content"');
+    expect(rendered).not.toContain('rel="canonical"');
+    expect(rendered).not.toContain('property="og:url"');
+    expect(rendered).not.toContain("undefined");
+  });
+
+  it("serves an unknown route as a real HTML 404", async () => {
+    const response = await request(staticApp()).get(
+      "/this-route-does-not-exist",
+    );
+
+    expect(response.status).toBe(404);
+    expect(response.headers["content-type"]).toMatch(/text\/html/);
+    expect(response.headers["x-robots-tag"]).toBe("noindex");
+    expect(response.text).toContain("Page Not Found");
+    expect(response.text).not.toContain('rel="canonical"');
+    expect(response.text).not.toContain('property="og:url"');
+  });
+
+  it("still serves known public routes through the wildcard handler", async () => {
+    const response = await request(staticApp()).get("/pricing");
+
+    expect(response.status).toBe(200);
+    expect(response.text).toContain(
+      '<link rel="canonical" href="https://ventureguide.com/pricing" />',
+    );
   });
 
   it("keeps canonical and Open Graph URLs synchronized after SPA navigation", () => {

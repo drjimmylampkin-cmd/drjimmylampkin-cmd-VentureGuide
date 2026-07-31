@@ -161,7 +161,7 @@ describe("jobQueue (DB-backed)", () => {
     expect(all.length).toBe(2);
   });
 
-  it("resumePendingJobs marks interrupted running jobs as failed", async () => {
+  it("resumePendingJobs leaves running jobs to the durable worker", async () => {
     const { enqueueJob, resumePendingJobs, getJob } = await import("../server/jobQueue");
     // Enqueue but never let the handler complete — simulates a crash mid-run.
     const job = await enqueueJob("document_generation", { i: 3 }, async () => {
@@ -173,9 +173,10 @@ describe("jobQueue (DB-backed)", () => {
     await wait(20);
     expect((await getJob(job.id))?.status).toBe("running");
 
+    // Web replicas must not fail jobs another process may still be leasing;
+    // recoverExpiredJobLeases in the worker owns that transition.
     await resumePendingJobs();
     const after = await getJob(job.id);
-    expect(after?.status).toBe("failed");
-    expect(after?.error).toMatch(/restart/);
+    expect(after?.status).toBe("running");
   });
 });

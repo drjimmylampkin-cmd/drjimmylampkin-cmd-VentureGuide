@@ -73,6 +73,97 @@ export async function checkAiQuota(
   return { allowed: true, quota };
 }
 
+export interface AiQuotaReservation {
+  reserved: boolean;
+  reason?: string;
+  quota?: AiUsageQuota;
+}
+
+/**
+ * Atomically claim one request slot. The conditional UPDATE means two
+ * concurrent callers at the limit cannot both pass a read-then-write check.
+ */
+export async function reserveAiQuota(
+  userId: string,
+  period: string = currentQuotaPeriod(),
+): Promise<AiQuotaReservation> {
+  await getOrCreateQuota(userId, period);
+
+  const [reserved] = await db
+    .update(aiUsageQuotas)
+    .set({
+      usedRequests: sql`${aiUsageQuotas.usedRequests} + 1`,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(aiUsageQuotas.userId, userId),
+        eq(aiUsageQuotas.period, period),
+        sql`${aiUsageQuotas.usedRequests} < ${aiUsageQuotas.maxRequests}`,
+        sql`${aiUsageQuotas.usedTokens} < ${aiUsageQuotas.maxTokens}`,
+      ),
+    )
+    .returning();
+
+  if (reserved) return { reserved: true, quota: reserved };
+
+  const quota = await getOrCreateQuota(userId, period);
+  return {
+    reserved: false,
+    reason:
+      quota.usedRequests >= quota.maxRequests
+        ? "AI request quota exceeded."
+        : "AI token quota exceeded.",
+    quota,
+  };
+}
+
+/**
+ * Record the tokens a reserved request actually consumed. The request count
+ * was already claimed by reserveAiQuota, so only tokens are added here.
+ */
+export async function settleAiUsage(
+  userId: string,
+  tokens: number,
+  period: string = currentQuotaPeriod(),
+): Promise<void> {
+  try {
+    await db
+      .update(aiUsageQuotas)
+      .set({
+        usedTokens: sql`${aiUsageQuotas.usedTokens} + ${Math.max(0, Math.floor(tokens))}`,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(eq(aiUsageQuotas.userId, userId), eq(aiUsageQuotas.period, period)),
+      );
+  } catch (error) {
+    captureException(error, "ai-quota.settleAiUsage");
+  }
+}
+
+/**
+ * Return a reserved slot when the provider call never produced live output.
+ */
+export async function releaseAiQuota(
+  userId: string,
+  period: string = currentQuotaPeriod(),
+): Promise<void> {
+  try {
+    await db
+      .update(aiUsageQuotas)
+      .set({
+        usedRequests: sql`GREATEST(${aiUsageQuotas.usedRequests} - 1, 0)`,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(eq(aiUsageQuotas.userId, userId), eq(aiUsageQuotas.period, period)),
+      );
+  } catch (error) {
+    captureException(error, "ai-quota.releaseAiQuota");
+  }
+}
+
 /**
  * Throwing variant for callers that want a hard stop. Prefer checkAiQuota in
  * the LLM gateway so a quota stop is logged as degraded rather than thrown.

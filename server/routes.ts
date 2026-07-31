@@ -1,6 +1,6 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { type Server } from "http";
-import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+import { ipKeyGenerator } from "express-rate-limit";
 import swaggerUi from "swagger-ui-express";
 import { db } from "./db";
 import { sql } from "drizzle-orm";
@@ -53,32 +53,30 @@ import { registerAdminActionRollupRoutes } from "./routes/admin-action-rollups";
 import { registerWorkflowRoutes } from "./routes/workflows";
 import { registerMlRoutes } from "./routes/ml";
 import { aiHeavyRouteLimiter, aiRouteLimiter } from "./middleware/ai-rate-limit";
+import { createDistributedRateLimiter } from "./middleware/rate-limit";
 import { routeContracts } from "./route-contracts";
 import { getCapabilityStatuses, summarizeCapabilities } from "./capabilities";
 import { hasDatabaseConfig, hasOpenAIConfig } from "./startupTasks";
 
-const apiLimiter = rateLimit({
+const apiLimiter = createDistributedRateLimiter({
+  name: "api",
   windowMs: 15 * 60 * 1000,
   max: 100,
-  standardHeaders: true,
-  legacyHeaders: false,
   message: { message: "Too many requests, please try again later." },
 });
 
-const authLimiter = rateLimit({
+const authLimiter = createDistributedRateLimiter({
+  name: "auth",
   windowMs: 15 * 60 * 1000,
   max: 10,
-  standardHeaders: true,
-  legacyHeaders: false,
   message: { message: "Too many auth attempts, please try again later." },
   skipSuccessfulRequests: true,
 });
 
-const passwordResetLimiter = rateLimit({
+const passwordResetLimiter = createDistributedRateLimiter({
+  name: "password-reset",
   windowMs: 60 * 60 * 1000,
   max: 5,
-  standardHeaders: true,
-  legacyHeaders: false,
   keyGenerator: (req) => {
     if (typeof req.body?.email === "string") {
       const email = req.body.email.trim().toLowerCase();
@@ -105,8 +103,8 @@ export async function registerRoutes(
     next();
   });
 
-  app.use("/api", apiLimiter);
-
+  // Probes are registered before the limiter so throttling can never hide the
+  // health of a replica during an incident.
   app.get("/api/health", async (_req: Request, res: Response) => {
     const { checkHealth: checkRedisHealth } = await import("./lib/redis");
     const redisHealth = await checkRedisHealth();
@@ -153,6 +151,8 @@ export async function registerRoutes(
       timestamp: new Date().toISOString(),
     });
   });
+
+  app.use("/api", apiLimiter);
 
   app.get(
     "/api/metrics",

@@ -198,7 +198,7 @@ describe("deterministic financing recommendation engine", () => {
     ).toBe(true);
   });
 
-  it("uses voluntary ownership details only with consent and never lowers fit", () => {
+  it("uses voluntary ownership details for discovery only and never for ranking", () => {
     const baseline = generateFinancingRecommendations(profile());
     const consented = generateFinancingRecommendations(
       profile({
@@ -206,16 +206,13 @@ describe("deterministic financing recommendation engine", () => {
         ownershipAttributes: ["woman_owned", "veteran_owned"],
       }),
     );
-    const baselineGrant = baseline.recommendations.find(
-      (item) => item.pathId === "grants_non_dilutive",
-    );
-    const consentedGrant = consented.recommendations.find(
-      (item) => item.pathId === "grants_non_dilutive",
-    );
 
-    expect(consentedGrant?.fitScore ?? 0).toBeGreaterThanOrEqual(
-      baselineGrant?.fitScore ?? 0,
-    );
+    // Every ranked score must be identical: protected attributes may not move
+    // a credit-adjacent recommendation in either direction.
+    expect(
+      consented.recommendations.map((item) => [item.pathId, item.fitScore]),
+    ).toEqual(baseline.recommendations.map((item) => [item.pathId, item.fitScore]));
+
     expect(
       consented.opportunityDiscovery.filters.voluntaryOwnershipAttributes,
     ).toEqual(["woman_owned", "veteran_owned"]);

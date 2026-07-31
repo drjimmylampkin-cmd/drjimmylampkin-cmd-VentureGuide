@@ -1,5 +1,6 @@
 import { createServer, type Server } from "http";
 import { pool } from "../db";
+import { captureException } from "../lib/observability";
 
 export interface WorkerSnapshot {
   worker: string;
@@ -81,9 +82,13 @@ export class WorkerMonitor {
           this.startedAt,
         ],
       );
-    } catch {
+    } catch (error) {
       // Health persistence must never crash a worker. Readiness still performs
       // a direct database check and exposes failures through HTTP 503.
+      captureException(error, "worker.health.persist_failed", {
+        worker: snapshot.worker,
+        instanceId: snapshot.instanceId,
+      });
     }
   }
 

@@ -35,12 +35,18 @@ describe("ml predictor client", () => {
       new Response(
         JSON.stringify({
           ok: true,
+          request_id: "req-1",
           model_version: "test-v1",
+          artifact_sha256: "a".repeat(64),
           prediction: 0.75,
           label: "strong",
           confidence: "medium",
           shadow: false,
+          advisory_only: true,
           explanations: ["test"],
+          feature_schema_version: "1",
+          transform_version: "1",
+          drift_warnings: [],
           latency_ms: 5,
         }),
         { status: 200, headers: { "Content-Type": "application/json" } },
