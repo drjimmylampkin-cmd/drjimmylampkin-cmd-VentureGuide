@@ -73,6 +73,7 @@ describe("agent registry — run", () => {
 
     const result = await agentRegistry.naming.run({
       industry: "software",
+      userId: "user-1",
     });
 
     expect(result.success).toBe(true);
@@ -86,7 +87,10 @@ describe("agent registry — run", () => {
       new Error("AI returned non-JSON"),
     );
 
-    const result = await agentRegistry.naming.run({ industry: "tech" });
+    const result = await agentRegistry.naming.run({
+      industry: "tech",
+      userId: "user-1",
+    });
     expect(result.success).toBe(false);
     expect(result.error).toBe("AI returned non-JSON");
   });
@@ -158,8 +162,11 @@ describe("agent registry — run", () => {
       topic: "business_formation",
       skillLevel: "beginner",
       userMessage: "Where do I start?",
+      userId: "user-1",
     });
     expect(result.success).toBe(true);
-    expect(generateTutorReply).toHaveBeenCalled();
+    expect(generateTutorReply).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "user-1" }),
+    );
   });
 });
