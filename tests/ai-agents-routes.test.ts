@@ -47,13 +47,16 @@ vi.mock("../server/services/ai-run.service", () => ({
 }));
 
 const requireAdminMock = vi.fn();
+const requireAuthMock = vi.fn();
 vi.mock("../server/middleware/auth", () => ({
   requireAdminOrDeveloper: (req: any, res: any, next: any) =>
     requireAdminMock(req, res, next),
+  requireAuth: (req: any, res: any, next: any) =>
+    requireAuthMock(req, res, next),
 }));
 
 vi.mock("../server/routes/auth", () => ({
-  getSessionUserId: () => null,
+  getSessionUserId: () => "user-1",
 }));
 
 import { agentRegistry } from "../server/agents/agent-registry";
@@ -81,6 +84,7 @@ describe("AI agent routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     requireAdminMock.mockImplementation((_req, _res, next) => next());
+    requireAuthMock.mockImplementation((_req, _res, next) => next());
   });
 
   it("GET /api/ai/agents lists the registered agents", async () => {
@@ -112,7 +116,21 @@ describe("AI agent routes", () => {
     expect(response.body.data.agent).toBe("naming");
     expect(vi.mocked(agentRegistry.naming.run)).toHaveBeenCalledWith({
       industry: "software",
+      userId: "user-1",
     });
+  });
+
+  it("POST /api/ai/agents/naming/run requires authentication", async () => {
+    requireAuthMock.mockImplementationOnce((_req, res) =>
+      res.status(401).json({ error: "Authentication required" }),
+    );
+
+    const response = await request(buildApp())
+      .post("/api/ai/agents/naming/run")
+      .send({ input: { industry: "software" } });
+
+    expect(response.status).toBe(401);
+    expect(vi.mocked(agentRegistry.naming.run)).not.toHaveBeenCalled();
   });
 
   it("POST /api/ai/agents/tutor/run forwards input and reports failure as 500", async () => {

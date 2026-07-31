@@ -7,9 +7,9 @@ import {
 } from "@shared/ai-contracts";
 import { agentRegistry, listAgents } from "../agents/agent-registry";
 import { asyncHandler } from "../lib/async-handler";
-import { sendOk } from "../lib/api-response";
+import { sendError, sendOk } from "../lib/api-response";
 import { validateBody } from "../middleware/validate";
-import { requireAdminOrDeveloper } from "../middleware/auth";
+import { requireAdminOrDeveloper, requireAuth } from "../middleware/auth";
 import { recordAiRun } from "../services/ai-run.service";
 import { getSessionUserId } from "./auth";
 
@@ -17,14 +17,22 @@ function adminGuard(req: Request, res: Response, next: NextFunction): void {
   void requireAdminOrDeveloper(req, res, next);
 }
 
+function authGuard(req: Request, res: Response, next: NextFunction): void {
+  void requireAuth(req, res, next);
+}
+
 async function runAgentAndRecord(
   agentName: AiAgentName,
   req: Request,
   res: Response,
 ): Promise<void> {
-  const agent = agentRegistry[agentName];
-  const result = await agent.run(req.body.input);
   const userId = getSessionUserId(req);
+  if (!userId) {
+    sendError(res, 401, "UNAUTHORIZED", "Authentication required.");
+    return;
+  }
+  const agent = agentRegistry[agentName];
+  const result = await agent.run({ ...req.body.input, userId });
 
   await recordAiRun({
     userId,
@@ -70,6 +78,7 @@ export function registerAiAgentRoutes(app: Express): void {
 
   app.post(
     "/api/ai/agents/naming/run",
+    authGuard,
     validateBody(aiAgentRunSchema),
     asyncHandler(async (req: Request, res: Response) => {
       await runAgentAndRecord("naming", req, res);
@@ -78,6 +87,7 @@ export function registerAiAgentRoutes(app: Express): void {
 
   app.post(
     "/api/ai/agents/tutor/run",
+    authGuard,
     validateBody(aiAgentRunSchema),
     asyncHandler(async (req: Request, res: Response) => {
       await runAgentAndRecord("tutor", req, res);
@@ -107,6 +117,11 @@ export function registerAiAgentRoutes(app: Express): void {
     adminGuard,
     validateBody(aiAgentPipelineSchema),
     asyncHandler(async (req: Request, res: Response) => {
+      const userId = getSessionUserId(req);
+      if (!userId) {
+        sendError(res, 401, "UNAUTHORIZED", "Authentication required.");
+        return;
+      }
       const results = [];
       for (const agentName of req.body.agents as AiAgentName[]) {
         const agent = agentRegistry[agentName];
@@ -121,7 +136,10 @@ export function registerAiAgentRoutes(app: Express): void {
           if (req.body.stopOnError) break;
           continue;
         }
-        const result = await agent.run(req.body.inputs[agentName] ?? {});
+        const result = await agent.run({
+          ...(req.body.inputs[agentName] ?? {}),
+          userId,
+        });
         results.push(result);
         if (!result.success && req.body.stopOnError) break;
       }

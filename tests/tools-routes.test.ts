@@ -5,8 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 process.env.DATABASE_URL ??=
   "postgresql://postgres:postgres@localhost:5432/ventureguide_test";
 
-vi.mock("../server/engines/ai/ai-gateway", () => ({
-  generateAiText: vi.fn(),
+vi.mock("../server/llm/llm-gateway", () => ({
+  generateLLMText: vi.fn(),
   resetAiGatewayForTests: vi.fn(),
 }));
 
@@ -57,7 +57,7 @@ vi.mock("../server/roleConfig", () => ({
 }));
 
 import { registerToolRoutes } from "../server/routes/tools";
-import { generateAiText } from "../server/engines/ai/ai-gateway";
+import { generateLLMText } from "../server/llm/llm-gateway";
 
 function createApp() {
   const app = express();
@@ -67,7 +67,7 @@ function createApp() {
 }
 
 function mockDisabled() {
-  vi.mocked(generateAiText).mockResolvedValue({
+  vi.mocked(generateLLMText).mockResolvedValue({
     text: "",
     provenance: {
       aiMode: "disabled",
@@ -81,7 +81,7 @@ function mockDisabled() {
 }
 
 function mockLive(text: string) {
-  vi.mocked(generateAiText).mockResolvedValue({
+  vi.mocked(generateLLMText).mockResolvedValue({
     text,
     provenance: {
       aiMode: "live",

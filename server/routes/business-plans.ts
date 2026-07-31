@@ -15,6 +15,7 @@ import {
   countOrganizationBusinessPlans,
   evaluateLimit,
   getOrganizationEntitlements,
+  organizationLimitViolationKind,
 } from "../services/organization-entitlements.service";
 import {
   BusinessPlanScoreInputSchema,
@@ -160,6 +161,26 @@ export function registerBusinessPlanRoutes(app: Express): void {
 
         sendOk(res, { plan }, 201);
       } catch (error) {
+        const violation = organizationLimitViolationKind(error);
+        if (
+          violation === "businessPlans" &&
+          context.organizationId
+        ) {
+          const entitlements = await getOrganizationEntitlements(
+            context.organizationId,
+          );
+          const used = await countOrganizationBusinessPlans(
+            context.organizationId,
+          );
+          sendError(
+            res,
+            409,
+            "CONFLICT",
+            `The ${entitlements.plan} plan allows ${entitlements.limits.businessPlans} organization business plans.`,
+            { limit: entitlements.limits.businessPlans, used },
+          );
+          return;
+        }
         captureException(error, "route.business-plans.create", {
           organizationId: context.organizationId,
         });

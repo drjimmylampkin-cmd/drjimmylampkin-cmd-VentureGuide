@@ -73,6 +73,7 @@ export function registerToolRoutes(app: Express): void {
         result = await generateBusinessNames({
           data: parsed.data,
           isPro,
+          userId: userId ?? undefined,
         });
       } catch (engineError) {
         if (engineError instanceof NameGeneratorError) {
