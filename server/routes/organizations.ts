@@ -3,6 +3,10 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { pool } from "../db";
 import { requireAuth, requireVerifiedEmail } from "../middleware/auth";
+import {
+  organizationLimitMessage,
+  organizationLimitViolation,
+} from "../services/organization-entitlement-limits";
 
 const createOrganizationSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -115,7 +119,7 @@ export function registerOrganizationRoutes(app: Express): void {
           [
             organizationId,
             JSON.stringify({ collaboration: true, liveFilings: false, productionMl: false }),
-            JSON.stringify({ members: 3, businessPlans: 10, monthlyAiRuns: 100 }),
+            JSON.stringify({ members: 3, businessPlans: 10 }),
           ],
         );
         await client.query("COMMIT");
@@ -204,17 +208,28 @@ export function registerOrganizationRoutes(app: Express): void {
           error: "User not found. Organization invitations require a registered, verified account.",
         });
       }
-      const result = await pool.query(
-        `
-          INSERT INTO organization_members (organization_id, user_id, role)
-          VALUES ($1, $2, $3)
-          ON CONFLICT (organization_id, user_id)
-          DO UPDATE SET role = EXCLUDED.role
-          RETURNING organization_id, user_id, role, created_at
-        `,
-        [req.params.organizationId, target.rows[0].id, parsed.data.role],
-      );
-      return res.status(201).json({ ok: true, data: { member: result.rows[0] } });
+      try {
+        const result = await pool.query(
+          `
+            INSERT INTO organization_members (organization_id, user_id, role)
+            VALUES ($1, $2, $3)
+            ON CONFLICT (organization_id, user_id)
+            DO UPDATE SET role = EXCLUDED.role
+            RETURNING organization_id, user_id, role, created_at
+          `,
+          [req.params.organizationId, target.rows[0].id, parsed.data.role],
+        );
+        return res.status(201).json({ ok: true, data: { member: result.rows[0] } });
+      } catch (error) {
+        const violation = organizationLimitViolation(error);
+        if (violation === "members") {
+          return res.status(409).json({
+            error: organizationLimitMessage(violation),
+            code: "ENTITLEMENT_LIMIT_REACHED",
+          });
+        }
+        throw error;
+      }
     },
   );
 
