@@ -2,15 +2,26 @@ name: VentureGuide CI/CD
 
 on:
   workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: Exact 40-character PR head SHA to certify
+        required: true
+        type: string
+      pull_request_number:
+        description: Pull request whose evidence block and head SHA must match
+        required: true
+        type: string
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
-  group: ventureguide-${{ github.workflow }}-${{ github.ref }}
+  group: ventureguide-${{ github.workflow }}-${{ inputs.candidate_sha }}
   cancel-in-progress: true
 
 env:
+  EXPECTED_SHA: ${{ inputs.candidate_sha }}
   NODE_VERSION: "24"
   APP_IMAGE: ghcr.io/${{ github.repository_owner }}/ventureguide-app
   ML_IMAGE: ghcr.io/${{ github.repository_owner }}/ventureguide-ml
@@ -66,15 +77,48 @@ jobs:
       WORKER_POLL_INTERVAL_MS: "250"
       WORKER_LEASE_MS: "10000"
       WORKER_ALLOWED_TYPES: workflow.business_launch,workflow.funding_readiness,workflow.compliance_review,compliance.reminders
-      RELEASE_SHA: ${{ github.sha }}
+      RELEASE_SHA: ${{ inputs.candidate_sha }}
       FEATURE_LIVE_FILINGS: "false"
       FEATURE_PRODUCTION_ML: "false"
       FEATURE_AUTONOMOUS_AGENTS: "false"
       FEATURE_COMPLEX_ORGANIZATIONS: "false"
 
     steps:
+      - name: Validate immutable candidate input
+        env:
+          PR_NUMBER: ${{ inputs.pull_request_number }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "candidate_sha must be a lowercase 40-character commit SHA" >&2; exit 1; }
+          [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || { echo "pull_request_number must be numeric" >&2; exit 1; }
+
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.candidate_sha }}
+
+      - name: Verify exact candidate identity and PR claim
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ inputs.pull_request_number }}
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          [ "$actual" = "$EXPECTED_SHA" ] || { echo "Expected $EXPECTED_SHA, checked out $actual" >&2; exit 1; }
+          mkdir -p evidence/candidate-identity
+          jq -n \
+            --arg expected "$EXPECTED_SHA" \
+            --arg actual "$actual" \
+            --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            '{expectedSha:$expected,actualSha:$actual,workflowRun:$run,passed:true}' \
+            > evidence/candidate-identity/exact-sha.json
+          curl --fail --silent --show-error --location \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" \
+            > /tmp/candidate-pr.json
+          node scripts/verify-pr-evidence-claims.mjs --pr-json=/tmp/candidate-pr.json --expected-sha="$EXPECTED_SHA"
 
       - name: Set up Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -99,8 +143,14 @@ jobs:
       - name: Apply versioned database migrations
         run: npm run db:migrate
 
+      - name: Exercise database-backed entitlement limits
+        run: npx tsx scripts/verify-entitlement-limits.ts
+
       - name: TypeScript type-check
         run: npm run check
+
+      - name: Stripe entitlement and webhook regression tests
+        run: npm run test:stripe
 
       - name: ESLint static analysis
         run: npm run lint
@@ -139,7 +189,9 @@ jobs:
           E2E_ADMIN_PASSWORD: CiAdminPassword123!
           E2E_EXPECT_LIVE_AI: "false"
           E2E_STRIPE_LIVE: "false"
-        run: npm run e2e:production
+        run: |
+          npm run e2e:production
+          npx playwright test e2e/stripe.spec.ts
 
       - name: Stop and inspect worker
         if: always()
@@ -177,31 +229,40 @@ jobs:
         run: npm run build
 
       - name: Build application container
-        run: docker build --tag ventureguide/app:${{ github.sha }} .
+        run: docker build --tag ventureguide/app:${{ inputs.candidate_sha }} .
 
       - name: Build ML container
-        run: docker build --tag ventureguide/ml:${{ github.sha }} ml_service
+        run: docker build --tag ventureguide/ml:${{ inputs.candidate_sha }} ml_service
 
       - name: Scan built application image
         run: |
-          trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 ventureguide/app:${{ github.sha }}
+          trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 ventureguide/app:${{ inputs.candidate_sha }}
 
       - name: Scan built ML image
         run: |
-          trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 ventureguide/ml:${{ github.sha }}
+          trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 ventureguide/ml:${{ inputs.candidate_sha }}
 
       - name: Render and lint deployment manifests
         run: |
           helm lint helm/app
           helm template ventureguide helm/app \
-            --set image.tag=${{ github.sha }} \
-            --set ml.image.tag=${{ github.sha }} \
-            --set env.RELEASE_SHA=${{ github.sha }} \
+            --set image.tag=${{ inputs.candidate_sha }} \
+            --set ml.image.tag=${{ inputs.candidate_sha }} \
+            --set env.RELEASE_SHA=${{ inputs.candidate_sha }} \
             > /tmp/ventureguide-manifests.yaml
           test -s /tmp/ventureguide-manifests.yaml
           grep -q "kind: Job" /tmp/ventureguide-manifests.yaml
           grep -q "worker-outbox" /tmp/ventureguide-manifests.yaml
           grep -q "readOnlyRootFilesystem: true" /tmp/ventureguide-manifests.yaml
+      - name: Upload exact-SHA candidate evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ventureguide-candidate-${{ inputs.candidate_sha }}
+          path: evidence/candidate-identity
+          if-no-files-found: error
+          retention-days: 90
+
 
   production-configuration:
     name: Validate production configuration
@@ -212,6 +273,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.candidate_sha }}
 
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -251,7 +315,7 @@ jobs:
           FEATURE_COMPLEX_ORGANIZATIONS: ${{ vars.FEATURE_COMPLEX_ORGANIZATIONS || 'false' }}
           RUN_MIGRATIONS_IN_APP: "false"
           LOG_FORMAT: json
-          RELEASE_SHA: ${{ github.sha }}
+          RELEASE_SHA: ${{ inputs.candidate_sha }}
         run: npm run verify:production-gates
 
       - name: Validate deployment integration
@@ -284,6 +348,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.candidate_sha }}
 
       - name: Authenticate to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
@@ -295,9 +362,9 @@ jobs:
             --platform linux/amd64 \
             --sbom=true \
             --provenance=mode=max \
-            --label org.opencontainers.image.revision=${{ github.sha }} \
+            --label org.opencontainers.image.revision=${{ inputs.candidate_sha }} \
             --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }} \
-            --tag "${APP_IMAGE}:${{ github.sha }}" \
+            --tag "${APP_IMAGE}:${{ inputs.candidate_sha }}" \
             .
 
       - name: Build and push ML image with SBOM and provenance
@@ -307,16 +374,16 @@ jobs:
             --platform linux/amd64 \
             --sbom=true \
             --provenance=mode=max \
-            --label org.opencontainers.image.revision=${{ github.sha }} \
+            --label org.opencontainers.image.revision=${{ inputs.candidate_sha }} \
             --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }} \
-            --tag "${ML_IMAGE}:${{ github.sha }}" \
+            --tag "${ML_IMAGE}:${{ inputs.candidate_sha }}" \
             ml_service
 
       - name: Resolve immutable digests
         id: digests
         run: |
-          app_digest=$(docker buildx imagetools inspect "${APP_IMAGE}:${{ github.sha }}" --format '{{json .Manifest.Digest}}' | tr -d '"')
-          ml_digest=$(docker buildx imagetools inspect "${ML_IMAGE}:${{ github.sha }}" --format '{{json .Manifest.Digest}}' | tr -d '"')
+          app_digest=$(docker buildx imagetools inspect "${APP_IMAGE}:${{ inputs.candidate_sha }}" --format '{{json .Manifest.Digest}}' | tr -d '"')
+          ml_digest=$(docker buildx imagetools inspect "${ML_IMAGE}:${{ inputs.candidate_sha }}" --format '{{json .Manifest.Digest}}' | tr -d '"')
           test -n "$app_digest" && test -n "$ml_digest"
           echo "app_digest=$app_digest" >> "$GITHUB_OUTPUT"
           echo "ml_digest=$ml_digest" >> "$GITHUB_OUTPUT"
@@ -350,6 +417,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ inputs.candidate_sha }}
 
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -375,7 +445,7 @@ jobs:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
           OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
-          RELEASE_SHA: ${{ github.sha }}
+          RELEASE_SHA: ${{ inputs.candidate_sha }}
           APP_DIGEST: ${{ needs.publish-images.outputs.app_digest }}
           ML_DIGEST: ${{ needs.publish-images.outputs.ml_digest }}
         run: |
@@ -395,7 +465,7 @@ jobs:
       - name: Wait for exact release
         env:
           PRODUCTION_BASE_URL: ${{ secrets.PRODUCTION_BASE_URL }}
-          EXPECTED_RELEASE_SHA: ${{ github.sha }}
+          EXPECTED_RELEASE_SHA: ${{ inputs.candidate_sha }}
         run: |
           for attempt in {1..90}; do
             current=$(curl --silent --fail "${PRODUCTION_BASE_URL%/}/api/ready" | node -e 'let data="";process.stdin.on("data",c=>data+=c);process.stdin.on("end",()=>{try{console.log(JSON.parse(data).releaseSha||"")}catch{console.log("")}})') || true
@@ -411,7 +481,7 @@ jobs:
       - name: Verify application, workers, outbox, ML, and release identity
         env:
           SMOKE_BASE_URL: ${{ secrets.PRODUCTION_BASE_URL }}
-          EXPECTED_RELEASE_SHA: ${{ github.sha }}
+          EXPECTED_RELEASE_SHA: ${{ inputs.candidate_sha }}
           SMOKE_ACCOUNT_USERNAME: ${{ secrets.SMOKE_ACCOUNT_USERNAME }}
           SMOKE_ACCOUNT_PASSWORD: ${{ secrets.SMOKE_ACCOUNT_PASSWORD }}
           SMOKE_WORKER_URLS: ${{ secrets.PRODUCTION_WORKER_URLS }}
@@ -434,7 +504,7 @@ jobs:
           mkdir -p release-metadata
           cat > release-metadata/release.json <<JSON
           {
-            "releaseSha": "${{ github.sha }}",
+            "releaseSha": "${{ inputs.candidate_sha }}",
             "previousSha": "${{ github.event.before }}",
             "appDigest": "${APP_DIGEST}",
             "mlDigest": "${ML_DIGEST}",
@@ -450,7 +520,7 @@ jobs:
         env:
           ROLLBACK_HOST: ${{ secrets.ROLLBACK_HOST }}
           ROLLBACK_TOKEN: ${{ secrets.ROLLBACK_TOKEN }}
-          FAILED_SHA: ${{ github.sha }}
+          FAILED_SHA: ${{ inputs.candidate_sha }}
           PREVIOUS_SHA: ${{ github.event.before }}
         run: |
           test -n "$ROLLBACK_HOST" && test -n "$ROLLBACK_TOKEN" || {
