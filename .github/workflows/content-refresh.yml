@@ -32,7 +32,7 @@ jobs:
       SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Node.js 20
         uses: actions/setup-node@v7
