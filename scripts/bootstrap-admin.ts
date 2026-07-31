@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 import { randomBytes, randomUUID } from "node:crypto";
-import { pool } from "../server/db";
+import { endPrivilegedPool, getPrivilegedPool } from "../server/db";
 import { hashPassword } from "../server/lib/passwords";
 import {
   hashSecurityToken,
@@ -32,7 +32,9 @@ const validatedUsername = username;
 const validatedEmail = email;
 
 async function main(): Promise<void> {
-  const client = await pool.connect();
+  // Bootstrap predates any request context, so it runs with owner privileges
+  // rather than the row-level-security-scoped runtime role.
+  const client = await getPrivilegedPool().connect();
   let userId = "";
   let invitationToken = "";
   let tokenId = "";
@@ -230,7 +232,7 @@ async function main(): Promise<void> {
     ),
   );
 
-  await pool.end();
+  await endPrivilegedPool();
 }
 
 main().catch((error) => {
