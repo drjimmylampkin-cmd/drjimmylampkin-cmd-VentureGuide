@@ -5,6 +5,7 @@ import { sendOk } from "../lib/api-response";
 import { validateBody } from "../middleware/validate";
 import { requireAuth, requireOperationsAccess } from "../middleware/auth";
 import { predictWithMlService } from "../services/ml-predictor-client";
+import { resolveTenantContext } from "../middleware/tenant-context";
 import { isFeatureEnabled } from "../env";
 
 const mlPredictSchema = z.object({
@@ -23,10 +24,10 @@ export function registerMlRoutes(app: Express): void {
       const parsed = mlPredictSchema.parse(req.body);
       const productionMl = isFeatureEnabled("productionMl");
       const userId = req.session.userId;
-      const rawOrganizationId = req.headers["x-organization-id"];
-      const organizationId = Array.isArray(rawOrganizationId)
-        ? rawOrganizationId[0]
-        : rawOrganizationId;
+      // Organization scope comes from verified membership; an unverified header
+      // would let a caller attribute predictions to another tenant.
+      const tenant = await resolveTenantContext(req);
+      const organizationId = tenant.organizationId ?? undefined;
       const result = await predictWithMlService({
         purpose: parsed.purpose,
         features: parsed.features,

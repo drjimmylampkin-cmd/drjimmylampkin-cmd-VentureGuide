@@ -18,7 +18,7 @@ This directory separates current operating guidance from historical implementati
 | --- | --- |
 | [Release and operations runbook](./RELEASE_AND_OPERATIONS_RUNBOOK.md) | Build, migration, deployment, verification, and rollback sequence |
 | [Production go/no-go](./ops/PRODUCTION_GO_NO_GO.md) | Sign-off checklist for one exact release SHA |
-| [Migration history repair](./ops/MIGRATION_HISTORY_REPAIR.md) | Guarded repair for the missing `0013` migration-history record |
+| [Migration history repair](./ops/MIGRATION_HISTORY_REPAIR.md) | Guarded repair for the missing `0009_stripe_events` migration-history record |
 | [Backup and restore](./ops/BACKUP_RESTORE_RUNBOOK.md) | Backup validation, restore drill, and evidence retention |
 | [Monitoring and alerts](./ops/MONITORING_ALERTS.md) | Required monitors, alerts, owners, and evidence |
 | [SLOs and incident response](./SLOS_AND_INCIDENT_RESPONSE.md) | Service objectives and incident procedure |

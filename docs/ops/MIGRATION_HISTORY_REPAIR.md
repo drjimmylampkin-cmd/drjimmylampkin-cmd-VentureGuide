@@ -25,7 +25,16 @@ command below so the schema is attested before the bookkeeping record is added.
 2. Take and verify a restorable production database snapshot.
 3. Build the candidate commit so `dist/repair-migration-history.cjs` exists.
 4. Provide only `DATABASE_URL` to a one-off task using the candidate image.
-5. Run the dry check:
+5. Run the read-only history preflight and keep its JSON output as evidence:
+
+   ```bash
+   npm run db:migrations:preflight
+   ```
+
+   `historicalGaps` should list only `0009_stripe_events`. Stop the release if
+   `rewritten` is non-empty: a migration file was edited after it was applied,
+   and bookkeeping repair would hide that divergence.
+6. Run the dry check:
 
    ```bash
    npm run db:migrations:repair -- --tag=0009_stripe_events
@@ -34,7 +43,7 @@ command below so the schema is attested before the bookkeeping record is added.
    Continue only when the result says `repair-required` and
    `schemaAttested: true`. `pendingTailMigrations` may list normal release
    migrations that the migration Job will apply later.
-6. Apply the bookkeeping repair:
+7. Apply the bookkeeping repair:
 
    ```bash
    npm run db:migrations:repair -- --tag=0009_stripe_events --apply
@@ -42,9 +51,9 @@ command below so the schema is attested before the bookkeeping record is added.
 
    The expected status is `repaired`. A second run must report
    `already-recorded`.
-7. Run the normal production migration Job. It applies only genuine pending
+8. Run the normal production migration Job. It applies only genuine pending
    migrations and then performs the full hash-based history verification.
-8. Start the candidate release and confirm `/api/ready` reports the exact
+9. Start the candidate release and confirm `/api/ready` reports the exact
    release SHA. Complete the normal smoke tests before directing traffic.
 
 If the command reports a schema-attestation error, another historical gap, or a

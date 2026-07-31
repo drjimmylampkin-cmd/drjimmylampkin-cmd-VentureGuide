@@ -82,6 +82,20 @@ export function registerAuthRoutes(app: Express): void {
         });
       }
 
+      // A factor that was re-enrolled or disabled since this session was
+      // created no longer backs it, so the session is revoked rather than
+      // silently carried forward.
+      if (
+        req.session.mfaFactorVersion !== undefined &&
+        req.session.mfaFactorVersion !== mfa.factorVersion
+      ) {
+        req.session.destroy(() => {});
+        return res.status(401).json({
+          error: "Multi-factor configuration changed; sign in again",
+          code: "MFA_REAUTH_REQUIRED",
+        });
+      }
+
       const mfaEnrollmentRequired =
         mfaRequiredForRole(user.role) && !mfa.enabled;
       const mfaVerified =

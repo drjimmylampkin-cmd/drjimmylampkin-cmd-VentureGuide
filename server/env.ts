@@ -56,6 +56,7 @@ const envSchema = z.object({
   OBSERVABILITY_WEBHOOK_URL: optionalUrl,
   DEFAULT_USERS_PASSWORD: optionalString,
   LOG_FORMAT: z.enum(["text", "json"]).optional(),
+  TRUST_PROXY: optionalString,
   ML_SERVICE_URL: optionalUrl,
   ML_SERVICE_TOKEN: optionalString,
   MODEL_VERSION: optionalString,
@@ -114,6 +115,30 @@ if (
 
 export const runtimeEnv = parsedEnv.data;
 
+/**
+ * Number of proxy hops that may set X-Forwarded-For. Production must state the
+ * value explicitly so client identification for secure cookies and rate
+ * limiting cannot silently trust a spoofable header chain.
+ */
+export function getTrustProxyHops(): number {
+  const configured = runtimeEnv.TRUST_PROXY?.trim();
+  if (configured) {
+    const hops = Number(configured);
+    if (!Number.isInteger(hops) || hops < 0) {
+      throw new Error(
+        "TRUST_PROXY must be a non-negative integer count of trusted proxy hops",
+      );
+    }
+    return hops;
+  }
+  if (runtimeEnv.NODE_ENV === "production") {
+    throw new Error(
+      "TRUST_PROXY must be set explicitly in production (use 0 for direct exposure, 1 behind a single load balancer)",
+    );
+  }
+  return 1;
+}
+
 export function getLogFormat(): "text" | "json" {
   if (runtimeEnv.LOG_FORMAT) return runtimeEnv.LOG_FORMAT;
   return runtimeEnv.NODE_ENV === "production" ? "json" : "text";
@@ -131,6 +156,8 @@ export function getEnvStripePublishableKey(): string | undefined {
   return runtimeEnv.STRIPE_PUBLISHABLE_KEY ?? runtimeEnv.VITE_STRIPE_PUBLIC_KEY;
 }
 
+const malformedOriginEntries = new Set<string>();
+
 export function getAllowedOrigins(): string[] {
   const origins = new Set<string>();
   const addOrigin = (value: string | undefined) => {
@@ -138,8 +165,12 @@ export function getAllowedOrigins(): string[] {
     if (!candidate) return;
     try {
       origins.add(new URL(candidate).origin);
-    } catch {
-      // Validation/logging of malformed configured entries happens at startup.
+    } catch (error) {
+      // Reported through getEnvironmentWarnings so a typo in ALLOWED_ORIGINS is
+      // visible instead of silently narrowing the allow-list.
+      malformedOriginEntries.add(
+        `${candidate} (${error instanceof Error ? error.message : String(error)})`,
+      );
     }
   };
 
@@ -190,6 +221,14 @@ export function isFeatureEnabled(
 
 export function getEnvironmentWarnings(): string[] {
   const warnings: string[] = [];
+
+  // Populate malformedOriginEntries for the current configuration.
+  getAllowedOrigins();
+  if (malformedOriginEntries.size > 0) {
+    warnings.push(
+      `Ignoring malformed configured web origins: ${[...malformedOriginEntries].join(", ")}`,
+    );
+  }
 
   if (!runtimeEnv.SESSION_SECRET && runtimeEnv.NODE_ENV !== "production") {
     warnings.push("SESSION_SECRET is not set — using an ephemeral development secret.");

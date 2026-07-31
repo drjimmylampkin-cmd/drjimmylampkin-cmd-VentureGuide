@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -10,6 +10,14 @@ const phase2Migration = readFileSync(
 );
 const mlMigration = readFileSync(
   resolve(process.cwd(), "migrations/0012_ml_governance_storage.sql"),
+  "utf8",
+);
+const rlsMigration = readFileSync(
+  resolve(process.cwd(), "migrations/0013_tenant_isolation_rls.sql"),
+  "utf8",
+);
+const indexMigration = readFileSync(
+  resolve(process.cwd(), "migrations/0014_organization_first_indexes.sql"),
   "utf8",
 );
 
@@ -47,9 +55,9 @@ describe("database schema governance", () => {
   });
 
   it("constrains durable job status and creates lease/idempotency indexes", () => {
-    expect(phase2Migration).toContain("jobs_status_check");
+    expect(phase2Migration).toContain("jobs_status_phase2_check");
     expect(phase2Migration).toContain("completed_with_warnings");
-    expect(phase2Migration).toContain("jobs_eligible_idx");
+    expect(indexMigration).toContain("jobs_eligible_idx");
     expect(phase2Migration).toContain("jobs_idempotency_key_unique_idx");
     expect(phase2Migration).toContain("lease_expires_at");
     expect(phase2Migration).toContain("heartbeat_at");
@@ -58,8 +66,39 @@ describe("database schema governance", () => {
   it("adds organization foreign keys and organization-first indexes", () => {
     expect(phase2Migration).toContain("business_plans_organization_fk");
     expect(phase2Migration).toContain("formation_filings_organization_fk");
-    expect(phase2Migration).toMatch(
+    expect(indexMigration).toMatch(
       /business_plans_organization_updated_idx[\s\S]*organization_id[\s\S]*updated_at/i,
+    );
+  });
+
+  it("forces row-level security for tenant-scoped tables in a versioned migration", () => {
+    expect(rlsMigration).toContain("FORCE ROW LEVEL SECURITY");
+    expect(rlsMigration).toContain("ventureguide_app");
+    expect(rlsMigration).toContain("app_current_user_id()");
+    expect(rlsMigration).toContain("app_is_organization_member");
+    for (const table of [
+      "conversations",
+      "business_plans",
+      "formation_filings",
+      "organization_members",
+      "messages",
+    ]) {
+      expect(rlsMigration, table).toContain(table);
+    }
+  });
+
+  it("registers every migration file in the journal", () => {
+    const journal = JSON.parse(
+      readFileSync(resolve(process.cwd(), "migrations/meta/_journal.json"), "utf8"),
+    ) as { entries: Array<{ idx: number; tag: string }> };
+    const tags = new Set(journal.entries.map((entry) => entry.tag));
+    const files = readdirSync(resolve(process.cwd(), "migrations"))
+      .filter((name) => name.endsWith(".sql"))
+      .map((name) => name.replace(/\.sql$/, ""));
+
+    expect(files.filter((tag) => !tags.has(tag))).toEqual([]);
+    expect(journal.entries.map((entry) => entry.idx)).toEqual(
+      journal.entries.map((_, index) => index),
     );
   });
 

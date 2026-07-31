@@ -12,6 +12,11 @@ import {
 } from "../middleware/tenant-context";
 import { captureException } from "../lib/observability";
 import {
+  countOrganizationBusinessPlans,
+  evaluateLimit,
+  getOrganizationEntitlements,
+} from "../services/organization-entitlements.service";
+import {
   BusinessPlanScoreInputSchema,
   scoreBusinessPlan,
 } from "../engines/business-plan/business-plan-score-engine";
@@ -118,6 +123,26 @@ export function registerBusinessPlanRoutes(app: Express): void {
           parsed.error.flatten(),
         );
         return;
+      }
+
+      if (context.scope === "organization" && context.organizationId) {
+        const entitlements = await getOrganizationEntitlements(
+          context.organizationId,
+        );
+        const used = await countOrganizationBusinessPlans(
+          context.organizationId,
+        );
+        const decision = evaluateLimit(used, entitlements.limits.businessPlans);
+        if (!decision.allowed) {
+          sendError(
+            res,
+            409,
+            "CONFLICT",
+            `The ${entitlements.plan} plan allows ${decision.limit} organization business plans.`,
+            { limit: decision.limit, used: decision.used },
+          );
+          return;
+        }
       }
 
       try {

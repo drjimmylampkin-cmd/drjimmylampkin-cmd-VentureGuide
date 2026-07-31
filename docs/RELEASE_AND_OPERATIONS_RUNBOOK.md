@@ -48,7 +48,7 @@ Do not proceed on backup failure, an overdue restore drill, or unresolved integr
 
 ## 5. Preflight and run migrations
 
-Run production migration verification from the release image. If the known `0013` history mismatch is detected, use the guarded [migration history repair](./ops/MIGRATION_HISTORY_REPAIR.md) before the normal migration job.
+Run production migration verification from the release image. If the known `0009_stripe_events` history mismatch is detected, use the guarded [migration history repair](./ops/MIGRATION_HISTORY_REPAIR.md) before the normal migration job.
 
 Then run:
 

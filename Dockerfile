@@ -4,7 +4,7 @@
 FROM node:24-alpine AS builder
 
 WORKDIR /app
-COPY package*.json ./
+COPY package*.json .npmrc ./
 RUN npm ci --prefer-offline --ignore-scripts
 COPY . .
 RUN npm run build
@@ -18,7 +18,7 @@ RUN addgroup --system --gid 1001 nodejs \
 
 WORKDIR /app
 COPY --from=builder --chown=appuser:nodejs /app/dist ./dist
-COPY --from=builder --chown=appuser:nodejs /app/package*.json ./
+COPY --from=builder --chown=appuser:nodejs /app/package*.json /app/.npmrc ./
 COPY --from=builder --chown=appuser:nodejs /app/migrations ./migrations
 RUN npm ci --omit=dev --prefer-offline --ignore-scripts \
  && npm cache clean --force

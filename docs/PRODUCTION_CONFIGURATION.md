@@ -97,7 +97,7 @@ The merged code verifies migration history before serving traffic. Run the norma
 NODE_ENV=production npm run db:migrate:production
 ```
 
-If it reports that `0013_production_operating_systems.sql` is absent from the migration journal but its schema objects already exist, stop and use [Migration history repair](./ops/MIGRATION_HISTORY_REPAIR.md). Do not insert a journal row manually.
+If it reports that `0009_stripe_events` is absent from the migration journal but its schema objects already exist, stop and use [Migration history repair](./ops/MIGRATION_HISTORY_REPAIR.md). Do not insert a journal row manually.
 
 ## Validation
 

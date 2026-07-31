@@ -1,13 +1,12 @@
-import rateLimit from "express-rate-limit";
+import { createDistributedRateLimiter } from "./rate-limit";
 
 /**
  * Lighter limiter applied to read-mostly AI surface (status, tutor reads).
  */
-export const aiRouteLimiter = rateLimit({
+export const aiRouteLimiter = createDistributedRateLimiter({
+  name: "ai",
   windowMs: 15 * 60 * 1000,
   max: 50,
-  standardHeaders: true,
-  legacyHeaders: false,
   message: {
     ok: false,
     error: {
@@ -22,11 +21,10 @@ export const aiRouteLimiter = rateLimit({
  * runs, refresh pipelines. These can fan out to multiple LLM calls and
  * URL verifications per request.
  */
-export const aiHeavyRouteLimiter = rateLimit({
+export const aiHeavyRouteLimiter = createDistributedRateLimiter({
+  name: "ai-heavy",
   windowMs: 60 * 60 * 1000,
   max: 10,
-  standardHeaders: true,
-  legacyHeaders: false,
   message: {
     ok: false,
     error: {

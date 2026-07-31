@@ -158,6 +158,167 @@ async function generateLLMTextInner(
   }
 }
 
+export interface LLMStreamOutcome extends LLMTextResult {
+  /** True when the provider was reached and produced streamed output. */
+  streamed: boolean;
+  /** Set when the request never reached the provider or was cut short. */
+  failureCode?: "disabled" | "quota_exceeded" | "timeout" | "provider_error";
+}
+
+const STREAM_TIMEOUT_MS = 60_000;
+
+/**
+ * Streaming counterpart of generateLLMText. Chat runs through the same policy
+ * injection, quota reservation, audit trail, and provenance as every other
+ * model call; only the transport differs.
+ */
+export async function streamLLMText(
+  input: LLMTextInput,
+  onDelta: (delta: string) => void,
+): Promise<LLMStreamOutcome> {
+  const { recordAiRun } = await import("../services/ai-run.service");
+  const {
+    releaseAiQuota,
+    reserveAiQuota,
+    settleAiUsage,
+  } = await import("../services/ai/ai-quota.service");
+
+  const model = process.env.OPENAI_MODEL || "gpt-4.1";
+  const startedAt = Date.now();
+
+  const fail = async (
+    failureCode: NonNullable<LLMStreamOutcome["failureCode"]>,
+    reason: string,
+  ): Promise<LLMStreamOutcome> => {
+    const outcome: LLMStreamOutcome = {
+      text: "",
+      streamed: false,
+      failureCode,
+      provenance:
+        failureCode === "disabled"
+          ? disabledAiProvenance(input.purpose, reason)
+          : degradedAiProvenance({
+              purpose: input.purpose,
+              provider: "openai",
+              model,
+              reason,
+            }),
+    };
+    await recordAiRun({
+      request: { purpose: input.purpose, messages: input.messages },
+      result: outcome,
+      metadata: { source: "llm-gateway.stream", failureCode },
+      error: reason,
+    });
+    return outcome;
+  };
+
+  const client = resolveClient();
+  if (!client) {
+    return fail(
+      "disabled",
+      "OPENAI_API_KEY (or AI_INTEGRATIONS_OPENAI_API_KEY) is not configured.",
+    );
+  }
+
+  let reserved = false;
+  if (input.userId) {
+    const reservation = await reserveAiQuota(input.userId);
+    if (!reservation.reserved) {
+      return fail(
+        "quota_exceeded",
+        reservation.reason ?? "AI quota exceeded.",
+      );
+    }
+    reserved = true;
+  }
+
+  const releaseIfReserved = async () => {
+    if (reserved && input.userId) {
+      await releaseAiQuota(input.userId);
+      reserved = false;
+    }
+  };
+
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), STREAM_TIMEOUT_MS);
+  let text = "";
+  try {
+    const stream = await client.chat.completions.create(
+      {
+        model,
+        temperature: input.temperature ?? 0.3,
+        max_tokens: input.maxTokens ?? 1024,
+        messages: injectPolicy(input.messages),
+        stream: true,
+        stream_options: { include_usage: true },
+      },
+      { signal: abort.signal },
+    );
+
+    let usage: LLMTextResult["usage"];
+    for await (const chunk of stream) {
+      const delta = chunk.choices[0]?.delta?.content ?? "";
+      if (delta) {
+        text += delta;
+        onDelta(delta);
+      }
+      if (chunk.usage) {
+        usage = {
+          inputTokens: chunk.usage.prompt_tokens,
+          outputTokens: chunk.usage.completion_tokens,
+          totalTokens: chunk.usage.total_tokens,
+        };
+      }
+    }
+
+    const outcome: LLMStreamOutcome = {
+      text,
+      streamed: true,
+      provenance: liveAiProvenance({
+        provider: "openai",
+        model,
+        purpose: input.purpose,
+        latencyMs: Date.now() - startedAt,
+        confidence: "medium",
+        warnings: [
+          "AI output is informational and must be reviewed before reliance. It is not legal, tax, accounting, or compliance advice.",
+        ],
+      }),
+      ...(usage ? { usage } : {}),
+    };
+
+    await recordAiRun({
+      request: { purpose: input.purpose, messages: input.messages },
+      result: outcome,
+      metadata: { source: "llm-gateway.stream" },
+    });
+
+    if (input.userId) {
+      reserved = false;
+      await settleAiUsage(
+        input.userId,
+        usage?.totalTokens ?? Math.ceil(text.length / 4),
+      );
+    }
+
+    return outcome;
+  } catch (error) {
+    await releaseIfReserved();
+    const aborted = error instanceof Error && error.name === "AbortError";
+    return fail(
+      aborted ? "timeout" : "provider_error",
+      aborted
+        ? "LLM streaming request timed out."
+        : error instanceof Error
+          ? error.message
+          : "LLM provider request failed.",
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Centralised LLM call. Every engine and agent should route through this
  * function so global policy, provenance, latency, and usage stats stay
@@ -181,10 +342,10 @@ export async function generateLLMText(
   // non-live outcome: a degraded result is returned and logged to ai_runs
   // rather than throwing, so callers degrade gracefully.
   if (input.userId) {
-    const { checkAiQuota } = await import("../services/ai/ai-quota.service");
-    const quota = await checkAiQuota(input.userId);
-    if (!quota.allowed) {
-      const reason = quota.reason ?? "AI quota exceeded.";
+    const { reserveAiQuota } = await import("../services/ai/ai-quota.service");
+    const reservation = await reserveAiQuota(input.userId);
+    if (!reservation.reserved) {
+      const reason = reservation.reason ?? "AI quota exceeded.";
       const model = process.env.OPENAI_MODEL || "gpt-4.1";
       const result: LLMTextResult = {
         text: "",
@@ -219,9 +380,15 @@ export async function generateLLMText(
         : undefined,
   });
 
-  if (input.userId && result.provenance.aiMode === "live") {
-    const { recordAiUsage } = await import("../services/ai/ai-quota.service");
-    await recordAiUsage(input.userId, result.usage?.totalTokens ?? 0);
+  if (input.userId) {
+    const { releaseAiQuota, settleAiUsage } = await import(
+      "../services/ai/ai-quota.service"
+    );
+    if (result.provenance.aiMode === "live") {
+      await settleAiUsage(input.userId, result.usage?.totalTokens ?? 0);
+    } else {
+      await releaseAiQuota(input.userId);
+    }
   }
 
   return result;

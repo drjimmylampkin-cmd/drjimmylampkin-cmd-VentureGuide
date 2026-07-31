@@ -14,7 +14,7 @@ The decision is evidence-based. At review time GitHub returned no workflow runs 
 - Redis-backed distributed login/action protection that fails closed on hardened authentication paths.
 - Origin/Referer enforcement for unsafe API requests; login is not exempt.
 - Production default-user seeding is disabled; one-time administrator invitation and a restricted deployment-smoke identity are provided.
-- Guarded migration-history repair for the missing `0013_production_operating_systems.sql` record is merged.
+- Guarded migration-history repair for the missing `0009_stripe_events` record is merged.
 - Production web/worker processes verify schema state while a separate advisory-locked job owns migrations.
 - Durable PostgreSQL jobs, renewable leases, cancellation, retry/dead-letter behavior, checkpoints, and transactional outbox delivery.
 - Personal and organization contexts with membership and role validation.

@@ -43,6 +43,30 @@ describe("evaluateComplianceRules", () => {
     expect(annual?.dueDate?.startsWith("2027-01-01")).toBe(true);
   });
 
+  it("omits the annual report due date when no formation date is known", () => {
+    const result = evaluateComplianceRules({
+      stateAbbr: "DE",
+      entityType: "llc",
+    });
+    const annual = result.obligations.find((o) => o.id === "annual-report-check");
+    expect(annual?.dueDate).toBeUndefined();
+    expect(annual?.disclaimer).toMatch(/no formation date/i);
+    expect(result.warnings.join(" ")).toMatch(/no formation date/i);
+  });
+
+  it("treats a local business license as a jurisdiction-specific check, not a requirement", () => {
+    const result = evaluateComplianceRules({
+      stateAbbr: "TX",
+      entityType: "llc",
+      hasPhysicalLocation: true,
+    });
+    const license = result.obligations.find(
+      (o) => o.id === "local-business-license",
+    );
+    expect(license?.required).toBe(false);
+    expect(license?.explanation).toMatch(/depends on the specific city and county/i);
+  });
+
   it("attaches a disclaimer to every obligation and a verification warning", () => {
     const result = evaluateComplianceRules({ stateAbbr: "NY", entityType: "llc" });
     for (const obligation of result.obligations) {

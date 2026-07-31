@@ -5,42 +5,25 @@ import { describe, expect, it } from "vitest";
 import { openApiSpec } from "../server/openapi";
 
 const REPO_ROOT = resolve(__dirname, "..");
-const ROUTE_FILES = [
+const EXTRA_ROUTE_FILES = [
   "server/routes.ts",
-  ...[
-    "actions",
-    "admin",
-    "admin-action-rollups",
-    "admin-actions",
-    "admin-ai",
-    "agents",
-    "ai",
-    "ai-agents",
-    "ai-tutor",
-    "auth",
-    "business-plans",
-    "checklist",
-    "compliance",
-    "compliance-reminders",
-    "compliance-requirements",
-    "conversations",
-    "documents",
-    "email-leads",
-    "formation",
-    "formation-filings",
-    "funding",
-    "licenses",
-    "ml",
-    "mobile",
-    "partners",
-    "resources",
-    "stripe",
-    "tools",
-    "wizard",
-    "workflows",
-  ].map((n) => `server/routes/${n}.ts`),
   "server/replit_integrations/image/routes.ts",
 ];
+
+/**
+ * Every module under server/routes is enumerated instead of being listed by
+ * hand: a hand-maintained list silently stopped covering newer route modules
+ * such as auth-hardening and organizations.
+ */
+async function routeFiles(): Promise<string[]> {
+  const entries = await readdir(join(REPO_ROOT, "server/routes"));
+  return [
+    ...EXTRA_ROUTE_FILES,
+    ...entries
+      .filter((entry) => entry.endsWith(".ts") && !entry.endsWith(".test.ts"))
+      .map((entry) => `server/routes/${entry}`),
+  ];
+}
 
 const ROUTE_LITERAL_RE =
   /app\.(get|post|put|delete|patch)\s*\(\s*["'`]([^"'`]+)["'`]/g;
@@ -52,7 +35,7 @@ interface RouteDefinition {
 
 async function extractActualRoutes(): Promise<RouteDefinition[]> {
   const found: RouteDefinition[] = [];
-  for (const rel of ROUTE_FILES) {
+  for (const rel of await routeFiles()) {
     const abs = join(REPO_ROOT, rel);
     let source: string;
     try {

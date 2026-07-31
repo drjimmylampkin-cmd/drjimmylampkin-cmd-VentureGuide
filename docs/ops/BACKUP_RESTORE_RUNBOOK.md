@@ -37,7 +37,7 @@ Redact hostnames, usernames, and sensitive row data from retained output.
 
 ## Migration and schema verification
 
-Build or use the exact candidate image. First run the migration-history preflight. If it identifies the known `0013_production_operating_systems.sql` journal mismatch and the guarded repair proves the schema/hash conditions, use [Migration history repair](./MIGRATION_HISTORY_REPAIR.md).
+Build or use the exact candidate image. First run the migration-history preflight. If it identifies the known `0009_stripe_events` journal mismatch and the guarded repair proves the schema/hash conditions, use [Migration history repair](./MIGRATION_HISTORY_REPAIR.md).
 
 Then run:
 

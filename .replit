@@ -1,4 +1,4 @@
-modules = ["nodejs-20", "python-3.11", "postgresql-16"]
+modules = ["nodejs-24", "python-3.11", "postgresql-16"]
 [nix]
 channel = "stable-25_05"
 packages = ["unzip"]
@@ -39,10 +39,6 @@ waitForPort = 5000
 localPort = 5000
 externalPort = 80
 
-[[ports]]
-localPort = 5001
-externalPort = 3000
-
 [postMerge]
 path = "scripts/post-merge.sh"
 timeoutMs = 120000
@@ -62,4 +58,8 @@ FEATURE_LIVE_FILINGS = "false"
 FEATURE_PRODUCTION_ML = "false"
 LOG_FORMAT = "json"
 MFA_ENFORCE_PRIVILEGED = "true"
-RELEASE_SHA = "d2115c7fdd05805b5581e92c2be651bc51a7a4a4"
+RUN_MIGRATIONS_IN_APP = "false"
+TRUST_PROXY = "1"
+# RELEASE_SHA is injected per deployment by the release pipeline. Committing a
+# value here pins every future deployment to a stale commit and makes the
+# exact-SHA release evidence unverifiable.

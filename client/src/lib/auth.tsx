@@ -259,8 +259,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         method: "POST",
         credentials: "include",
       });
-    } catch {
+    } catch (error) {
       // Local auth state must still be cleared when the network is down.
+      console.warn("Logout request failed; clearing local session anyway.", error);
     } finally {
       setUser(null);
     }

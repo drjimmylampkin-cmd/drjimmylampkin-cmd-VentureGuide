@@ -1,4 +1,45 @@
-import type { OpenAPIV3_1 } from "openapi-types";
+import type { OpenAPIV3, OpenAPIV3_1 } from "openapi-types";
+
+/**
+ * OpenAPI 3.1 allows the numeric form of `exclusiveMinimum`, but the published
+ * `openapi-types` path-item type intersects the 3.0 shape, which only permits a
+ * boolean. The body is validated against the 3.1 type and then narrowed so the
+ * surrounding 3.1 document still type-checks.
+ */
+const financingCalculatorRequestBodySpec: OpenAPIV3_1.RequestBodyObject = {
+  required: true,
+  content: {
+    "application/json": {
+      schema: {
+        oneOf: [
+          {
+            type: "object",
+            required: ["calculationType", "principal", "annualPercentageRate", "termMonths"],
+            properties: {
+              calculationType: { const: "amortizing" },
+              principal: { type: "number", exclusiveMinimum: 0 },
+              annualPercentageRate: { type: "number", minimum: 0, maximum: 100 },
+              termMonths: { type: "integer", minimum: 1, maximum: 600 },
+            },
+          },
+          {
+            type: "object",
+            required: ["calculationType", "advanceAmount", "factorRate", "estimatedTermDays"],
+            properties: {
+              calculationType: { const: "factor_rate" },
+              advanceAmount: { type: "number", exclusiveMinimum: 0 },
+              factorRate: { type: "number", exclusiveMinimum: 1, maximum: 5 },
+              estimatedTermDays: { type: "integer", minimum: 1, maximum: 3650 },
+            },
+          },
+        ],
+      },
+    },
+  },
+};
+
+const financingCalculatorRequestBody =
+  financingCalculatorRequestBodySpec as unknown as OpenAPIV3.RequestBodyObject;
 
 const securitySchemes: OpenAPIV3_1.ComponentsObject["securitySchemes"] = {
   sessionCookie: {
@@ -423,6 +464,257 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         },
       },
     },
+    "/auth/reset-link-example": {
+      get: {
+        tags: ["Auth"],
+        summary: "Developer-only: example password reset link format",
+        responses: {
+          "200": { description: "Example link" },
+          "403": { description: "Forbidden in production" },
+        },
+      },
+    },
+    "/auth/mfa/status": {
+      get: {
+        tags: ["Auth"],
+        summary: "Report MFA enrollment state for the current user",
+        responses: {
+          "200": { description: "MFA status" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
+    "/auth/mfa/enroll": {
+      post: {
+        tags: ["Auth"],
+        summary: "Start TOTP enrollment and return the provisioning secret",
+        responses: {
+          "200": { description: "Enrollment started" },
+          "401": { description: "Unauthenticated" },
+          "404": { description: "User not found" },
+          "409": { description: "MFA already enabled" },
+        },
+      },
+    },
+    "/auth/mfa/verify-enrollment": {
+      post: {
+        tags: ["Auth"],
+        summary: "Confirm TOTP enrollment with a generated code",
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { type: "object", required: ["code"], properties: { code: { type: "string" } } } } },
+        },
+        responses: {
+          "200": { description: "MFA enabled with recovery codes" },
+          "400": { description: "Missing MFA code" },
+          "401": { description: "Unauthenticated or invalid code" },
+          "429": { description: "Too many MFA attempts" },
+        },
+      },
+    },
+    "/auth/mfa/verify-login": {
+      post: {
+        tags: ["Auth"],
+        summary: "Complete a login MFA challenge and create the session",
+        security: [],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { type: "object", required: ["challengeToken", "code"], properties: { challengeToken: { type: "string" }, code: { type: "string" } } } } },
+        },
+        responses: {
+          "200": { description: "Authenticated" },
+          "400": { description: "Invalid or expired challenge" },
+          "401": { description: "Invalid MFA code" },
+          "409": { description: "Challenge already used or factor changed" },
+          "429": { description: "Too many MFA attempts" },
+        },
+      },
+    },
+    "/auth/mfa/disable": {
+      post: {
+        tags: ["Auth"],
+        summary: "Disable MFA after password and code reauthentication",
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { type: "object", required: ["password", "code"], properties: { password: { type: "string" }, code: { type: "string" } } } } },
+        },
+        responses: {
+          "200": { description: "MFA disabled" },
+          "401": { description: "Reauthentication failed" },
+          "409": { description: "MFA already disabled" },
+          "429": { description: "Too many MFA attempts" },
+        },
+      },
+    },
+    "/auth/sessions": {
+      get: {
+        tags: ["Auth"],
+        summary: "List the current user's active sessions",
+        responses: {
+          "200": { description: "Sessions" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
+    "/auth/sessions/{sessionId}": {
+      delete: {
+        tags: ["Auth"],
+        summary: "Revoke one of the current user's sessions",
+        parameters: [{ name: "sessionId", in: "path", required: true, schema: { type: "string" } }],
+        responses: {
+          "200": { description: "Session revoked" },
+          "401": { description: "Unauthenticated" },
+          "404": { description: "Session not found" },
+        },
+      },
+    },
+    "/auth/sessions/revoke-all": {
+      post: {
+        tags: ["Auth"],
+        summary: "Revoke every session for the current user",
+        responses: {
+          "200": { description: "Sessions revoked" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+    },
+    "/auth/admin-invitation/accept": {
+      post: {
+        tags: ["Auth"],
+        summary: "Accept an administrator invitation token",
+        security: [],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { type: "object", required: ["token"], properties: { token: { type: "string" } } } } },
+        },
+        responses: {
+          "200": { description: "Invitation accepted" },
+          "400": { description: "Invalid or expired invitation" },
+          "429": { description: "Too many attempts" },
+        },
+      },
+    },
+    "/organizations": {
+      get: {
+        tags: ["Organizations"],
+        summary: "List organizations the current user belongs to",
+        responses: {
+          "200": { description: "Organizations with role and entitlements" },
+          "401": { description: "Unauthenticated" },
+        },
+      },
+      post: {
+        tags: ["Organizations"],
+        summary: "Create an organization owned by the current user",
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { type: "object", required: ["name"], properties: { name: { type: "string", minLength: 2, maxLength: 120 }, slug: { type: "string", pattern: "^[a-z0-9-]{3,80}$" } } } } },
+        },
+        responses: {
+          "201": { description: "Organization created" },
+          "400": { description: "Invalid organization" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Email verification required" },
+        },
+      },
+    },
+    "/organizations/{organizationId}": {
+      get: {
+        tags: ["Organizations"],
+        summary: "Read one organization the current user belongs to",
+        parameters: [{ name: "organizationId", in: "path", required: true, schema: { type: "string" } }],
+        responses: {
+          "200": { description: "Organization" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Not an organization member" },
+          "404": { description: "Organization not found" },
+        },
+      },
+    },
+    "/organizations/{organizationId}/members": {
+      get: {
+        tags: ["Organizations"],
+        summary: "List organization members",
+        parameters: [{ name: "organizationId", in: "path", required: true, schema: { type: "string" } }],
+        responses: {
+          "200": { description: "Members" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Not an organization member" },
+        },
+      },
+      post: {
+        tags: ["Organizations"],
+        summary: "Add a registered user to the organization",
+        parameters: [{ name: "organizationId", in: "path", required: true, schema: { type: "string" } }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { type: "object", required: ["email"], properties: { email: { type: "string", format: "email" }, role: { type: "string", enum: ["owner", "admin", "member", "viewer"] } } } } },
+        },
+        responses: {
+          "201": { description: "Member added" },
+          "400": { description: "Invalid member" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient organization permissions" },
+          "404": { description: "Organization or user not found" },
+          "409": { description: "Plan member limit reached" },
+        },
+      },
+    },
+    "/organizations/{organizationId}/members/{memberUserId}": {
+      patch: {
+        tags: ["Organizations"],
+        summary: "Change an organization member's role",
+        parameters: [
+          { name: "organizationId", in: "path", required: true, schema: { type: "string" } },
+          { name: "memberUserId", in: "path", required: true, schema: { type: "string" } },
+        ],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { type: "object", required: ["role"], properties: { role: { type: "string", enum: ["owner", "admin", "member", "viewer"] } } } } },
+        },
+        responses: {
+          "200": { description: "Role updated" },
+          "400": { description: "Invalid role" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient organization permissions" },
+          "404": { description: "Organization or member not found" },
+          "409": { description: "The final owner cannot be demoted" },
+        },
+      },
+      delete: {
+        tags: ["Organizations"],
+        summary: "Remove an organization member",
+        parameters: [
+          { name: "organizationId", in: "path", required: true, schema: { type: "string" } },
+          { name: "memberUserId", in: "path", required: true, schema: { type: "string" } },
+        ],
+        responses: {
+          "200": { description: "Member removed" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient organization permissions" },
+          "404": { description: "Organization or member not found" },
+          "409": { description: "The final owner cannot be removed" },
+        },
+      },
+    },
+    "/organizations/{organizationId}/transfer-ownership": {
+      post: {
+        tags: ["Organizations"],
+        summary: "Transfer ownership to another organization member",
+        parameters: [{ name: "organizationId", in: "path", required: true, schema: { type: "string" } }],
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { type: "object", required: ["userId"], properties: { userId: { type: "string" } } } } },
+        },
+        responses: {
+          "200": { description: "Ownership transferred" },
+          "400": { description: "A different organization member is required" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Owner role required" },
+          "404": { description: "Organization or target member not found" },
+        },
+      },
+    },
     "/mobile/auth/login": {
       post: {
         tags: ["Mobile"],
@@ -614,37 +906,7 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         summary: "Calculate amortizing or factor-rate financing cost",
         description:
           "Uses only user- or provider-supplied terms. Factor-rate annualization is explicitly not APR.",
-        requestBody: {
-          required: true,
-          content: {
-            "application/json": {
-              schema: {
-                oneOf: [
-                  {
-                    type: "object",
-                    required: ["calculationType", "principal", "annualPercentageRate", "termMonths"],
-                    properties: {
-                      calculationType: { const: "amortizing" },
-                      principal: { type: "number", exclusiveMinimum: 0 },
-                      annualPercentageRate: { type: "number", minimum: 0, maximum: 100 },
-                      termMonths: { type: "integer", minimum: 1, maximum: 600 },
-                    },
-                  },
-                  {
-                    type: "object",
-                    required: ["calculationType", "advanceAmount", "factorRate", "estimatedTermDays"],
-                    properties: {
-                      calculationType: { const: "factor_rate" },
-                      advanceAmount: { type: "number", exclusiveMinimum: 0 },
-                      factorRate: { type: "number", exclusiveMinimum: 1, maximum: 5 },
-                      estimatedTermDays: { type: "integer", minimum: 1, maximum: 3650 },
-                    },
-                  },
-                ],
-              },
-            },
-          },
-        },
+        requestBody: financingCalculatorRequestBody,
         responses: {
           "200": { description: "Payment, financing cost, and total repayment" },
           "400": { description: "Invalid calculation terms" },
@@ -1132,6 +1394,17 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         },
       },
     },
+    "/stripe/reconcile": {
+      post: {
+        tags: ["Stripe"],
+        summary: "Reconcile the current user's subscription state against Stripe",
+        responses: {
+          "200": { description: "Reconciled entitlement state" },
+          "401": { description: "Unauthenticated" },
+          "503": { description: "Stripe could not be reached" },
+        },
+      },
+    },
     "/stripe/webhook": {
       post: {
         tags: ["Stripe"],
@@ -1202,6 +1475,115 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         summary: "Retry a failed background job record",
         parameters: [{ name: "jobId", in: "path", required: true, schema: { type: "string" } }],
         responses: { "200": { description: "Queued" }, "404": { description: "Not found" } },
+      },
+    },
+    "/admin/jobs/dead-letter/v2": {
+      get: {
+        tags: ["Admin"],
+        summary: "List dead-letter jobs from the durable job store",
+        parameters: [{ name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 500 } }],
+        responses: {
+          "200": { description: "Dead-letter jobs" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/admin/jobs/{jobId}/replay": {
+      post: {
+        tags: ["Admin"],
+        summary: "Replay a terminal durable job",
+        parameters: [{ name: "jobId", in: "path", required: true, schema: { type: "string" } }],
+        responses: {
+          "200": { description: "Job requeued" },
+          "403": { description: "Insufficient permissions" },
+          "409": { description: "Job cannot be replayed" },
+        },
+      },
+    },
+    "/admin/jobs/{jobId}/cancel-request": {
+      post: {
+        tags: ["Admin"],
+        summary: "Request cancellation of a queued or running durable job",
+        parameters: [{ name: "jobId", in: "path", required: true, schema: { type: "string" } }],
+        responses: {
+          "200": { description: "Job cancelled" },
+          "202": { description: "Cancellation requested for a running job" },
+          "403": { description: "Insufficient permissions" },
+          "409": { description: "Job cannot be cancelled" },
+        },
+      },
+    },
+    "/admin/operations/summary": {
+      get: {
+        tags: ["Admin"],
+        summary: "Queue, outbox, and worker health summary",
+        responses: {
+          "200": { description: "Operations are healthy" },
+          "403": { description: "Insufficient permissions" },
+          "503": { description: "Stale workers or failed outbox events" },
+        },
+      },
+    },
+    "/admin/operations/workers": {
+      get: {
+        tags: ["Admin"],
+        summary: "List worker heartbeats",
+        parameters: [{ name: "maxAgeSeconds", in: "query", schema: { type: "integer", minimum: 30, maximum: 3600 } }],
+        responses: {
+          "200": { description: "Worker heartbeats" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/admin/operations/retention/prune": {
+      post: {
+        tags: ["Admin"],
+        summary: "Prune terminal jobs, delivered outbox events, and old auth events",
+        requestBody: {
+          required: false,
+          content: { "application/json": { schema: { type: "object", properties: { retentionDays: { type: "integer", minimum: 7, maximum: 3650 } } } } },
+        },
+        responses: {
+          "200": { description: "Prune counts" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/admin/outbox": {
+      get: {
+        tags: ["Admin"],
+        summary: "List transactional outbox events with metrics",
+        parameters: [
+          { name: "status", in: "query", schema: { type: "string" } },
+          { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 500 } },
+        ],
+        responses: {
+          "200": { description: "Outbox events" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/admin/outbox/{eventId}/replay": {
+      post: {
+        tags: ["Admin"],
+        summary: "Replay a failed or cancelled outbox event",
+        parameters: [{ name: "eventId", in: "path", required: true, schema: { type: "string" } }],
+        responses: {
+          "200": { description: "Event requeued" },
+          "403": { description: "Insufficient permissions" },
+          "409": { description: "Only failed or cancelled events can be replayed" },
+        },
+      },
+    },
+    "/admin/workflows/{workflowRunId}/checkpoints": {
+      get: {
+        tags: ["Admin"],
+        summary: "List checkpoints recorded for a workflow run",
+        parameters: [{ name: "workflowRunId", in: "path", required: true, schema: { type: "string" } }],
+        responses: {
+          "200": { description: "Checkpoints" },
+          "403": { description: "Insufficient permissions" },
+        },
       },
     },
     "/admin/analytics/overview": {
@@ -1411,6 +1793,20 @@ export const openApiSpec: OpenAPIV3_1.Document = {
         ],
         responses: {
           "200": { description: "AI run audit rows" },
+          "401": { description: "Unauthenticated" },
+          "403": { description: "Insufficient permissions" },
+        },
+      },
+    },
+    "/admin/ai/costs": {
+      get: {
+        tags: ["Admin"],
+        summary: "Durable AI spend summary aggregated from ai_runs",
+        parameters: [
+          { name: "days", in: "query", required: false, schema: { type: "integer", minimum: 1, maximum: 365 } },
+        ],
+        responses: {
+          "200": { description: "Cost summary by model" },
           "401": { description: "Unauthenticated" },
           "403": { description: "Insufficient permissions" },
         },

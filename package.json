@@ -18,7 +18,7 @@
     "build": "tsx script/build.ts",
     "start": "NODE_ENV=production node dist/index.cjs",
     "check": "tsc",
-    "lint": "npm --prefix mobile ci --ignore-scripts --no-audit --no-fund && node mobile/node_modules/eslint/bin/eslint.js --config mobile/eslint.config.js client server shared scripts tests e2e",
+    "lint": "npm --prefix mobile ci --ignore-scripts --no-audit --no-fund && ESLINT_USE_FLAT_CONFIG=true node mobile/node_modules/eslint/bin/eslint.js --config mobile/eslint.config.js client server shared scripts tests e2e",
     "lint:strict": "npm run lint -- --max-warnings=0",
     "test": "vitest run",
     "test:coverage": "npm install --no-save --package-lock=false --ignore-scripts @vitest/coverage-v8@4.1.4 && vitest run --coverage",
@@ -28,7 +28,7 @@
     "e2e": "playwright test",
     "e2e:ui": "playwright test --ui",
     "e2e:install": "playwright install --with-deps chromium",
-    "e2e:production": "playwright test e2e/production-critical.spec.ts",
+    "e2e:production": "playwright test --config playwright.production.config.ts",
     "db:push": "drizzle-kit push",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
@@ -50,11 +50,14 @@
     "worker:actions": "NODE_ENV=production node dist/worker-actions.cjs",
     "worker:actions:dev": "NODE_ENV=development tsx server/workers/action-rollup-worker.ts",
     "worker:outbox": "NODE_ENV=production node dist/worker-outbox.cjs",
+    "worker:stripe-reconciliation": "NODE_ENV=production node dist/worker-stripe-reconciliation.cjs",
+    "worker:stripe-reconciliation:dev": "NODE_ENV=development tsx server/workers/stripe-reconciliation-worker.ts",
     "worker:outbox:dev": "NODE_ENV=development tsx server/workers/outbox-worker.ts",
     "smoke:production": "tsx scripts/production-smoke-test.ts",
     "smoke:async-workflow": "tsx scripts/async-workflow-smoke-test.ts",
     "smoke:worker-resilience": "tsx scripts/worker-resilience-smoke.ts",
-    "db:migrations:repair": "node dist/repair-migration-history.cjs"
+    "db:migrations:repair": "node dist/repair-migration-history.cjs",
+    "db:migrations:preflight": "tsx scripts/migration-preflight.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.10.0",

@@ -463,9 +463,10 @@ function eligibilityAssessment(
       profile.ownershipAttributes.length > 0 &&
       !profile.ownershipAttributes.includes("prefer_not_to_say")
     ) {
-      score += 10;
+      // Voluntary ownership attributes never change ranking; they are only
+      // echoed so the user can search set-aside opportunities themselves.
       met.push(
-        "Voluntary ownership attributes can be used only to broaden opportunity searches.",
+        "Voluntary ownership attributes are used only to broaden opportunity searches and do not affect this ranking.",
       );
     }
     if (profile.certifications.length > 0) {
@@ -694,15 +695,9 @@ function preferenceScore(
   if (path.id === "crowdfunding_equity") {
     score += profile.equityWilling ? 25 : -50;
   }
-  if (
-    (path.id === "grants_non_dilutive" || path.id === "cdfi_microloan") &&
-    profile.demographicsConsent &&
-    profile.ownershipAttributes.length > 0 &&
-    !profile.ownershipAttributes.includes("prefer_not_to_say")
-  ) {
-    // Voluntary attributes can broaden discovery but can never lower a score.
-    score += 5;
-  }
+  // Ownership demographics are deliberately absent from scoring: ranking a
+  // credit-adjacent recommendation on protected attributes is not defensible
+  // under ECOA/Regulation B even when the adjustment is upward.
   return clamp(score);
 }
 

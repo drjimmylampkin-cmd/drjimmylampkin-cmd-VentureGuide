@@ -2,6 +2,7 @@
 import { resolve } from "node:path";
 import pg, { type PoolClient } from "pg";
 import {
+  classifyMigrationHistory,
   findMissingMigrations,
   readMigrationManifest,
   validateStripeEventsSchema,
@@ -75,8 +76,9 @@ async function readStripeEventsSchema(
     data_type: string;
     is_nullable: string;
     column_default: string | null;
+    character_maximum_length: number | null;
   }>(
-    `SELECT column_name, data_type, is_nullable, column_default
+    `SELECT column_name, data_type, is_nullable, column_default, character_maximum_length
      FROM information_schema.columns
      WHERE table_schema = 'public' AND table_name = 'stripe_events'
      ORDER BY ordinal_position`,
@@ -103,6 +105,7 @@ async function readStripeEventsSchema(
       dataType: column.data_type,
       isNullable: column.is_nullable,
       columnDefault: column.column_default,
+      characterMaximumLength: column.character_maximum_length,
     })),
     primaryKeyDefinitions: primaryKeys.rows.map((row) => row.definition),
     indexes: indexes.rows.map((index) => ({
@@ -157,6 +160,25 @@ async function main(): Promise<void> {
 
     const applied = await readAppliedMigrations(client);
     const missing = findMissingMigrations(manifest, applied);
+    const history = classifyMigrationHistory(manifest, applied);
+
+    if (history.rewritten.length > 0) {
+      throw new Error(
+        `Refusing repair because these migrations were rewritten after being applied: ${history.rewritten.map((migration) => migration.tag).join(", ")}`,
+      );
+    }
+
+    // Unrelated gaps are surfaced even when the requested tag is already
+    // recorded, so an "already-recorded" result cannot mask them.
+    const unexpectedGaps = history.historicalGaps.filter(
+      (migration) => migration.tag !== target.tag,
+    );
+    if (unexpectedGaps.length > 0) {
+      throw new Error(
+        `Refusing repair because other historical gaps require investigation: ${unexpectedGaps.map((migration) => migration.tag).join(", ")}`,
+      );
+    }
+
     if (!missing.some((migration) => migration.tag === target.tag)) {
       await client.query("ROLLBACK");
       transactionOpen = false;
@@ -166,6 +188,7 @@ async function main(): Promise<void> {
           mode: options.apply ? "apply" : "dry-run",
           tag: target.tag,
           status: "already-recorded",
+          pendingTailMigrations: history.pending.map((migration) => migration.tag),
         }),
       );
       return;
@@ -178,18 +201,6 @@ async function main(): Promise<void> {
     if (latestApplied < target.when) {
       throw new Error(
         `${target.tag} is a pending tail migration, not a historical gap. Run the normal migration job instead.`,
-      );
-    }
-
-    const historicalGaps = missing.filter(
-      (migration) => migration.when <= latestApplied,
-    );
-    const unexpectedGaps = historicalGaps.filter(
-      (migration) => migration.tag !== target.tag,
-    );
-    if (unexpectedGaps.length > 0) {
-      throw new Error(
-        `Refusing repair because other historical gaps require investigation: ${unexpectedGaps.map((migration) => migration.tag).join(", ")}`,
       );
     }
 
