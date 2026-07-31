@@ -36,8 +36,9 @@ describe("evidence-integrity contracts", () => {
     expect(migration).toMatch(/organization_business_plans_limit_reached/);
 
     const verifier = read("scripts/verify-entitlement-limits.ts");
-    expect(verifier).toMatch(/SAVEPOINT member_overflow/);
-    expect(verifier).toMatch(/SAVEPOINT plan_overflow/);
+    expect(verifier).toMatch(/SAVEPOINT \\${savepoint}/);
+    expect(verifier).toMatch(/"member_overflow"/);
+    expect(verifier).toMatch(/"plan_overflow"/);
   });
 
   it("does not advertise a commercial monthly AI allowance that is not plan-bound", () => {
