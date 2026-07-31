@@ -615,6 +615,8 @@ export const actionRollups = pgTable(
       .notNull(),
   },
   (table) => [
+    // 0017 declares this index NULLS NOT DISTINCT so the rollup upsert matches
+    // rows whose dimensions are NULL; this drizzle version cannot express that.
     uniqueIndex("action_rollups_unique_idx").on(
       table.bucketStart,
       table.bucketEnd,

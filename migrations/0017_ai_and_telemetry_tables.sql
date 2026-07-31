@@ -133,6 +133,10 @@ CREATE TABLE IF NOT EXISTS action_rollups (
   computed_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- NULLS NOT DISTINCT: every dimension below is nullable and the rollup engine
+-- always writes at least one NULL, so the default NULL-distinct semantics would
+-- make its ON CONFLICT arbiter never match and duplicate the bucket on every
+-- recompute.
 CREATE UNIQUE INDEX IF NOT EXISTS action_rollups_unique_idx
   ON action_rollups (
     bucket_start,
@@ -145,7 +149,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS action_rollups_unique_idx
     placement,
     campaign,
     destination_host
-  );
+  )
+  NULLS NOT DISTINCT;
 CREATE INDEX IF NOT EXISTS action_rollups_bucket_idx
   ON action_rollups (bucket_start, bucket_end);
 CREATE INDEX IF NOT EXISTS action_rollups_action_type_idx
@@ -163,3 +168,84 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
 TO ventureguide_app;
 
 GRANT USAGE, SELECT ON SEQUENCE ai_tutor_messages_id_seq TO ventureguide_app;
+
+-- Row-level security, matching 0013. Rows that belong to nobody (system AI runs,
+-- anonymous telemetry) stay writable, and queries that run without a
+-- request-scoped context (migrations, workers, admin aggregation) are unchanged;
+-- inside withTenantTransaction the runtime role only sees its own rows.
+
+ALTER TABLE ai_runs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ai_runs FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS ai_runs_tenant_isolation ON ai_runs;
+CREATE POLICY ai_runs_tenant_isolation ON ai_runs TO ventureguide_app
+  USING (
+    app_current_user_id() IS NULL
+    OR user_id IS NULL
+    OR user_id = app_current_user_id()
+  )
+  WITH CHECK (
+    app_current_user_id() IS NULL
+    OR user_id IS NULL
+    OR user_id = app_current_user_id()
+  );
+
+ALTER TABLE ai_tutor_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ai_tutor_sessions FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS ai_tutor_sessions_tenant_isolation ON ai_tutor_sessions;
+CREATE POLICY ai_tutor_sessions_tenant_isolation ON ai_tutor_sessions
+  TO ventureguide_app
+  USING (
+    app_current_user_id() IS NULL
+    OR user_id = app_current_user_id()
+  )
+  WITH CHECK (
+    app_current_user_id() IS NULL
+    OR user_id = app_current_user_id()
+  );
+
+-- Tutor messages inherit isolation from their session, like messages in 0013.
+ALTER TABLE ai_tutor_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ai_tutor_messages FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS ai_tutor_messages_tenant_isolation ON ai_tutor_messages;
+CREATE POLICY ai_tutor_messages_tenant_isolation ON ai_tutor_messages
+  TO ventureguide_app
+  USING (
+    app_current_user_id() IS NULL
+    OR session_id IN (
+      SELECT id FROM ai_tutor_sessions WHERE user_id = app_current_user_id()
+    )
+  )
+  WITH CHECK (
+    app_current_user_id() IS NULL
+    OR session_id IN (
+      SELECT id FROM ai_tutor_sessions WHERE user_id = app_current_user_id()
+    )
+  );
+
+DO $$
+DECLARE
+  target text;
+BEGIN
+  FOREACH target IN ARRAY ARRAY['action_events', 'outbound_link_events']
+  LOOP
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', target);
+    EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', target);
+    EXECUTE format('DROP POLICY IF EXISTS %I ON %I', target || '_tenant_isolation', target);
+    EXECUTE format(
+      'CREATE POLICY %I ON %I TO ventureguide_app
+         USING (
+           app_current_user_id() IS NULL
+           OR user_id IS NULL
+           OR user_id = app_current_user_id()
+         )
+         WITH CHECK (
+           app_current_user_id() IS NULL
+           OR user_id IS NULL
+           OR user_id = app_current_user_id()
+         )',
+      target || '_tenant_isolation',
+      target
+    );
+  END LOOP;
+END
+$$;
