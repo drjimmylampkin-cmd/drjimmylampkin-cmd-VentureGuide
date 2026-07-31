@@ -155,6 +155,7 @@ describe("agent registry — run", () => {
     });
 
     const result = await agentRegistry.tutor.run({
+      userId: "user_123",
       topic: "business_formation",
       skillLevel: "beginner",
       userMessage: "Where do I start?",
