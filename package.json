@@ -18,7 +18,7 @@
     "build": "tsx script/build.ts",
     "start": "NODE_ENV=production node dist/index.cjs",
     "check": "tsc",
-    "lint": "npm --prefix mobile ci --ignore-scripts --no-audit --no-fund && ESLINT_USE_FLAT_CONFIG=true node mobile/node_modules/eslint/bin/eslint.js --config mobile/eslint.config.js client server shared scripts tests e2e",
+    "lint": "npm --prefix mobile ci --ignore-scripts --no-audit --no-fund && node scripts/run-eslint.mjs",
     "lint:strict": "npm run lint -- --max-warnings=0",
     "test": "vitest run",
     "test:coverage": "npm install --no-save --package-lock=false --ignore-scripts @vitest/coverage-v8@4.1.4 && vitest run --coverage",
