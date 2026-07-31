@@ -21,7 +21,7 @@ let asyncJobId: string;
 const suffix = randomUUID().replaceAll("-", "").slice(0, 16);
 const username = `e2e_${suffix}`;
 const email = `${username}@example.test`;
-const password = "E2ePassword123";
+const password = "E2ePassw0rd!2026";
 
 test.describe.configure({ mode: "serial" });
 

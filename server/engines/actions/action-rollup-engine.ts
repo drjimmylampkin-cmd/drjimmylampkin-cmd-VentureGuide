@@ -64,10 +64,11 @@ export interface RollupComputeResult {
  * and upsert one row per (action_type, target_type, target_id, source,
  * placement, campaign, destination_host) combination.
  *
- * Postgres treats NULL as distinct under unique indexes, so we use a
- * raw INSERT ... ON CONFLICT DO UPDATE statement that matches on the
- * partial primary tuple via COALESCE — that way an "all-targets" rollup
- * row (most dimensions NULL) still upserts cleanly.
+ * An "all-targets" rollup row leaves most dimensions NULL, so
+ * action_rollups_unique_idx is declared NULLS NOT DISTINCT; under the default
+ * NULL-distinct semantics the ON CONFLICT arbiter below would never match and
+ * every recompute of a bucket would duplicate its rows instead of refreshing
+ * them.
  */
 export async function computeActionRollups(input: {
   granularity: RollupGranularity;

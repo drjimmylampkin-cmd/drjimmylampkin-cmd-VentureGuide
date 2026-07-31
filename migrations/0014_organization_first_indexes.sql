@@ -12,6 +12,3 @@ CREATE INDEX IF NOT EXISTS formation_filings_organization_created_idx
 CREATE INDEX IF NOT EXISTS jobs_eligible_idx
   ON jobs (next_attempt_at, created_at)
   WHERE status IN ('queued', 'running');
-
-CREATE INDEX IF NOT EXISTS ai_runs_user_created_idx
-  ON ai_runs (user_id, created_at DESC);

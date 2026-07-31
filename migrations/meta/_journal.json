@@ -20,6 +20,7 @@
     { "idx": 15, "version": "7", "when": 1785456060000, "tag": "0014_organization_first_indexes", "breakpoints": true },
     { "idx": 16, "version": "7", "when": 1785456120000, "tag": "0015_mfa_factor_version", "breakpoints": true },
     { "idx": 17, "version": "7", "when": 1785456180000, "tag": "0016_session_store", "breakpoints": true },
-    { "idx": 18, "version": "7", "when": 1785456240000, "tag": "0017_entitlement_limit_enforcement", "breakpoints": true }
+    { "idx": 18, "version": "7", "when": 1785456240000, "tag": "0017_entitlement_limit_enforcement", "breakpoints": true },
+    { "idx": 19, "version": "7", "when": 1785470400000, "tag": "0018_ai_and_telemetry_tables", "breakpoints": true }
   ]
 }

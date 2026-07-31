@@ -60,6 +60,39 @@ If the command reports a schema-attestation error, another historical gap, or a
 timestamp conflict, stop the release and investigate. The transaction is
 rolled back and no bookkeeping row is written.
 
+## One-off: `0014_organization_first_indexes` was rewritten
+
+`0014` originally ended with `CREATE INDEX ai_runs_user_created_idx ON ai_runs`,
+but no migration created `ai_runs`, so the migration Job could never complete on
+a database built from the journal. That statement moved to
+`0018_ai_and_telemetry_tables`, which changes the file hash of `0014`.
+
+Only a database whose `ai_runs` table came from `drizzle-kit push` can have
+applied `0014` successfully. On such a database `npm run db:migrations:preflight`
+now reports `0014_organization_first_indexes` under `rewritten`, and both startup
+verification and the preflight exit non-zero.
+
+Confirm the divergence is only this move — `ai_runs_user_created_idx` already
+exists and the rest of `0014` is unchanged:
+
+```sql
+SELECT indexdef FROM pg_indexes WHERE indexname = 'ai_runs_user_created_idx';
+```
+
+Then delete the stale `0014` bookkeeping row inside a transaction so the
+migration Job re-applies the shortened file (every statement in it is
+`CREATE INDEX IF NOT EXISTS`, so re-applying is a no-op):
+
+```sql
+BEGIN;
+DELETE FROM drizzle.__drizzle_migrations WHERE created_at = 1785456060000;
+COMMIT;
+```
+
+Re-run the preflight; `rewritten` must be empty and `0014` must appear under
+`pending` before the migration Job runs. Databases that never applied `0014`
+need nothing.
+
 ## Add the production security secrets
 
 Generate three independent values. Never reuse the session secret as either
