@@ -47,13 +47,16 @@ vi.mock("../server/services/ai-run.service", () => ({
 }));
 
 const requireAdminMock = vi.fn();
+const requireAuthMock = vi.fn();
 vi.mock("../server/middleware/auth", () => ({
   requireAdminOrDeveloper: (req: any, res: any, next: any) =>
     requireAdminMock(req, res, next),
+  requireAuth: (req: any, res: any, next: any) =>
+    requireAuthMock(req, res, next),
 }));
 
 vi.mock("../server/routes/auth", () => ({
-  getSessionUserId: () => null,
+  getSessionUserId: () => "user_123",
 }));
 
 import { agentRegistry } from "../server/agents/agent-registry";
@@ -81,6 +84,7 @@ describe("AI agent routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     requireAdminMock.mockImplementation((_req, _res, next) => next());
+    requireAuthMock.mockImplementation((_req, _res, next) => next());
   });
 
   it("GET /api/ai/agents lists the registered agents", async () => {
@@ -112,6 +116,7 @@ describe("AI agent routes", () => {
     expect(response.body.data.agent).toBe("naming");
     expect(vi.mocked(agentRegistry.naming.run)).toHaveBeenCalledWith({
       industry: "software",
+      userId: "user_123",
     });
   });
 
@@ -137,6 +142,17 @@ describe("AI agent routes", () => {
     expect(response.status).toBe(500);
     expect(response.body.data.success).toBe(false);
     expect(response.body.data.error).toMatch(/non-JSON/);
+  });
+
+  it("requires authentication for user-facing agent execution", async () => {
+    requireAuthMock.mockImplementationOnce((_req, res) =>
+      res.status(401).json({ error: "Authentication required" }),
+    );
+    const response = await request(buildApp())
+      .post("/api/ai/agents/tutor/run")
+      .send({ input: { topic: "business_formation", userMessage: "hello" } });
+    expect(response.status).toBe(401);
+    expect(vi.mocked(agentRegistry.tutor.run)).not.toHaveBeenCalled();
   });
 
   it("POST /api/ai/agents/funding_refresh/run requires admin/developer", async () => {
