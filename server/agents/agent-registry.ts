@@ -90,16 +90,21 @@ export const agentRegistry: Record<AiAgentName, AgentDefinition> = {
     async run(input) {
       return timed("tutor", async () => {
         const payload = input as {
+          userId?: string;
           topic?: string;
           skillLevel?: string;
           goal?: string;
           history?: Array<{ role: "user" | "assistant"; content: string }>;
           userMessage?: string;
         };
+        if (!payload.userId) {
+          throw new Error("Tutor agent requires an authenticated user identity.");
+        }
         if (!payload.topic || !payload.userMessage) {
           throw new Error("Tutor agent requires topic and userMessage.");
         }
         const result = await generateTutorReply({
+          userId: payload.userId,
           topic: payload.topic,
           skillLevel: payload.skillLevel ?? "beginner",
           goal: payload.goal,
