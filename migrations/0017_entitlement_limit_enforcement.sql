@@ -43,6 +43,17 @@ BEGIN
     )
   );
 
+  -- An INSERT ... ON CONFLICT that targets an existing membership changes no
+  -- usage. The advisory lock makes this check safe against concurrent inserts.
+  IF TG_TABLE_NAME = 'organization_members' AND EXISTS (
+    SELECT 1
+    FROM organization_members
+    WHERE organization_id = NEW.organization_id
+      AND user_id = NEW.user_id
+  ) THEN
+    RETURN NEW;
+  END IF;
+
   SELECT limits ->> limit_key
   INTO configured_value
   FROM organization_entitlements
