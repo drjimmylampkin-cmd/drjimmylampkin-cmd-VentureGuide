@@ -13,3 +13,7 @@ coverage/
 !*.tfvars.example
 crash.log
 
+
+test-results/
+playwright-report/
+migration-artifacts/

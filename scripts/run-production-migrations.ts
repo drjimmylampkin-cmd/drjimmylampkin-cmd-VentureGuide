@@ -2,7 +2,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { applyPendingMigrations, verifyProductionSchema } from "../server/lib/migrations";
-import { pool } from "../server/db";
+import { endPrivilegedPool, pool } from "../server/db";
 
 async function main(): Promise<void> {
   const releaseSha = process.env.RELEASE_SHA ?? process.env.GITHUB_SHA ?? "unknown";
@@ -34,6 +34,7 @@ async function main(): Promise<void> {
     "utf8",
   );
   console.log(JSON.stringify(artifact));
+  await endPrivilegedPool();
   await pool.end();
   if (status === "failed") process.exit(1);
 }

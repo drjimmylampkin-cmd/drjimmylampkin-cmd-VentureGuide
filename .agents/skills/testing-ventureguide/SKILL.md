@@ -200,6 +200,96 @@ For an admin ops smoke test, verify:
 
 For ownership or RBAC checks with no safe user-facing UI path, use authenticated API requests against the local app with separate seeded users. Log in as the unauthorized user, send the protected request with that user’s cookie, and record the exact status/body. For conversation ownership, the expected non-owner response is `404 {"error":"Conversation not found"}`.
 
+## Production-shaped runtime (strict env validation)
+
+`NODE_ENV=production` enforces the contract in `tests/helpers/production-env.ts` (`VALID_PRODUCTION_ENV`). Common trip-ups:
+
+- `SESSION_SECRET` / `AUTH_TOKEN_PEPPER` / `MFA_ENCRYPTION_KEY` have minimum lengths — use long throwaway strings.
+- `REDIS_URL` must be `rediss://` (TLS) with a **non-loopback** host. Run Redis with a self-signed cert in Docker, give it a network alias (e.g. `cache.internal`), and point `NODE_EXTRA_CA_CERTS` at the cert.
+- Keep `FEATURE_LIVE_FILINGS`, `FEATURE_PRODUCTION_ML`, `FEATURE_AUTONOMOUS_AGENTS`, `FEATURE_COMPLEX_ORGANIZATIONS` set to `false` unless a test explicitly needs them.
+
+**Windows:** older revisions called `httpServer.listen({ reusePort: true })`, which throws `listen ENOTSUP` on Windows. Current code guards this with `reusePort: process.platform !== "win32"`, so `node dist/index.cjs` starts natively on Windows Server. If you hit `ENOTSUP` on an older branch, run the built server in a Linux container instead of debugging the host.
+
+## Migration verification against a genuinely empty database
+
+`npm run db:push` hides migration-ordering bugs. To test what a greenfield deploy actually does, always create a brand-new database and run the compiled migrator:
+
+```powershell
+docker exec vg-pg psql -U postgres -c "DROP DATABASE IF EXISTS vgfresh;"
+docker exec vg-pg psql -U postgres -c "CREATE DATABASE vgfresh;"
+# assert 0 tables first
+docker exec vg-pg psql -U postgres -d vgfresh -t -A -c "select count(*) from pg_tables where schemaname='public'"
+$env:DATABASE_URL="postgres://postgres:postgres@127.0.0.1:15432/vgfresh"; node dist/migrate.cjs
+npx tsx scripts/migration-preflight.ts   # expect ok:true, pending/historicalGaps/rewritten all []
+```
+
+Migrations run in a transaction, so a single bad statement rolls back to **zero** tables — the failure mode looks like "nothing happened".
+
+Then diff the declared schema against reality; a table can exist in `shared/schema.ts` yet never be created by any migration (this has happened for `ai_runs`, `action_events`, `action_rollups`, `ai_tutor_sessions`, `ai_tutor_messages`, `outbound_link_events`):
+
+```powershell
+$names=@(); foreach($f in Get-ChildItem shared\*.ts){ $t=Get-Content $f.FullName -Raw
+  foreach($m in [regex]::Matches($t,'pgTable\(\s*"([A-Za-z_]+)"')){ $names+=$m.Groups[1].Value } }
+# compare $names against: select tablename from pg_tables where schemaname='public'
+```
+
+Also worth asserting directly in `pg_catalog`: expected indexes exist, `indnullsnotdistinct` on unique rollup indexes, and `relrowsecurity`/`relforcerowsecurity` plus `pg_policies` rows for RLS tables.
+
+**RLS coverage caveat:** policies are written `TO ventureguide_app`, but the app normally connects as the DB owner (`select current_user` → `postgres`) and `ventureguide_app` is `NOLOGIN`. So RLS can only be verified structurally unless you deliberately grant login to that role. Say so explicitly in the report rather than implying the predicates were exercised.
+
+## Seeding an admin (bootstrap + mandatory MFA)
+
+A DB built purely from migrations contains **no users**, so seed via the bootstrap script rather than assuming an account exists:
+
+```powershell
+$env:BOOTSTRAP_ADMIN_USERNAME="admin187"      # must be lowercase [a-z0-9_]{3,50}
+$env:BOOTSTRAP_ADMIN_EMAIL="admin187@example.com"
+$env:BOOTSTRAP_BASE_URL="https://localhost:5443"   # must be HTTPS
+node dist/bootstrap-admin.cjs
+```
+
+It prints an `invitationUrl`; open it, set the password, and continue. Notes:
+
+- **Password policy is ≥12 chars with upper/lower/digit/symbol.** User-supplied passwords shorter than 12 will be rejected — use a policy-valid disposable password on your throwaway DB and flag the mismatch to the lead instead of fighting the form.
+- In production mode, admin/developer roles **must** enroll TOTP MFA (`mfaRequiredForRole`), so you land on `/mfa-setup?next=%2Fadmin`.
+- Do **not** OCR the secret off the screen — a single mis-read character wastes a cycle. Decrypt the pending secret straight from the DB: `mfa_factors.secret_ciphertext` is AES-256-GCM with the key = SHA-256 of `MFA_ENCRYPTION_KEY`. Then generate the 6-digit code (HMAC-SHA1, 30s counter). Codes accept ±1 time step.
+
+## Telemetry / action-event verification
+
+The pricing CTA and footer links are fire-and-forget (`trackAction` in `client/src/lib/actions.ts` → `POST /api/actions/track`, which returns `202` on a non-blocking tracking failure). **The UI looks identical whether tracking works or not**, so never assert on the UI alone — query the table:
+
+```sql
+select action_type, target_type, source, placement, path, (user_id is null) as anonymous
+from action_events order by created_at desc limit 5;
+select * from outbound_link_events order by created_at desc limit 5;
+```
+
+and grep the server log for `Failed query: insert into "action_events"`.
+
+Gotcha: the pricing **Upgrade to Pro** CTA is disabled for users who already have Pro (an admin does), so log out and click it anonymously — `trackAction` fires before the `/register` redirect. Footer outbound links (`/api/actions/outbound`, 302) cover the authenticated case.
+
+For rollups, call the worker twice and assert the row count is unchanged while `computed_at` advances (this is what `NULLS NOT DISTINCT` on `action_rollups_unique_idx` guarantees):
+
+```powershell
+npx tsx -e "import('./server/workers/action-rollup-worker').then(async m => { await m.runActionRollupOnce(); process.exit(0); })"
+```
+
+## Proving admin aggregation endpoints are not silently empty
+
+`GET /api/admin/ai/costs` returns zeros when there are no `ai_runs` — indistinguishable from RLS filtering or a wrong table. Seed deterministic rows (include one with `user_id IS NULL` and one owned by the logged-in admin) with a priced model such as `gpt-4o-mini` (`$0.00015`/1K prompt, `$0.0006`/1K completion) and check the arithmetic matches exactly. Apply the same "seed then assert exact numbers" tactic to any admin summary endpoint.
+
+## Windows browser-automation gotchas
+
+- Typing a URL into the Chrome omnibox often gets hijacked into a Google search. Open pages with `Start-Process chrome.exe -ArgumentList "<url>"` instead.
+- Synthetic `type` drops characters (notably `!`, `#`, and sometimes leading capitals — "Harborline Logistics" arrived as "arborline ogistics"). Use `Set-Clipboard` + `ctrl+v`, and always screenshot the field before submitting.
+- POST-only admin endpoints can't be exercised from the address bar; drive the underlying worker/service via `npx tsx -e` instead of forging authenticated curl requests.
+
+## Known non-obvious app behaviors
+
+- Signup returns `503 EMAIL_DELIVERY_UNAVAILABLE` (and creates **no** user row) whenever `EMAIL_DELIVERY_WEBHOOK_URL` is unset. This blocks `npm run e2e:production` at test 1 of 8 — the other 7 never run. Report it as an environment limitation, and don't burn time registering through the UI.
+- `Save funding profile` calls `financingProfileSchema.parse(profile)` inside the mutation function, so an incomplete profile throws **before any request is sent and with no visible error**. If no `POST /api/user/funding-profile` appears in the log, the form is silently invalid — fill the profile completely before expecting ranked recommendations.
+- `/funding` is a Pro-gated route; a non-Pro user is redirected.
+
 ## Reporting
 
 - Lead with constraints and anything untested due to missing secrets/provider access.

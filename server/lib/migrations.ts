@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { db, pool } from "../db";
+import { getPrivilegedDb, getPrivilegedPool, pool } from "../db";
 import {
   migrationHistoryError,
   readMigrationManifest,
@@ -75,12 +75,13 @@ export async function applyPendingMigrations(
   }
 
   const start = Date.now();
-  const client = await pool.connect();
+  // DDL runs as the connection owner: the runtime role has no schema privileges.
+  const client = await getPrivilegedPool().connect();
   try {
     await client.query(
       "SELECT pg_advisory_lock(hashtext('ventureguide.schema.migrations'))",
     );
-    await migrate(db, { migrationsFolder: folder });
+    await migrate(getPrivilegedDb(), { migrationsFolder: folder });
     await verifyProductionSchema();
     captureMessage("info", "migrations", "Drizzle migrations applied", {
       durationMs: Date.now() - start,

@@ -17,8 +17,15 @@ Store production values in the protected GitHub `production` Environment and a m
 | `LOG_FORMAT` | `json` |
 | `RELEASE_SHA` | Full or unambiguous Git commit SHA for the deployed release |
 | `RUN_MIGRATIONS_IN_APP` | absent or `false` |
+| `DATABASE_RUNTIME_ROLE` | absent (see below) |
 
 `AUTH_TOKEN_PEPPER` and `MFA_ENCRYPTION_KEY` are required production controls, not optional enhancements. They must not reuse the session secret or each other.
+
+## Runtime database role
+
+`DATABASE_RUNTIME_ROLE` names a bare PostgreSQL role that request-serving connections assume through the connection startup packet, so the `FORCE ROW LEVEL SECURITY` policies from `0013_tenant_isolation_rls` and `0018_ai_and_telemetry_tables` are evaluated instead of being bypassed by the table owner. `0019_runtime_role_grants` gives `ventureguide_app` the privileges startup and the session store need. Schema migrations and `npm run bootstrap:admin` keep the owner's privileges through a separate pool, so the migration Job is unaffected.
+
+Leave it unset for now. Only request paths that run inside `withTenantTransaction` set `app.current_user_id`, so routes that query outside it (for example `POST /api/business-plans`) are correctly filtered to nothing while the role is active. Enable it only after request tenant context is propagated to every pooled query, and verify a tenant-positive and a cross-tenant-negative request against staging first.
 
 `DEFAULT_USERS_PASSWORD` must be absent. Create the first administrator once through `npm run bootstrap:admin`.
 
