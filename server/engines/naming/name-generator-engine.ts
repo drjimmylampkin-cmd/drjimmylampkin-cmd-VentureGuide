@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { generateAiText } from "../ai/ai-gateway";
+import { generateLLMText } from "../../llm/llm-gateway";
 import type { AiProvenance } from "@shared/ai-provenance";
 
 export const nameGeneratorInputSchema = z.object({
@@ -117,14 +117,18 @@ export function filterNameSuggestions(
 export async function generateBusinessNames(input: {
   data: NameGeneratorInput;
   isPro: boolean;
+  userId?: string;
 }): Promise<NameGenerationResult> {
-  const aiResult = await generateAiText({
+  const aiResult = await generateLLMText({
     purpose: "business_naming",
-    system: NAME_GENERATOR_PROMPT,
-    user: buildUserPrompt(input.data, input.isPro),
+    messages: [
+      { role: "system", content: NAME_GENERATOR_PROMPT },
+      { role: "user", content: buildUserPrompt(input.data, input.isPro) },
+    ],
     temperature: 0.8,
     maxTokens: 1500,
     requireLive: true,
+    userId: input.userId,
   });
 
   if (aiResult.provenance.aiMode !== "live" || !aiResult.text) {

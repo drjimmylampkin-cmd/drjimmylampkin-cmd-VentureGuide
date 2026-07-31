@@ -55,6 +55,7 @@ describe("tutor engine — generateTutorReply", () => {
     });
 
     const result = await generateTutorReply({
+      userId: "user-1",
       topic: "business_formation",
       skillLevel: "beginner",
       history: [],
@@ -64,6 +65,7 @@ describe("tutor engine — generateTutorReply", () => {
     expect(result.text).toBe("Hi! Ready to start?");
     const call = vi.mocked(generateLLMText).mock.calls[0][0];
     expect(call.purpose).toBe("tutor");
+    expect(call.userId).toBe("user-1");
     expect(call.messages[0].role).toBe("system");
     expect(call.messages.at(-1)).toEqual({
       role: "user",
@@ -92,6 +94,7 @@ describe("tutor engine — generateTutorReply", () => {
     }));
 
     await generateTutorReply({
+      userId: "user-1",
       topic: "compliance",
       skillLevel: "intermediate",
       history,

@@ -10,7 +10,6 @@ export interface OrganizationEntitlements {
 export interface OrganizationLimits {
   members: number;
   businessPlans: number;
-  monthlyAiRuns: number;
 }
 
 /**
@@ -21,7 +20,6 @@ export interface OrganizationLimits {
 export const FREE_PLAN_LIMITS: OrganizationLimits = {
   members: 3,
   businessPlans: 10,
-  monthlyAiRuns: 100,
 };
 
 export const FREE_PLAN_FEATURES: Record<string, boolean> = {
@@ -94,7 +92,6 @@ export async function getOrganizationEntitlements(
     limits: {
       members: readLimit(row.limits, "members"),
       businessPlans: readLimit(row.limits, "businessPlans"),
-      monthlyAiRuns: readLimit(row.limits, "monthlyAiRuns"),
     },
   };
 }
@@ -111,6 +108,32 @@ export interface LimitDecision {
  */
 export function evaluateLimit(used: number, limit: number): LimitDecision {
   return { allowed: used < limit, limit, used };
+}
+
+export type OrganizationLimitKind = "members" | "businessPlans";
+
+const LIMIT_ERROR_MARKERS: Record<OrganizationLimitKind, string> = {
+  members: "organization_members_limit_reached",
+  businessPlans: "organization_business_plans_limit_reached",
+};
+
+/**
+ * Translate the database trigger's stable error marker without treating other
+ * PostgreSQL failures as entitlement conflicts.
+ */
+export function organizationLimitViolationKind(
+  error: unknown,
+): OrganizationLimitKind | null {
+  const candidate = error as { code?: unknown; message?: unknown };
+  if (candidate.code !== "P0001" || typeof candidate.message !== "string") {
+    return null;
+  }
+  for (const [kind, marker] of Object.entries(LIMIT_ERROR_MARKERS)) {
+    if (candidate.message.includes(marker)) {
+      return kind as OrganizationLimitKind;
+    }
+  }
+  return null;
 }
 
 /**
@@ -166,23 +189,3 @@ export async function countOrganizationBusinessPlans(
   return Number(result.rows[0]?.value ?? 0);
 }
 
-/**
- * AI runs consumed by every member of an organization in the current calendar
- * month. `ai_runs` has no organization column, so membership is joined instead.
- */
-export async function countOrganizationMonthlyAiRuns(
-  organizationId: string,
-  client: Pick<PoolClient, "query"> = pool,
-): Promise<number> {
-  const result = await client.query<{ value: number }>(
-    `
-      SELECT count(*)::int AS value
-      FROM ai_runs AS run
-      JOIN organization_members AS membership ON membership.user_id = run.user_id
-      WHERE membership.organization_id = $1
-        AND run.created_at >= date_trunc('month', now())
-    `,
-    [organizationId],
-  );
-  return Number(result.rows[0]?.value ?? 0);
-}

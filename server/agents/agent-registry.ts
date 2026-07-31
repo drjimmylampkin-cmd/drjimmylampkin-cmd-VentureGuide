@@ -69,10 +69,18 @@ export const agentRegistry: Record<AiAgentName, AgentDefinition> = {
         const parsed = nameGeneratorInputSchema.parse(
           (input as { data?: unknown } | undefined)?.data ?? input,
         );
-        const isPro = Boolean(
-          (input as { isPro?: boolean } | undefined)?.isPro,
-        );
-        const data = await generateBusinessNames({ data: parsed, isPro });
+        const payload = input as
+          | { isPro?: boolean; userId?: string }
+          | undefined;
+        const isPro = Boolean(payload?.isPro);
+        if (!payload?.userId) {
+          throw new Error("Naming agent requires an authenticated user.");
+        }
+        const data = await generateBusinessNames({
+          data: parsed,
+          isPro,
+          userId: payload.userId,
+        });
         return {
           data,
           warnings: data.warnings,
@@ -95,11 +103,16 @@ export const agentRegistry: Record<AiAgentName, AgentDefinition> = {
           goal?: string;
           history?: Array<{ role: "user" | "assistant"; content: string }>;
           userMessage?: string;
+          userId?: string;
         };
         if (!payload.topic || !payload.userMessage) {
           throw new Error("Tutor agent requires topic and userMessage.");
         }
+        if (!payload.userId) {
+          throw new Error("Tutor agent requires an authenticated user.");
+        }
         const result = await generateTutorReply({
+          userId: payload.userId,
           topic: payload.topic,
           skillLevel: payload.skillLevel ?? "beginner",
           goal: payload.goal,

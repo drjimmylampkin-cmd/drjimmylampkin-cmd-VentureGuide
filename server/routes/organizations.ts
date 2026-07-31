@@ -12,6 +12,7 @@ import {
   FREE_PLAN_LIMITS,
   getOrganizationEntitlements,
   lockOrganization,
+  organizationLimitViolationKind,
 } from "../services/organization-entitlements.service";
 
 const createOrganizationSchema = z.object({
@@ -255,9 +256,11 @@ export function registerOrganizationRoutes(app: Express): void {
         return res.status(400).json({ error: "Invalid member", details: parsed.error.flatten() });
       }
 
-      const outcome = await withOrganizationLock<HandlerResult>(
-        organizationId,
-        async (client) => {
+      let outcome: HandlerResult | "organization-not-found";
+      try {
+        outcome = await withOrganizationLock<HandlerResult>(
+          organizationId,
+          async (client) => {
           const actorRole = await membershipRole(currentUserId, organizationId, client);
           if (!hasRole(actorRole, ["owner", "admin"])) return FORBIDDEN;
           if (parsed.data.role === "owner" && actorRole !== "owner") {
@@ -306,9 +309,22 @@ export function registerOrganizationRoutes(app: Express): void {
             `,
             [organizationId, targetUserId, parsed.data.role],
           );
-          return { status: 201, body: { ok: true, data: { member: result.rows[0] } } };
-        },
-      );
+            return {
+              status: 201,
+              body: { ok: true, data: { member: result.rows[0] } },
+            };
+          },
+        );
+      } catch (error) {
+        if (organizationLimitViolationKind(error) !== "members") throw error;
+        const entitlements = await getOrganizationEntitlements(organizationId);
+        const used = await countOrganizationMembers(organizationId);
+        return res.status(409).json({
+          error: `The ${entitlements.plan} plan allows ${entitlements.limits.members} organization members.`,
+          limit: entitlements.limits.members,
+          used,
+        });
+      }
 
       return send(res, outcome);
     },
