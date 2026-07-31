@@ -9,7 +9,7 @@ import { agentRegistry, listAgents } from "../agents/agent-registry";
 import { asyncHandler } from "../lib/async-handler";
 import { sendOk } from "../lib/api-response";
 import { validateBody } from "../middleware/validate";
-import { requireAdminOrDeveloper } from "../middleware/auth";
+import { requireAdminOrDeveloper, requireAuth } from "../middleware/auth";
 import { recordAiRun } from "../services/ai-run.service";
 import { getSessionUserId } from "./auth";
 
@@ -23,8 +23,9 @@ async function runAgentAndRecord(
   res: Response,
 ): Promise<void> {
   const agent = agentRegistry[agentName];
-  const result = await agent.run(req.body.input);
   const userId = getSessionUserId(req);
+  if (!userId) throw new Error("Authenticated agent execution requires a user identity.");
+  const result = await agent.run({ ...req.body.input, userId });
 
   await recordAiRun({
     userId,
@@ -70,6 +71,7 @@ export function registerAiAgentRoutes(app: Express): void {
 
   app.post(
     "/api/ai/agents/naming/run",
+    requireAuth,
     validateBody(aiAgentRunSchema),
     asyncHandler(async (req: Request, res: Response) => {
       await runAgentAndRecord("naming", req, res);
@@ -78,6 +80,7 @@ export function registerAiAgentRoutes(app: Express): void {
 
   app.post(
     "/api/ai/agents/tutor/run",
+    requireAuth,
     validateBody(aiAgentRunSchema),
     asyncHandler(async (req: Request, res: Response) => {
       await runAgentAndRecord("tutor", req, res);
@@ -121,7 +124,12 @@ export function registerAiAgentRoutes(app: Express): void {
           if (req.body.stopOnError) break;
           continue;
         }
-        const result = await agent.run(req.body.inputs[agentName] ?? {});
+        const userId = getSessionUserId(req);
+        if (!userId) throw new Error("Authenticated agent execution requires a user identity.");
+        const result = await agent.run({
+          ...(req.body.inputs[agentName] ?? {}),
+          userId,
+        });
         results.push(result);
         if (!result.success && req.body.stopOnError) break;
       }
