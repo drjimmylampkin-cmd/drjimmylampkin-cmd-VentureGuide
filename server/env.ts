@@ -29,6 +29,13 @@ const envSchema = z.object({
     .default("development"),
   PORT: portNumber,
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
+  DATABASE_RUNTIME_ROLE: z
+    .string()
+    .regex(
+      /^[A-Za-z_][A-Za-z0-9_$]*$/,
+      "DATABASE_RUNTIME_ROLE must be a bare PostgreSQL role name",
+    )
+    .optional(),
   SESSION_SECRET: optionalString,
   AUTH_TOKEN_PEPPER: optionalString,
   MFA_ENCRYPTION_KEY: optionalString,

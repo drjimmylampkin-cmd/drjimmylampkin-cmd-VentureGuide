@@ -13,6 +13,27 @@ const pool = new Pool({
   connectionTimeoutMillis: 5_000,
 });
 
+/**
+ * When set, every pooled connection switches to a least-privilege role before
+ * the application uses it, so the FORCE ROW LEVEL SECURITY policies added in
+ * 0013/0017 are actually evaluated — a table owner bypasses them otherwise.
+ * The role name is validated as a bare identifier by the env schema and quoted
+ * here because SET ROLE takes no bind parameters.
+ *
+ * Prerequisite before enabling: every request path that touches tenant data
+ * must run inside withTenantTransaction, otherwise the policies see no
+ * app.current_user_id and correctly return nothing.
+ */
+const runtimeRole = runtimeEnv.DATABASE_RUNTIME_ROLE;
+if (runtimeRole) {
+  pool.on("connect", (client) => {
+    // pg queues per client, so this runs before any application query.
+    client.query(`SET ROLE "${runtimeRole}"`).catch((error: unknown) => {
+      client.emit("error", error as Error);
+    });
+  });
+}
+
 export const db = drizzle(pool, { schema });
 export { pool };
 

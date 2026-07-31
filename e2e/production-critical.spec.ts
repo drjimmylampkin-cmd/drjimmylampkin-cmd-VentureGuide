@@ -5,13 +5,29 @@ import {
   type APIRequestContext,
 } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { totp } from "./totp";
 
-const baseURL = process.env.E2E_BASE_URL ?? `http://127.0.0.1:${process.env.E2E_PORT ?? 5000}`;
+// Must match playwright.production.config.ts: the harness fronts the built
+// server with a TLS terminator so Secure session cookies are usable.
+const baseURL =
+  process.env.E2E_BASE_URL ??
+  `https://127.0.0.1:${process.env.E2E_TLS_PORT ?? 5443}`;
 const origin = new URL(baseURL).origin;
 const adminUsername = process.env.E2E_ADMIN_USERNAME ?? "admin787";
 const adminPassword = process.env.E2E_ADMIN_PASSWORD ?? "CiAdminPassword123";
 const expectLiveAi = process.env.E2E_EXPECT_LIVE_AI === "true";
 const stripeLive = process.env.E2E_STRIPE_LIVE === "true";
+
+/**
+ * The production build issues Secure session cookies, which express-session
+ * only sets when the request is seen as HTTPS. Deployments terminate TLS at a
+ * proxy; the harness reproduces that hop with the forwarded header rather than
+ * relaxing the cookie, so the suite exercises the real production settings.
+ */
+const forwardedHeaders =
+  new URL(baseURL).protocol === "https:"
+    ? {}
+    : { "X-Forwarded-Proto": "https" };
 
 let userApi: APIRequestContext;
 let adminApi: APIRequestContext;
@@ -28,20 +44,110 @@ test.describe.configure({ mode: "serial" });
 test.beforeAll(async () => {
   userApi = await playwrightRequest.newContext({
     baseURL,
-    extraHTTPHeaders: { Origin: origin },
+    extraHTTPHeaders: { Origin: origin, ...forwardedHeaders },
+    ignoreHTTPSErrors: true,
   });
   adminApi = await playwrightRequest.newContext({
     baseURL,
-    extraHTTPHeaders: { Origin: origin },
+    extraHTTPHeaders: { Origin: origin, ...forwardedHeaders },
+    ignoreHTTPSErrors: true,
   });
+
+  // Formation, wizard and funding sit behind requireProAccess, so the
+  // registered free account cannot reach them; the staff account carries the
+  // paid entitlement without stubbing the gate out.
+  await signInAdmin();
 });
+
+/**
+ * Staff roles must present a verified TOTP factor, so the suite either answers
+ * the login challenge with the configured secret or completes enrollment the
+ * way an operator would on first sign-in.
+ */
+async function signInAdmin(): Promise<void> {
+  let secret = process.env.E2E_ADMIN_TOTP_SECRET?.trim() ?? "";
+
+  const login = await adminApi.post("/api/auth/login", {
+    data: { username: adminUsername, password: adminPassword },
+  });
+
+  if (login.status() === 202) {
+    const { challengeToken } = await login.json();
+    expect(
+      secret,
+      "E2E_ADMIN_TOTP_SECRET is required for an enrolled admin",
+    ).not.toBe("");
+    const verified = await adminApi.post("/api/auth/mfa/verify-login", {
+      data: { challengeToken, code: totp(secret) },
+    });
+    expect(verified.ok()).toBe(true);
+    return;
+  }
+
+  expect(login.ok()).toBe(true);
+  if ((await login.json()).mfaEnrollmentRequired !== true) return;
+
+  const enrollment = await adminApi.post("/api/auth/mfa/enroll");
+  expect(enrollment.ok()).toBe(true);
+  secret = (await enrollment.json()).secret;
+  expect(secret).toBeTruthy();
+
+  const enrolled = await adminApi.post("/api/auth/mfa/verify-enrollment", {
+    data: { code: totp(secret) },
+  });
+  expect(enrolled.ok()).toBe(true);
+}
 
 test.afterAll(async () => {
   await userApi.dispose();
   await adminApi.dispose();
 });
 
-test("registration and login persist authenticated sessions", async () => {
+/**
+ * Delivery endpoint the harness points EMAIL_DELIVERY_WEBHOOK_URL at; its
+ * /messages endpoint is the suite's mailbox. Login is refused until the address
+ * is verified, so the token has to come from a real delivered message.
+ */
+const emailSinkUrl =
+  process.env.E2E_EMAIL_SINK_URL ??
+  `http://127.0.0.1:${process.env.E2E_EMAIL_SINK_PORT ?? 5099}`;
+
+async function readVerificationToken(recipient: string): Promise<string> {
+  const mailbox = await playwrightRequest.newContext();
+  try {
+    let token = "";
+    await expect
+      .poll(
+        async () => {
+          const response = await mailbox.get(`${emailSinkUrl}/messages`);
+          if (!response.ok()) return "";
+          const { messages } = (await response.json()) as {
+            messages: Array<{
+              email?: string;
+              type?: string;
+              metadata?: { verificationUrl?: string };
+            }>;
+          };
+          const delivered = messages.find(
+            (message) =>
+              message.email === recipient &&
+              message.type === "email_verification",
+          );
+          const url = delivered?.metadata?.verificationUrl;
+          token = url ? (new URL(url).searchParams.get("token") ?? "") : "";
+          return token;
+        },
+        { timeout: 30_000, intervals: [500, 1000, 2000] },
+      )
+      .not.toBe("");
+    return token;
+  } finally {
+    await mailbox.dispose();
+  }
+}
+
+test("registration verifies by email and then persists an authenticated session", async () => {
+  test.setTimeout(90_000);
   const registration = await userApi.post("/api/auth/register", {
     data: { username, email, password },
   });
@@ -50,18 +156,27 @@ test("registration and login persist authenticated sessions", async () => {
   expect(body.success).toBe(true);
   expect(body.user.username).toBe(username);
 
-  const session = await userApi.get("/api/auth/me");
-  expect(session.ok()).toBe(true);
-
-  const freshLogin = await playwrightRequest.newContext({
-    baseURL,
-    extraHTTPHeaders: { Origin: origin },
+  // Unverified accounts must not hold a session or be able to log in.
+  expect((await userApi.get("/api/auth/me")).status()).toBe(401);
+  const premature = await userApi.post("/api/auth/login", {
+    data: { username: email, password },
   });
-  const login = await freshLogin.post("/api/auth/login", {
+  expect(premature.status()).toBe(403);
+
+  const token = await readVerificationToken(email);
+  const verified = await userApi.get(
+    `/api/auth/verify-email?token=${encodeURIComponent(token)}`,
+  );
+  expect(verified.ok()).toBe(true);
+
+  const login = await userApi.post("/api/auth/login", {
     data: { username: email, password },
   });
   expect(login.ok()).toBe(true);
-  await freshLogin.dispose();
+
+  const session = await userApi.get("/api/auth/me");
+  expect(session.ok()).toBe(true);
+  expect((await session.json()).user.username).toBe(username);
 });
 
 test("password reset does not disclose whether an account exists", async () => {
@@ -73,7 +188,7 @@ test("password reset does not disclose whether an account exists", async () => {
 });
 
 test("formation plan and business-plan scoring persist", async () => {
-  const formation = await userApi.post("/api/formation/plan", {
+  const formation = await adminApi.post("/api/formation/plan", {
     data: {
       businessName: "VentureGuide E2E LLC",
       stateAbbr: "NV",
@@ -88,14 +203,21 @@ test("formation plan and business-plan scoring persist", async () => {
   expect(formationBody.data.savedPackage.id).toBeGreaterThan(0);
 
   const planData = {
-    problem: "Small businesses struggle to coordinate formation and compliance work.",
+    problem:
+      "Small businesses struggle to coordinate formation and compliance work.",
     customer: "US founders and small-business operators.",
-    solution: "A guided operating platform that coordinates formation, funding, and compliance.",
-    market: "Millions of active and newly forming small businesses in the United States.",
-    revenueModel: "Monthly subscription plans with professional service partnerships.",
-    acquisitionStrategy: "Educational content, referrals, partnerships, and targeted digital campaigns.",
-    costs: "Cloud hosting, support, compliance research, security, and product development.",
-    risks: "Regulatory changes, stale source data, provider outages, and customer acquisition costs.",
+    solution:
+      "A guided operating platform that coordinates formation, funding, and compliance.",
+    market:
+      "Millions of active and newly forming small businesses in the United States.",
+    revenueModel:
+      "Monthly subscription plans with professional service partnerships.",
+    acquisitionStrategy:
+      "Educational content, referrals, partnerships, and targeted digital campaigns.",
+    costs:
+      "Cloud hosting, support, compliance research, security, and product development.",
+    risks:
+      "Regulatory changes, stale source data, provider outages, and customer acquisition costs.",
   };
   const create = await userApi.post("/api/business-plans", {
     data: {
@@ -108,9 +230,12 @@ test("formation plan and business-plan scoring persist", async () => {
   expect(create.status()).toBe(201);
   createdPlanId = (await create.json()).data.plan.id;
 
-  const score = await userApi.post(`/api/business-plans/${createdPlanId}/score`, {
-    data: {},
-  });
+  const score = await userApi.post(
+    `/api/business-plans/${createdPlanId}/score`,
+    {
+      data: {},
+    },
+  );
   expect(score.ok()).toBe(true);
   const scored = await score.json();
   expect(scored.data.scoring.score).toBeGreaterThan(0);
@@ -143,14 +268,18 @@ const financingProfile = {
 };
 
 test("funding and compliance engines return deterministic results", async () => {
-  const profile = await userApi.put("/api/user/funding-profile", {
+  const profile = await adminApi.put("/api/user/funding-profile", {
     data: { profile: financingProfile },
   });
   expect(profile.ok()).toBe(true);
 
-  const eligibility = await userApi.get("/api/funding/eligibility");
+  const eligibility = await adminApi.get("/api/funding/eligibility");
   expect(eligibility.ok()).toBe(true);
-  expect(Array.isArray((await eligibility.json()).data)).toBe(true);
+  const eligibilityData = (await eligibility.json()).data;
+  expect(Array.isArray(eligibilityData.paths)).toBe(true);
+  expect(eligibilityData.scoreMeaning).toBe(
+    "relative_match_not_approval_probability",
+  );
 
   const compliance = await userApi.post("/api/compliance/evaluate", {
     data: {
@@ -180,9 +309,13 @@ test("document generation follows the configured AI mode", async () => {
     )
     .toBeGreaterThan(0);
 
-  const template = templates.find((item) => item.proOnly !== "true") ?? templates[0];
+  const template =
+    templates.find((item) => item.proOnly !== "true") ?? templates[0];
   const inputs = Object.fromEntries(
-    (template.inputFields ?? []).map((field: any) => [field.name, `E2E value for ${field.label}`]),
+    (template.inputFields ?? []).map((field: any) => [
+      field.name,
+      `E2E value for ${field.label}`,
+    ]),
   );
   const generated = await userApi.post("/api/documents/generate", {
     data: { templateSlug: template.slug, inputs },
@@ -197,11 +330,7 @@ test("document generation follows the configured AI mode", async () => {
 });
 
 test("admin can save wizard progress and complete a durable workflow", async () => {
-  const login = await adminApi.post("/api/auth/login", {
-    data: { username: adminUsername, password: adminPassword },
-  });
-  expect(login.ok()).toBe(true);
-
+  test.setTimeout(180_000);
   const wizard = await adminApi.put("/api/wizard/progress", {
     data: {
       currentStep: 3,
@@ -263,8 +392,16 @@ test("admin can save wizard progress and complete a durable workflow", async () 
   expect((await metrics.json()).data.completed).toBeGreaterThan(0);
 });
 
-test("Stripe publishable configuration is reachable", async () => {
+test("Stripe publishable configuration is reachable or fails closed", async () => {
   const config = await userApi.get("/api/stripe/config");
+
+  if (!process.env.STRIPE_PUBLISHABLE_KEY?.trim()) {
+    // Billing must never advertise a checkout it cannot honour.
+    expect(config.status()).toBe(503);
+    expect((await config.json()).error).toBeTruthy();
+    return;
+  }
+
   expect(config.ok()).toBe(true);
   expect((await config.json()).publishableKey).toBeTruthy();
 });
@@ -273,5 +410,7 @@ test("Stripe checkout creates a hosted test session when enabled", async () => {
   test.skip(!stripeLive, "Requires an isolated Stripe test environment.");
   const checkout = await userApi.post("/api/stripe/create-checkout-session");
   expect(checkout.ok()).toBe(true);
-  expect((await checkout.json()).url).toMatch(/^https:\/\/checkout\.stripe\.com\//);
+  expect((await checkout.json()).url).toMatch(
+    /^https:\/\/checkout\.stripe\.com\//,
+  );
 });

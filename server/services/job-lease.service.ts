@@ -87,6 +87,15 @@ const RETURNING_COLUMNS = `
   dead_lettered_at, idempotency_key, workflow_run_id
 `;
 
+/**
+ * The claim statement joins the candidate CTE, which also exposes `id`, so its
+ * RETURNING list has to name the target table explicitly or PostgreSQL rejects
+ * the whole claim as ambiguous and no job ever runs.
+ */
+const CLAIM_RETURNING_COLUMNS = RETURNING_COLUMNS.split(",")
+  .map((column) => `j.${column.trim()}`)
+  .join(", ");
+
 export async function claimDueJobs(input: {
   limit: number;
   workerInstanceId: string;
@@ -120,7 +129,7 @@ export async function claimDueJobs(input: {
             updated_at = now()
         FROM candidates
         WHERE j.id = candidates.id
-        RETURNING ${RETURNING_COLUMNS}
+        RETURNING ${CLAIM_RETURNING_COLUMNS}
       `,
       [
         Math.max(1, input.limit),
