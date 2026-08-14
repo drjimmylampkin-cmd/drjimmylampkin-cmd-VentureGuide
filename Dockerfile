@@ -1,7 +1,7 @@
 # VentureGuide production image
 # Multi-stage build with compiled web, API, workers, migrations, and bootstrap tools.
 
-FROM node:25-alpine AS builder
+FROM node:26-alpine AS builder
 
 WORKDIR /app
 COPY package*.json .npmrc ./
@@ -9,7 +9,7 @@ RUN npm ci --prefer-offline --ignore-scripts
 COPY . .
 RUN npm run build
 
-FROM node:25-alpine AS runner
+FROM node:26-alpine AS runner
 
 RUN addgroup --system --gid 1001 nodejs \
  && adduser --system --uid 1001 appuser \
